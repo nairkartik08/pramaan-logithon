@@ -47,7 +47,7 @@ def health_check():
 app.include_router(intake.router, prefix="/api/v1/intake", tags=["intake"])
 app.include_router(hs.router, prefix="/api/v1/hs", tags=["hs"])
 app.include_router(passport.router, prefix="/api/passport", tags=["passport"])
-app.include_router(benefit_iq.router, prefix="/api/benefit-iq", tags=["benefit-iq"])
+app.include_router(benefit_iq.router, prefix="/api/v1/benefitiq", tags=["benefit-iq"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
 app.include_router(marketroute.router, prefix="/api/v1/marketroute", tags=["marketroute"])
 app.include_router(rulepulse.router, prefix="/api/rulepulse", tags=["rulepulse"])
