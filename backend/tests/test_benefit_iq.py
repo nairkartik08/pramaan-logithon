@@ -57,7 +57,7 @@ def test_mutual_exclusion_infeasibility():
 
 
 def test_expired_shipment_date_2027_excludes_rosctl():
-    # On 2027-01-05, RoSCTL (valid_to 2026-12-31) is expired; AIR Drawback & Special AA remain
+    # On 2027-01-05, RoSCTL (valid_to 2026-12-31) is expired; AIR Drawback remains
     res = evaluate_benefits(
         shipment_id="SHP-EXP-01",
         confirmed_hs8="61091000",
@@ -69,8 +69,8 @@ def test_expired_shipment_date_2027_excludes_rosctl():
     assert res.solver_status == "OPTIMAL"
     codes = {s.code for s in res.optimal_bundle}
     assert "610901" not in codes
-    assert "610901D" in codes
-    assert res.total_benefit_inr == 4500.0
+    assert "610901B" in codes
+    assert res.total_benefit_inr == 1900.0
 
 
 def test_whatif_endpoint_fresh_model_isolation():

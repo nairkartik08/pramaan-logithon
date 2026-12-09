@@ -82,9 +82,12 @@ def evaluate_benefits(
                     model.Add(x_vars[code_a] + x_vars[code_b] <= 1)
                     added_pairs.add(pair)
 
-    # Optional Advance Authorisation flag
-    if use_advance_authorisation and "610901D" in x_vars:
-        model.Add(x_vars["610901D"] == 1)
+    # Optional Advance Authorisation flag: 610901D requires AA unless explicitly forced
+    if "610901D" in x_vars:
+        if use_advance_authorisation:
+            model.Add(x_vars["610901D"] == 1)
+        elif not forced_schemes or "610901D" not in forced_schemes:
+            model.Add(x_vars["610901D"] == 0)
 
     # Optional forced schemes (used by What-If or infeasibility testing)
     if forced_schemes:
