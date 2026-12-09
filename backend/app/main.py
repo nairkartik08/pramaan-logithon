@@ -1,0 +1,53 @@
+"""FastAPI entrypoint for PRAMAAN backend."""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import (
+    benefit_iq,
+    documents,
+    hs,
+    intake,
+    marketroute,
+    passport,
+    rulepulse,
+)
+from app.database import init_db
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="PRAMAAN API",
+    description="AI-Powered Export Compliance & Incentive Intelligence Assistant",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "service": "pramaan-backend"}
+
+
+app.include_router(intake.router, prefix="/api/intake", tags=["intake"])
+app.include_router(hs.router, prefix="/api/hs", tags=["hs"])
+app.include_router(passport.router, prefix="/api/passport", tags=["passport"])
+app.include_router(benefit_iq.router, prefix="/api/benefit-iq", tags=["benefit-iq"])
+app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
+app.include_router(marketroute.router, prefix="/api/marketroute", tags=["marketroute"])
+app.include_router(rulepulse.router, prefix="/api/rulepulse", tags=["rulepulse"])

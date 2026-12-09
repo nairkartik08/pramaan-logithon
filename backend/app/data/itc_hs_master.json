@@ -1,0 +1,30 @@
+[
+  {
+    "hs_code": "61091000",
+    "chapter": "61",
+    "description": "T-shirts, singlets and other vests, knitted or crocheted, of cotton",
+    "unit": "PCS",
+    "keywords": ["t-shirt", "tshirt", "knitted", "cotton", "vest", "singlet", "apparel", "garment", "hosiery"]
+  },
+  {
+    "hs_code": "62052000",
+    "chapter": "62",
+    "description": "Men's or boys' shirts, not knitted or crocheted, of cotton",
+    "unit": "PCS",
+    "keywords": ["shirt", "woven", "cotton", "mens", "boys", "formal", "casual", "apparel", "garment"]
+  },
+  {
+    "hs_code": "08045020",
+    "chapter": "08",
+    "description": "Mangoes, fresh or dried (including Alphonso, Kesar, Banganapalli)",
+    "unit": "KGS",
+    "keywords": ["mango", "mangoes", "alphonso", "kesar", "fresh fruit", "horticulture", "produce", "perishable"]
+  },
+  {
+    "hs_code": "84191110",
+    "chapter": "84",
+    "description": "Instantaneous gas water heaters, for domestic use",
+    "unit": "NOS",
+    "keywords": ["water heater", "gas heater", "instantaneous", "geyser", "domestic", "appliance", "machinery"]
+  }
+]
