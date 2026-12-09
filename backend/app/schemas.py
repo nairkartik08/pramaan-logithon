@@ -10,21 +10,41 @@ class HSCandidate(BaseModel):
     hs_code: str
     description: str
     score: float
+    confidence: float = 0.0
     matched_keywords: List[str] = Field(default_factory=list)
+
+
+class HSClassifyRequest(BaseModel):
+    shipment_id: str
+    product_description: Optional[str] = None
+
+
+class HSClassifyResponse(BaseModel):
+    shipment_id: str
+    candidates: List[HSCandidate] = Field(default_factory=list)
+    explanation: str
+    disambiguation_prompt: Optional[str] = None
+    escalate_to_expert: bool = False
+    escalation_reason: Optional[str] = None
 
 
 class HSConfirmationRequest(BaseModel):
     shipment_id: str
     hs_code: str
     confirmed_by: str = "exporter"
+    override: bool = False
 
 
 class ShipmentTwin(BaseModel):
     shipment_id: str
     exporter_name: str
+    exporter_type: Optional[str] = None
     iec_code: Optional[str] = None
+    gst_route: Optional[str] = None
+    input_sourcing: Optional[str] = None
     product_description: str
     hs_code: Optional[str] = None
+    confirmed_hs8: Optional[str] = None
     hs_confirmed: bool = False
     origin_country: str = "IN"
     destination_country: str
@@ -40,7 +60,10 @@ class ShipmentTwin(BaseModel):
 
 class IntakeRequest(BaseModel):
     exporter_name: str
+    exporter_type: Optional[str] = None
     iec_code: Optional[str] = None
+    gst_route: Optional[str] = None
+    input_sourcing: Optional[str] = None
     product_description: str
     destination_country: str
     incoterm: str = "FOB"
@@ -55,6 +78,9 @@ class IntakeRequest(BaseModel):
 class IntakeResponse(BaseModel):
     shipment: ShipmentTwin
     hs_candidates: List[HSCandidate] = Field(default_factory=list)
+    missing_fields: List[str] = Field(default_factory=list)
+    slot_questions: List[str] = Field(default_factory=list)
+    extraction_source: str = "deterministic"
 
 
 class RuleCitation(BaseModel):

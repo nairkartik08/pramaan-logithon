@@ -44,8 +44,8 @@ def health_check():
     return {"status": "ok", "service": "pramaan-backend"}
 
 
-app.include_router(intake.router, prefix="/api/intake", tags=["intake"])
-app.include_router(hs.router, prefix="/api/hs", tags=["hs"])
+app.include_router(intake.router, prefix="/api/v1/intake", tags=["intake"])
+app.include_router(hs.router, prefix="/api/v1/hs", tags=["hs"])
 app.include_router(passport.router, prefix="/api/passport", tags=["passport"])
 app.include_router(benefit_iq.router, prefix="/api/benefit-iq", tags=["benefit-iq"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
