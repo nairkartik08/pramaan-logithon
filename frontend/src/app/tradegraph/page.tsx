@@ -75,50 +75,44 @@ export default function TradeGraphPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 03
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Temporal Graph Mock
+              Step 03
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            TradeGraph &amp; MarketRoute
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            Export Rules &amp; Market Comparison
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Traverse the temporal policy graph filtered against{" "}
-            <code className="font-mono text-xs text-slate-200">
-              shipment_date
-            </code>
-            , inspect verified statutory citations, and compare DE, AE, and US
-            destination obligations side-by-side.
+            View active export policies for your shipment date, check official
+            notification citations, and compare Germany, UAE, and US
+            requirements side by side.
           </p>
         </div>
 
         <Button asChild variant="default" size="sm">
           <Link href="/benefitiq">
-            <span>Proceed to BenefitIQ</span>
+            <span>Continue to Incentive Calculator</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
       </div>
 
       {hsNotConfirmed && (
-        <Card className="border-amber-500/35 bg-amber-500/8">
+        <Card className="border-amber-500/30 bg-[#091020]">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3">
-              <Lock className="h-5 w-5 shrink-0 text-amber-400" />
+              <Lock className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
               <div>
-                <p className="text-sm font-semibold text-amber-200">
-                  HS Confirmation Gate Pending on Active Shipment
+                <p className="text-sm font-medium text-amber-200">
+                  HS Code Not Confirmed Yet
                 </p>
-                <p className="text-xs text-amber-200/80">
-                  Previewing seeded TradeGraph data below. Confirm an 8-digit HS
-                  code in HS Intelligence to lock your shipment assessment.
+                <p className="text-xs text-slate-400">
+                  Showing sample rules below. Confirm your 8-digit HS code in
+                  the HS Code Gate to lock rules for this shipment.
                 </p>
               </div>
             </div>
             <Button asChild size="sm" variant="outline">
-              <Link href="/hs-intelligence">Go to HS Intelligence</Link>
+              <Link href="/hs-intelligence">Confirm HS Code</Link>
             </Button>
           </CardContent>
         </Card>
@@ -131,7 +125,7 @@ export default function TradeGraphPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="tg-hs-select"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 ITC-HS-8 Tariff Line
               </label>
@@ -142,7 +136,7 @@ export default function TradeGraphPage() {
                   setHsCode(e.target.value);
                   setSelectedRuleId(null);
                 }}
-                className="h-10 rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               >
                 {HS_PRESET_OPTIONS.map((opt) => (
                   <option key={opt.hs_code} value={opt.hs_code}>
@@ -155,7 +149,7 @@ export default function TradeGraphPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="tg-dest-select"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 Destination Market
               </label>
@@ -165,7 +159,7 @@ export default function TradeGraphPage() {
                 onChange={(e) =>
                   setDestCountry(e.target.value as "DE" | "AE" | "US")
                 }
-                className="h-10 rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               >
                 <option value="DE">DE · Germany (EU)</option>
                 <option value="AE">AE · UAE (CEPA)</option>
@@ -176,9 +170,9 @@ export default function TradeGraphPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="tg-date-input"
-                className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="flex items-center gap-1.5 font-mono text-xs text-slate-400"
               >
-                <Calendar className="h-3 w-3 text-[#FF6B1A]" />
+                <Calendar className="h-3.5 w-3.5 text-[#FF6B1A]" strokeWidth={1.5} />
                 <span>Shipment Date (Expiry Cliff)</span>
               </label>
               <input
@@ -186,13 +180,13 @@ export default function TradeGraphPage() {
                 type="date"
                 value={shipmentDate}
                 onChange={(e) => setShipmentDate(e.target.value)}
-                className="h-10 rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+            <span className="font-mono text-xs text-slate-500">
               Policy Window Test:
             </span>
             <Button

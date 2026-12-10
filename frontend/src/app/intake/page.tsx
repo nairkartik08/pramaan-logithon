@@ -103,19 +103,16 @@ export default function SmartIntakePage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 01
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Mock Parser
+              Step 01
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Smart Intake &amp; Shipment Twin Construction
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            Shipment Intake
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Submit natural-language shipment instructions and/or Invoice &amp;
-            Packing List files to construct a validated Shipment Twin and
-            resolve missing mandatory slots.
+            Enter your shipment details or attach a Commercial Invoice and
+            Packing List to create your shipment summary and fill any missing
+            compliance fields.
           </p>
         </div>
       </div>
@@ -155,19 +152,19 @@ export default function SmartIntakePage() {
               />
             </>
           ) : (
-            <Card className="border-dashed border-slate-700/80 bg-[#060B16]/60">
-              <CardContent className="flex min-h-[340px] flex-col items-center justify-center p-8 text-center">
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
-                  <FileUp className="h-6 w-6" />
+            <Card className="border-dashed bg-[#050912]">
+              <CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-[#091020] text-[#60A5FA]">
+                  <FileUp className="h-6 w-6" strokeWidth={1.5} />
                 </div>
-                <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
-                  No Shipment Twin Extracted Yet
+                <h2 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#F8FAFC]">
+                  No Shipment Created Yet
                 </h2>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-                  Pick one of the seeded SRS demo scenarios or enter your own
-                  shipment description on the left, then click{" "}
+                  Pick a sample shipment or enter your own description on the
+                  left, then click{" "}
                   <strong className="text-slate-200">
-                    Parse into Shipment Twin
+                    Create Shipment Record
                   </strong>
                   .
                 </p>

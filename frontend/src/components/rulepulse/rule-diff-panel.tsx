@@ -33,21 +33,17 @@ export function RuleDiffPanel({
 }: RuleDiffPanelProps) {
   return (
     <div className="space-y-6">
-      <Card className="border-slate-700/70">
+      <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BellRing className="h-4 w-4 text-[#FF6B1A]" />
-              <CardTitle>Circular Notification Simulator</CardTitle>
+              <BellRing className="h-4 w-4 text-[#FF6B1A]" strokeWidth={1.5} />
+              <CardTitle>Circular Rate Simulator</CardTitle>
             </div>
-            <Badge variant="orange" className="font-mono text-[10px]">
-              FR-6.1 · UI Mock Mode
-            </Badge>
           </div>
           <CardDescription>
-            Ingest or simulate a DGFT / CBIC circular update to diff against the
-            active rule version, add a SUPERSEDES edge, and compute open
-            shipment deltas.
+            Test a new DGFT or CBIC rate circular to compare old vs. new rules
+            and calculate its impact on your open shipments.
           </CardDescription>
         </CardHeader>
 
@@ -56,7 +52,7 @@ export function RuleDiffPanel({
             <div className="space-y-1.5 lg:col-span-2">
               <label
                 htmlFor="rp-notif"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 Notification Number
               </label>
@@ -67,14 +63,14 @@ export function RuleDiffPanel({
                 onChange={(e) =>
                   onFormChange({ ...form, notification_no: e.target.value })
                 }
-                className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="rp-prefix"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 Target HS Prefix
               </label>
@@ -84,7 +80,7 @@ export function RuleDiffPanel({
                 onChange={(e) =>
                   onFormChange({ ...form, target_hs_prefix: e.target.value })
                 }
-                className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               >
                 <option value="6109">6109* (Knit T-Shirts)</option>
                 <option value="6205">6205* (Woven Shirts)</option>
@@ -96,7 +92,7 @@ export function RuleDiffPanel({
             <div className="space-y-1.5">
               <label
                 htmlFor="rp-rate"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 New Rate (%)
               </label>
@@ -112,14 +108,14 @@ export function RuleDiffPanel({
                     new_rate_pct: Number(e.target.value) || 0,
                   })
                 }
-                className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="rp-date"
-                className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+                className="block font-mono text-xs text-slate-400"
               >
                 Effective Date
               </label>
@@ -130,7 +126,7 @@ export function RuleDiffPanel({
                 onChange={(e) =>
                   onFormChange({ ...form, effective_date: e.target.value })
                 }
-                className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
               />
             </div>
           </div>
@@ -158,7 +154,7 @@ export function RuleDiffPanel({
               onClick={onSimulate}
             >
               <Play className="h-4 w-4" />
-              <span>Simulate Circular Diff</span>
+              <span>Preview Rule Impact</span>
             </Button>
           </div>
         </CardContent>
@@ -166,31 +162,31 @@ export function RuleDiffPanel({
 
       {/* Old vs. New Rule Version Diff */}
       {latestDiff && (
-        <Card className="border-blue-500/35 bg-[#060E1E]">
+        <Card className="border-[#1864FF]/35">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <GitCommitHorizontal className="h-4 w-4 text-blue-400" />
-                <CardTitle>Rule Version Diff &amp; SUPERSEDES Edge</CardTitle>
+                <GitCommitHorizontal className="h-4 w-4 text-[#60A5FA]" strokeWidth={1.5} />
+                <CardTitle>Rule Change Comparison</CardTitle>
               </div>
-              <Badge variant="blue" className="font-mono text-[11px]">
+              <Badge variant="blue" className="font-mono">
                 {latestDiff.notification_no}
               </Badge>
             </div>
           </CardHeader>
 
           <CardContent className="grid gap-4 sm:grid-cols-3 items-center">
-            <div className="rounded-xl border border-border bg-[#03060E] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+            <div className="rounded-lg border border-border bg-[#020408] p-4">
+              <p className="font-mono text-xs text-slate-500">
                 Prior Active Rule
               </p>
-              <p className="mt-1 font-mono text-xs font-semibold text-slate-300">
+              <p className="mt-1 font-mono text-xs font-medium text-slate-300">
                 {latestDiff.supersedes}
               </p>
-              <p className="mt-2 font-mono text-2xl font-bold text-slate-200">
+              <p className="mt-2 font-mono text-2xl font-semibold text-slate-200 tabular-nums">
                 {latestDiff.old_rate_pct}%
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+              <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
                 Cap:{" "}
                 {latestDiff.old_cap_inr_per_unit !== null
                   ? `₹${latestDiff.old_cap_inr_per_unit}/unit`
@@ -199,24 +195,24 @@ export function RuleDiffPanel({
             </div>
 
             <div className="flex flex-col items-center justify-center gap-1.5 text-center">
-              <Badge variant="orange" className="font-mono text-[10px]">
-                SUPERSEDES
+              <Badge variant="orange" className="font-mono">
+                Replaces Prior Rule
               </Badge>
-              <ArrowRight className="h-5 w-5 text-[#FF6B1A]" />
-              <span className="font-mono text-[11px] text-slate-400">
+              <ArrowRight className="h-5 w-5 text-[#FF6B1A]" strokeWidth={1.5} />
+              <span className="font-mono text-xs text-slate-400 tabular-nums">
                 Effective {latestDiff.effective_date}
               </span>
             </div>
 
-            <div className="rounded-xl border border-[#1864FF]/50 bg-[#03060E] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
+            <div className="rounded-lg border border-[#1864FF]/45 bg-[#091020] p-4">
+              <p className="font-mono text-xs text-[#60A5FA]">
                 New Rule Version
               </p>
-              <p className="mt-1 truncate font-mono text-xs font-semibold text-white">
+              <p className="mt-1 truncate font-mono text-xs font-medium text-[#F8FAFC]">
                 {latestDiff.new_rule_id}
               </p>
               <p
-                className={`mt-2 font-mono text-2xl font-bold ${
+                className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
                   latestDiff.new_rate_pct < latestDiff.old_rate_pct
                     ? "text-amber-300"
                     : "text-teal-300"
@@ -224,7 +220,7 @@ export function RuleDiffPanel({
               >
                 {latestDiff.new_rate_pct}%
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+              <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
                 Cap:{" "}
                 {latestDiff.new_cap_inr_per_unit !== null
                   ? `₹${latestDiff.new_cap_inr_per_unit}/unit`

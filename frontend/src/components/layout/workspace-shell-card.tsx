@@ -110,7 +110,7 @@ export function WorkspaceShellCard({
               {endpoints.map((ep) => (
                 <code
                   key={ep}
-                  className="rounded-lg border border-slate-700/80 bg-[#03060E] px-3 py-1.5 font-mono text-xs text-blue-300"
+                  className="rounded-lg border border-border bg-[#020408] px-3 py-1.5 font-mono text-xs text-[#60A5FA]"
                 >
                   {ep}
                 </code>

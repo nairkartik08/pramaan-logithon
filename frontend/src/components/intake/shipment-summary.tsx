@@ -73,19 +73,16 @@ export function ShipmentSummary({
   ];
 
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <PackageCheck className="h-4 w-4 text-teal-400" />
-            <CardTitle>Extracted Shipment Twin</CardTitle>
+            <PackageCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+            <CardTitle>Shipment Summary</CardTitle>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="blue" className="font-mono">
               {shipment.shipment_id}
-            </Badge>
-            <Badge variant="outline" className="font-mono text-[11px]">
-              {extractionSource ?? "local_session"}
             </Badge>
           </div>
         </div>
@@ -99,13 +96,13 @@ export function ShipmentSummary({
             return (
               <div
                 key={item.label}
-                className="rounded-xl border border-border bg-[#03060E] p-3"
+                className="rounded-lg border border-border bg-[#020408] p-3"
               >
-                <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                <p className="font-mono text-xs text-slate-500">
                   {item.label}
                 </p>
                 <p
-                  className={`mt-1 text-xs font-semibold ${
+                  className={`mt-1 text-xs font-medium tabular-nums ${
                     isMissing
                       ? "text-amber-300"
                       : item.mono
@@ -120,17 +117,17 @@ export function ShipmentSummary({
           })}
         </div>
 
-        {/* Initial HS Candidates Preview (Locked until Human Gate) */}
-        <div className="rounded-xl border border-border bg-[#03060E]/80 p-4">
+        {/* Initial HS Candidates Preview */}
+        <div className="rounded-lg border border-border bg-[#020408] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 text-amber-400" />
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-200">
-                Top ITC-HS Candidates (Awaiting Human Gate)
+              <Lock className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.5} />
+              <p className="font-mono text-xs font-medium text-slate-200">
+                Suggested HS Codes (Confirmation Required)
               </p>
             </div>
-            <Badge variant="amber" className="font-mono text-[10px]">
-              confirmed_hs8: {shipment.confirmed_hs8 ?? "null"}
+            <Badge variant="amber" className="font-mono">
+              {shipment.confirmed_hs8 ? `Confirmed: ${shipment.confirmed_hs8}` : "Pending Confirmation"}
             </Badge>
           </div>
 
@@ -139,37 +136,38 @@ export function ShipmentSummary({
               {hsCandidates.map((cand) => (
                 <div
                   key={cand.hs_code}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#060B16] px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#050912] px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="font-mono text-xs font-bold text-blue-300">
+                    <span className="font-mono text-xs font-semibold text-[#60A5FA] tabular-nums">
                       {cand.hs_code}
                     </span>
                     <span className="ml-2 text-xs text-slate-300">
                       {cand.description}
                     </span>
                   </div>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    conf {(cand.confidence * 100).toFixed(0)}%
+                  <Badge variant="outline" className="font-mono">
+                    {(cand.confidence * 100).toFixed(0)}% match
                   </Badge>
                 </div>
               ))}
             </div>
           ) : (
             <p className="text-xs text-slate-400">
-              Run HS classification in Workspace 02 to retrieve candidates.
+              Open HS Code Gate next to classify and confirm your product&apos;s
+              HS code.
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-xs text-slate-400">
-            Downstream TradeGraph &amp; BenefitIQ remain gated until an 8-digit
-            ITC-HS code is confirmed by a human reviewer.
+            Rules, incentives, and export filing require confirming an 8-digit
+            ITC-HS code in the next step.
           </p>
           <Button asChild variant="default">
             <Link href="/hs-intelligence">
-              <span>Proceed to HS Intelligence</span>
+              <span>Continue to HS Code Gate</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>

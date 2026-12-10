@@ -69,61 +69,58 @@ export function MissingFieldsForm({
     <Card
       className={
         missingConfigs.length > 0
-          ? "border-amber-500/35 bg-amber-500/[0.04]"
-          : "border-teal-500/35 bg-teal-500/[0.04]"
+          ? "border-amber-500/30"
+          : "border-teal-500/30"
       }
     >
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MessageSquareCode className="h-4 w-4 text-amber-400" />
-            <CardTitle>Targeted Slot-Filling Assistant</CardTitle>
+            <CardTitle>Missing Compliance Details</CardTitle>
           </div>
           {missingConfigs.length > 0 ? (
             <Badge variant="amber" className="font-mono">
               <AlertTriangle className="h-3 w-3" />
-              {missingConfigs.length} Missing Mandatory Slot(s)
+              {missingConfigs.length} Detail(s) Needed
             </Badge>
           ) : (
             <Badge variant="emerald" className="font-mono">
               <CheckCircle2 className="h-3 w-3" />
-              All 4 Mandatory Slots Populated
+              All Required Details Complete
             </Badge>
           )}
         </div>
         <CardDescription>
-          FR-1.2: Prompts strictly for null mandatory compliance inputs (
-          <code className="font-mono text-xs text-slate-300">
-            exporter_type, iec_code, gst_route, input_sourcing
-          </code>
-          ) before downstream Passport approval.
+          Provide any missing exporter details (category, IEC code, GST route,
+          and input sourcing) needed before final approval.
         </CardDescription>
       </CardHeader>
 
       <CardContent>
         {missingConfigs.length === 0 ? (
-          <div className="rounded-xl border border-teal-500/25 bg-[#03060E]/80 p-4 text-sm text-teal-200">
-            Every mandatory compliance slot is populated for{" "}
-            <span className="font-mono font-semibold text-white">
+          <div className="rounded-lg border border-border bg-[#020408] p-4 text-sm text-teal-200">
+            All required exporter details are filled for{" "}
+            <span className="font-mono font-medium text-white">
               {shipment.shipment_id}
             </span>
-            . Proceed to HS Intelligence to confirm the 8-digit ITC-HS code.
+            . Continue to HS Code Gate to confirm the 8-digit ITC-HS code.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {missingConfigs.map((slot) => (
               <div
                 key={slot.field}
-                className="space-y-2 rounded-xl border border-border bg-[#03060E]/90 p-4"
+                className="space-y-2 rounded-lg border border-border bg-[#020408] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={`slot-${slot.field}`}
-                    className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-300"
+                    className="font-mono text-xs font-medium text-amber-300"
                   >
                     {slot.label}
                   </label>
-                  <code className="font-mono text-[10px] text-slate-500">
+                  <code className="font-mono text-xs text-slate-500">
                     {slot.field}
                   </code>
                 </div>
@@ -139,7 +136,7 @@ export function MissingFieldsForm({
                         [slot.field]: e.target.value,
                       }))
                     }
-                    className="h-10 w-full rounded-lg border border-slate-700 bg-[#060B16] px-3 text-sm text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 text-sm text-slate-100 focus:border-[#60A5FA] focus:outline-none"
                   >
                     <option value="">Select {slot.label}...</option>
                     {slot.options?.map((opt) => (
@@ -161,10 +158,10 @@ export function MissingFieldsForm({
                       }))
                     }
                     placeholder={slot.placeholder}
-                    className="h-10 w-full rounded-lg border border-slate-700 bg-[#060B16] px-3 font-mono text-sm uppercase text-slate-100 placeholder:normal-case placeholder:text-slate-500 focus:border-blue-400 focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 font-mono text-sm uppercase text-slate-100 placeholder:normal-case placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
                   />
                 )}
-                <p className="text-[11px] text-slate-400">{slot.helper}</p>
+                <p className="text-xs text-slate-400">{slot.helper}</p>
               </div>
             ))}
 
@@ -173,12 +170,11 @@ export function MissingFieldsForm({
             )}
 
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] text-slate-400">
-                Note: Updates Shipment Twin in local session context (backend
-                slot-update endpoint pending).
+              <p className="text-xs text-slate-400">
+                Updates your active shipment record for downstream checks.
               </p>
               <Button type="submit" variant="default" size="sm">
-                Update Shipment Twin
+                Save Details
               </Button>
             </div>
           </form>

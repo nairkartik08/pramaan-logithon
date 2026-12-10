@@ -43,37 +43,40 @@ export function SHAPChart({ holdRisk }: SHAPChartProps) {
   }));
 
   return (
-    <Card className="border-amber-500/30 bg-[#080B14]">
+    <Card className="border-amber-500/25">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-amber-400" />
-            <CardTitle>Hold-Risk Predictor (XGBoost + SHAP)</CardTitle>
+            <FlaskConical className="h-4 w-4 text-amber-400" strokeWidth={1.5} />
+            <CardTitle>Advisory Customs Hold Risk</CardTitle>
           </div>
-          <Badge variant="amber" className="font-mono text-[10px]">
-            Experimental: Synthetic Data
+          <Badge variant="amber" className="font-mono">
+            Advisory Model
           </Badge>
         </div>
-        <CardDescription>{holdRisk.disclaimer}</CardDescription>
+        <CardDescription>
+          Estimated hold risk based on synthetic reference data. For guidance
+          only; does not affect approval.
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-[#03060E] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-[#020408] p-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-              Synthetic Hold Probability
+            <p className="font-mono text-xs text-slate-400">
+              Estimated Hold Risk
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-amber-300">
+            <p className="mt-1 font-mono text-2xl font-semibold text-amber-300 tabular-nums">
               {probPct}%
             </p>
           </div>
-          <p className="max-w-xs text-[11px] leading-relaxed text-slate-400">
-            Separate from the deterministic Document DNA Readiness Score. Does
-            not alter Readiness or approve/reject shipments.
+          <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+            Separate from your Document Readiness Score. Highlights which
+            document mismatches most commonly trigger customs inspection.
           </p>
         </div>
 
-        <div className="h-[240px] w-full rounded-xl border border-border bg-[#03060E] p-3">
+        <div className="h-60 w-full rounded-lg border border-border bg-[#020408] p-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
@@ -81,32 +84,32 @@ export function SHAPChart({ holdRisk }: SHAPChartProps) {
               margin={{ top: 8, right: 20, left: 20, bottom: 8 }}
             >
               <CartesianGrid
-                stroke="rgba(148, 163, 184, 0.14)"
+                stroke="rgba(148, 163, 184, 0.12)"
                 strokeDasharray="3 3"
               />
               <XAxis
                 type="number"
                 tick={{ fill: "#94A3B8", fontSize: 11 }}
-                axisLine={{ stroke: "rgba(148, 163, 184, 0.25)" }}
+                axisLine={{ stroke: "rgba(148, 163, 184, 0.2)" }}
               />
               <YAxis
                 type="category"
                 dataKey="feature"
                 width={130}
                 tick={{ fill: "#CBD5E1", fontSize: 11 }}
-                axisLine={{ stroke: "rgba(148, 163, 184, 0.25)" }}
+                axisLine={{ stroke: "rgba(148, 163, 184, 0.2)" }}
               />
-              <ReferenceLine x={0} stroke="rgba(148, 163, 184, 0.4)" />
+              <ReferenceLine x={0} stroke="rgba(148, 163, 184, 0.35)" />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#060B16",
-                  borderColor: "rgba(148, 163, 184, 0.3)",
-                  borderRadius: "10px",
+                  backgroundColor: "#050912",
+                  borderColor: "rgba(148, 163, 184, 0.24)",
+                  borderRadius: "8px",
                   color: "#F8FAFC",
                   fontSize: "12px",
                 }}
               />
-              <Bar dataKey="shap" name="SHAP Impact" radius={[4, 4, 4, 4]}>
+              <Bar dataKey="shap" name="SHAP Impact" radius={[3, 3, 3, 3]}>
                 {data.map((entry) => (
                   <Cell
                     key={entry.feature}

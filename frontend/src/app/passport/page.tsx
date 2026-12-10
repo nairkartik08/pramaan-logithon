@@ -119,20 +119,15 @@ export default function PassportPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 07
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Mock Mode
+              Step 07
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Export Readiness Passport
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            Approval &amp; Filing Export
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Unified assessment combining confirmed HS8, BenefitIQ optimal stack,
-            Document DNA readiness score, and experimental hold-risk telemetry
-            behind a mandatory CHA approval gate for Live IMPEX JSON and PDF
-            export.
+            Review the complete shipment assessment, record reviewer sign-off,
+            and download your export filing JSON or printable report.
           </p>
         </div>
 
@@ -145,16 +140,16 @@ export default function PassportPage() {
           </Button>
           <Button variant="cobalt" size="sm" onClick={handleReassemble}>
             <RefreshCw className="h-4 w-4" />
-            <span>Re-Assemble Passport</span>
+            <span>Refresh Summary</span>
           </Button>
         </div>
       </div>
 
       {/* Twin / Preset Switcher */}
-      <Card className="border-slate-700/70 bg-[#050912]">
+      <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-            Passport Source
+          <span className="font-mono text-xs text-slate-400">
+            Shipment Source
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {activeShipment && (

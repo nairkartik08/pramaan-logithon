@@ -43,14 +43,14 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/cockpit",
-    label: "Cockpit Overview",
+    label: "Cockpit",
     shortLabel: "Cockpit",
     group: "Control",
     icon: LayoutDashboard,
   },
   {
     href: "/intake",
-    label: "Smart Intake",
+    label: "Shipment Intake",
     shortLabel: "Intake",
     step: "01",
     group: "Intake & Gate",
@@ -58,16 +58,16 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/hs-intelligence",
-    label: "HS Intelligence",
-    shortLabel: "HS Gate",
+    label: "HS Code Gate",
+    shortLabel: "HS Code",
     step: "02",
     group: "Intake & Gate",
     icon: ScanSearch,
   },
   {
     href: "/tradegraph",
-    label: "TradeGraph & MarketRoute",
-    shortLabel: "TradeGraph",
+    label: "Rules & Markets",
+    shortLabel: "Rules",
     step: "03",
     group: "Specialist Engines",
     icon: GitBranch,
@@ -75,8 +75,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/benefitiq",
-    label: "BenefitIQ Simulator",
-    shortLabel: "BenefitIQ",
+    label: "Incentive Calculator",
+    shortLabel: "Incentives",
     step: "04",
     group: "Specialist Engines",
     icon: Calculator,
@@ -84,24 +84,24 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/document-dna",
-    label: "Document DNA & Risk",
-    shortLabel: "Doc DNA",
+    label: "Document Check",
+    shortLabel: "Documents",
     step: "05",
     group: "Specialist Engines",
     icon: FileCheck2,
   },
   {
     href: "/rulepulse",
-    label: "RulePulse",
-    shortLabel: "RulePulse",
+    label: "Policy Updates",
+    shortLabel: "Updates",
     step: "06",
     group: "Monitor & Export",
     icon: BellRing,
   },
   {
     href: "/passport",
-    label: "Readiness Passport",
-    shortLabel: "Passport",
+    label: "Approval & Export",
+    shortLabel: "Export",
     step: "07",
     group: "Monitor & Export",
     icon: Award,
@@ -115,6 +115,13 @@ const NAV_GROUPS: Array<NavItem["group"]> = [
   "Specialist Engines",
   "Monitor & Export",
 ];
+
+const GROUP_LABELS: Record<NavItem["group"], string> = {
+  Control: "Overview",
+  "Intake & Gate": "1. Setup & HS Code",
+  "Specialist Engines": "2. Rules, Benefits & Docs",
+  "Monitor & Export": "3. Updates & Export",
+};
 
 const ROLES: UserRole[] = [
   "MSME Exporter",
@@ -154,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#020408] text-slate-100">
       {/* Sidebar Brand Header */}
-      <div className="flex h-[72px] items-center justify-between border-b border-slate-800/80 px-5">
+      <div className="flex h-16 items-center justify-between border-b border-border px-5">
         <Link
           href="/"
           className="group flex items-center gap-3"
@@ -162,13 +169,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <span
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 bg-gradient-to-br from-[#60A5FA] to-[#FF6B1A] shadow-[0_0_16px_rgba(24,100,255,0.85)] transition-transform group-hover:scale-110"
+            className="h-3 w-3 shrink-0 rounded-xs bg-[#FF6B1A]"
           />
           <div>
-            <div className="font-[family-name:var(--font-display)] text-base font-bold tracking-[0.1em] text-white uppercase">
+            <div className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-[0.08em] text-[#F8FAFC] uppercase">
               PRAMAAN
             </div>
-            <div className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
+            <div className="font-mono text-xs text-slate-400">
               Every export, proven.
             </div>
           </div>
@@ -185,26 +192,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Grouped Navigation */}
-      <div className="flex-1 space-y-5 overflow-y-auto px-3.5 py-5">
+      <div className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         <Link
           href="/"
           onClick={() => setMobileNavOpen(false)}
-          className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#060B16] px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-slate-300 transition-colors hover:border-[#60A5FA]/50 hover:text-white"
+          className="flex items-center justify-between rounded-lg border border-border bg-[#050912] px-3 py-2 font-mono text-xs text-slate-300 transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-[#091020] hover:text-white"
         >
           <span className="flex items-center gap-2">
-            <ArrowLeft className="h-3.5 w-3.5 text-[#FF6B1A]" />
-            <span>3D Ledger Home</span>
+            <ArrowLeft className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <span>Back to Home</span>
           </span>
-          <span className="text-[10px] text-slate-500">/</span>
         </Link>
 
-        <nav className="space-y-5" aria-label="PRAMAAN workspaces">
+        <nav className="space-y-6" aria-label="PRAMAAN workspaces">
           {NAV_GROUPS.map((group) => {
             const items = NAV_ITEMS.filter((item) => item.group === group);
             return (
-              <div key={group} className="space-y-1.5">
-                <div className="px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">
-                  {group}
+              <div key={group} className="space-y-1">
+                <div className="px-3 pb-1 text-xs font-medium text-slate-500">
+                  {GROUP_LABELS[group]}
                 </div>
                 <div className="space-y-1">
                   {items.map((item) => {
@@ -220,25 +226,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileNavOpen(false)}
                         className={cn(
-                          "group relative flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                          "group relative flex h-9 items-center justify-between rounded-lg border px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150",
                           isActive
-                            ? "border border-[#1864FF]/55 bg-gradient-to-r from-[#1864FF]/22 via-[#1864FF]/10 to-transparent text-white shadow-[0_0_24px_rgba(24,100,255,0.18)]"
-                            : "border border-transparent text-slate-400 hover:border-slate-800/80 hover:bg-[#060B16] hover:text-slate-100"
+                            ? "border-border bg-[#091020] text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                            : "border-transparent text-slate-400 hover:bg-[#050912] hover:text-slate-100"
                         )}
                       >
                         {isActive && (
                           <span
                             aria-hidden="true"
-                            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#FF6B1A] shadow-[0_0_10px_#FF6B1A]"
+                            className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#FF6B1A]"
                           />
                         )}
                         <span className="flex items-center gap-2.5 truncate">
                           <Icon
                             className={cn(
-                              "h-4 w-4 shrink-0 transition-colors",
+                              "h-4 w-4 shrink-0 transition-colors duration-150",
                               isActive
-                                ? "text-[#FF6B1A]"
-                                : "text-slate-500 group-hover:text-[#60A5FA]"
+                                ? "text-[#F8FAFC]"
+                                : "text-slate-500 group-hover:text-slate-300"
                             )}
                           />
                           <span className="truncate">{item.label}</span>
@@ -246,14 +252,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <span className="ml-2 flex items-center gap-1.5">
                           {isGated && (
                             <Lock
-                              className="h-3 w-3 text-amber-400/80"
+                              strokeWidth={1.5}
+                              className="h-3.5 w-3.5 text-amber-400/80"
                               aria-label="Requires HS confirmation"
                             />
                           )}
                           {item.step && (
                             <span
                               className={cn(
-                                "font-mono text-[11px] font-semibold",
+                                "font-mono text-xs tabular-nums",
                                 isActive ? "text-[#60A5FA]" : "text-slate-600"
                               )}
                             >
@@ -272,15 +279,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* CHA Decision-Support Disclosure */}
-      <div className="border-t border-slate-800/80 p-4">
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 p-3.5">
+      <div className="border-t border-border p-4">
+        <div className="rounded-lg border border-border bg-[#050912] p-3">
           <div className="flex items-start gap-2.5">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <ShieldAlert strokeWidth={1.5} className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
             <div>
-              <p className="text-xs font-semibold text-amber-200">
+              <p className="text-xs font-medium text-slate-200">
                 Decision support only
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-amber-200/75">
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">
                 Confirm HS codes, scheme eligibility, and filings with a
                 licensed CHA before ICEGATE submission.
               </p>
@@ -294,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#020408] text-slate-100">
       {/* Desktop Fixed Obsidian Sidebar */}
-      <aside className="hidden w-72 shrink-0 border-r border-slate-800/80 lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-border lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -302,21 +309,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/80"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-800/80 shadow-2xl">
+          <aside className="relative z-10 w-64 max-w-[85vw] border-r border-border">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main Content Column with subtle atmospheric blue radiance */}
-      <div className="relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(65%_35%_at_78%_0%,rgba(24,100,255,0.14),transparent_70%)]">
+      {/* Main Content Column */}
+      <div className="relative flex min-w-0 flex-1 flex-col bg-[#020408]">
         {/* Dual-Tier Sticky Enterprise Navbar */}
-        <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#020408]/88 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-border bg-[#020408]/95 backdrop-blur-md">
           {/* Tier 1: Active Route Breadcrumb + Shipment Twin Context + Role & Health */}
-          <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
@@ -332,92 +339,92 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2">
                 <Link
                   href="/"
-                  className="font-[family-name:var(--font-display)] text-xs font-bold tracking-[0.12em] text-slate-400 uppercase hover:text-white lg:hidden"
+                  className="font-[family-name:var(--font-display)] text-xs font-semibold tracking-[0.08em] text-slate-400 uppercase hover:text-white lg:hidden"
                 >
                   PRAMAAN
                 </Link>
                 <span className="text-slate-600 lg:hidden">/</span>
-                <div className="flex items-center gap-2 rounded-full border border-[#1864FF]/35 bg-[#1864FF]/12 px-3 py-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B1A] shadow-[0_0_8px_#FF6B1A]" />
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-300">
-                    {currentRoute.step ? `Step ${currentRoute.step}` : "Control"}
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B1A]" />
+                  <span className="font-mono text-xs text-slate-400 tabular-nums">
+                    {currentRoute.step ? `Step ${currentRoute.step}` : "Overview"}
                   </span>
-                  <ChevronRight className="h-3 w-3 text-slate-500" />
-                  <span className="text-xs font-semibold text-white">
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-600" strokeWidth={1.5} />
+                  <span className="text-xs font-medium text-[#F8FAFC]">
                     {currentRoute.label}
                   </span>
                 </div>
               </div>
 
-              {/* Active Shipment Twin Strip */}
+              {/* Active Shipment Strip */}
               {activeShipment ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-full border border-slate-700/75 bg-[#060B16] px-3 py-1">
-                  <Package className="h-3.5 w-3.5 text-[#60A5FA]" />
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
+                  <Package className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
                   {recentShipments.length > 1 ? (
                     <select
                       aria-label="Switch active shipment"
                       value={activeShipment.shipment_id}
                       onChange={(e) => selectShipmentById(e.target.value)}
-                      className="bg-transparent font-mono text-xs font-semibold text-white focus:outline-none"
+                      className="bg-transparent font-mono text-xs font-medium text-[#F8FAFC] focus:outline-none"
                     >
                       {recentShipments.map((shp) => (
                         <option
                           key={shp.shipment_id}
                           value={shp.shipment_id}
-                          className="bg-[#060B16] text-slate-100"
+                          className="bg-[#050912] text-slate-100"
                         >
                           {shp.shipment_id} — {shp.destination_country}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    <span className="font-mono text-xs font-semibold text-white">
+                    <span className="font-mono text-xs font-medium text-[#F8FAFC]">
                       {activeShipment.shipment_id}
                     </span>
                   )}
 
-                  <Separator orientation="vertical" className="h-3.5 bg-slate-700" />
+                  <Separator orientation="vertical" className="h-3.5 bg-slate-800" />
 
-                  <span className="hidden font-mono text-xs text-slate-300 sm:inline">
+                  <span className="hidden font-mono text-xs text-slate-400 tabular-nums sm:inline">
                     IN → {activeShipment.destination_country} ·{" "}
                     {formatInr(activeShipment.fob_value_inr)}
                   </span>
 
                   {activeShipment.hs_confirmed && activeShipment.confirmed_hs8 ? (
-                    <Badge variant="emerald" className="font-mono text-[11px]">
+                    <Badge variant="emerald" className="font-mono">
                       HS {activeShipment.confirmed_hs8}
                     </Badge>
                   ) : (
-                    <Badge variant="amber" className="text-[11px]">
+                    <Badge variant="amber">
                       HS Pending
                     </Badge>
                   )}
                 </div>
               ) : (
-                <div className="hidden items-center gap-2 rounded-full border border-dashed border-slate-700/80 bg-[#060B16]/70 px-3 py-1 text-xs text-slate-400 xl:flex">
-                  <Package className="h-3.5 w-3.5 text-slate-500" />
-                  <span>No active Shipment Twin</span>
+                <div className="hidden items-center gap-2 rounded-lg border border-dashed border-border bg-[#050912] px-3 py-1 text-xs text-slate-400 xl:flex">
+                  <Package className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.5} />
+                  <span>No active shipment</span>
                 </div>
               )}
             </div>
 
-            {/* Role Switcher & Live API Health */}
+            {/* Role Switcher & Live Connection Status */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#060B16] px-3 py-1">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
+                <span className="font-mono text-xs text-slate-500">
                   Role
                 </span>
                 <select
                   aria-label="Select active persona role"
                   value={userRole}
                   onChange={(e) => setUserRole(e.target.value as UserRole)}
-                  className="bg-transparent text-xs font-semibold text-slate-100 focus:outline-none"
+                  className="bg-transparent text-xs font-medium text-slate-100 focus:outline-none"
                 >
                   {ROLES.map((role) => (
                     <option
                       key={role}
                       value={role}
-                      className="bg-[#060B16] text-slate-100"
+                      className="bg-[#050912] text-slate-100"
                     >
                       {role}
                     </option>
@@ -427,13 +434,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-1">
                 <Badge variant={healthBadgeVariant} className="font-mono">
-                  <Activity className="h-3 w-3" />
-                  <span className="hidden sm:inline">API</span>
+                  <Activity className="h-3 w-3" strokeWidth={1.5} />
                   <span>
                     {backendHealth === "online"
-                      ? "Connected"
+                      ? "Live Sync"
                       : backendHealth === "offline"
-                      ? "Offline"
+                      ? "Local Mode"
                       : "Checking"}
                   </span>
                 </Badge>
@@ -442,64 +448,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => void refreshHealth()}
-                  title="Check FastAPI backend health"
-                  aria-label="Check FastAPI backend health"
+                  title="Check live server connection"
+                  aria-label="Check live server connection"
                 >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-400" />
+                  <RefreshCw className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
                 </Button>
               </div>
             </div>
           </div>
-
-          {/* Tier 2: Horizontal Quick Module Switcher (All Existing Internal Routes) */}
-          <nav
-            aria-label="Quick module switcher"
-            className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-800/70 bg-[#040710]/90 px-4 py-2 sm:px-6"
-          >
-            {NAV_ITEMS.map((item) => {
-              const isActive = pathname.startsWith(item.href);
-              const isGated = item.requiresHs && !activeShipment?.hs_confirmed;
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-all",
-                    isActive
-                      ? "border-white bg-white font-semibold text-[#020408] shadow-[0_0_16px_rgba(255,255,255,0.16)]"
-                      : "border-slate-800/90 bg-[#060B16]/80 text-slate-400 hover:border-[#60A5FA]/60 hover:text-white"
-                  )}
-                >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-[#FF6B1A]"
-                    />
-                  )}
-                  {item.step && (
-                    <span
-                      className={cn(
-                        "text-[10px]",
-                        isActive ? "text-[#1864FF]" : "text-slate-500"
-                      )}
-                    >
-                      {item.step}
-                    </span>
-                  )}
-                  <span>{item.shortLabel}</span>
-                  {isGated && !isActive && (
-                    <Lock className="h-2.5 w-2.5 text-amber-400/75" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
         </header>
 
         {/* Workspace Main Viewport */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
       </div>

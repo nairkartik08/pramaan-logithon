@@ -34,20 +34,20 @@ interface TradeNodeData extends Record<string, unknown> {
 
 function HSCodeNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[165px] rounded-xl border border-[#1864FF] bg-[#081229] px-3.5 py-2.5 shadow-[0_0_24px_rgba(24,100,255,0.28)]">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-blue-300">
+    <div className="min-w-[165px] rounded-lg border border-[#1864FF] bg-[#050912] px-3.5 py-2.5">
+      <div className="font-mono text-xs text-[#60A5FA]">
         HSCode Node
       </div>
-      <div className="mt-0.5 font-mono text-sm font-bold text-white">
+      <div className="mt-0.5 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
         {data.label}
       </div>
       {data.sublabel && (
-        <div className="mt-0.5 text-[11px] text-slate-300">{data.sublabel}</div>
+        <div className="mt-0.5 text-xs text-slate-400">{data.sublabel}</div>
       )}
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-0 !bg-[#60A5FA]"
+        className="!h-2 !w-2 !border-0 !bg-[#60A5FA]"
       />
     </div>
   );
@@ -57,38 +57,38 @@ function RateRuleNode({ data }: NodeProps<Node<TradeNodeData>>) {
   const isExpired = data.status === "expired";
   return (
     <div
-      className={`min-w-[205px] rounded-xl border px-3.5 py-2.5 transition-all ${
+      className={`min-w-[205px] rounded-lg border px-3.5 py-2.5 transition-colors duration-150 ${
         isExpired
-          ? "border-red-500/50 bg-[#1B0B11] opacity-80"
+          ? "border-red-500/40 bg-[#050912] opacity-75"
           : data.selected
-          ? "border-[#FF6B1A] bg-[#1D120B] shadow-[0_0_24px_rgba(255,107,26,0.3)]"
-          : "border-teal-500/45 bg-[#06181A]"
+          ? "border-[#FF6B1A] bg-[#091020]"
+          : "border-teal-500/40 bg-[#050912]"
       }`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-0 !bg-[#FF6B1A]"
+        className="!h-2 !w-2 !border-0 !bg-[#FF6B1A]"
       />
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`font-mono text-[10px] uppercase tracking-wider ${
+          className={`font-mono text-xs ${
             isExpired ? "text-red-300" : "text-teal-300"
           }`}
         >
           {isExpired ? "Expired Rule" : "Active RateRule"}
         </span>
       </div>
-      <div className="mt-0.5 text-xs font-bold text-white">{data.label}</div>
+      <div className="mt-0.5 text-xs font-medium text-[#F8FAFC]">{data.label}</div>
       {data.sublabel && (
-        <div className="mt-0.5 font-mono text-[11px] text-slate-300">
+        <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
           {data.sublabel}
         </div>
       )}
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-0 !bg-teal-400"
+        className="!h-2 !w-2 !border-0 !bg-teal-400"
       />
     </div>
   );
@@ -96,25 +96,25 @@ function RateRuleNode({ data }: NodeProps<Node<TradeNodeData>>) {
 
 function DestinationNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[185px] max-w-[210px] rounded-xl border border-[#FF6B1A]/70 bg-[#140D08] px-3.5 py-2.5 shadow-[0_0_20px_rgba(255,107,26,0.2)]">
+    <div className="min-w-[185px] max-w-[210px] rounded-lg border border-[#FF6B1A]/60 bg-[#050912] px-3.5 py-2.5">
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-0 !bg-[#FF6B1A]"
+        className="!h-2 !w-2 !border-0 !bg-[#FF6B1A]"
       />
-      <div className="font-mono text-[10px] uppercase tracking-wider text-orange-300">
+      <div className="font-mono text-xs text-orange-300">
         DestinationRule
       </div>
-      <div className="mt-0.5 text-xs font-bold text-white">{data.label}</div>
+      <div className="mt-0.5 text-xs font-medium text-[#F8FAFC]">{data.label}</div>
       {data.sublabel && (
-        <div className="mt-0.5 line-clamp-2 text-[10px] text-slate-300">
+        <div className="mt-0.5 line-clamp-2 text-xs text-slate-400">
           {data.sublabel}
         </div>
       )}
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-0 !bg-orange-400"
+        className="!h-2 !w-2 !border-0 !bg-orange-400"
       />
     </div>
   );
@@ -122,16 +122,16 @@ function DestinationNode({ data }: NodeProps<Node<TradeNodeData>>) {
 
 function DocumentSpecNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[175px] max-w-[210px] rounded-xl border border-slate-700 bg-[#060B16] px-3 py-2">
+    <div className="min-w-[175px] max-w-[210px] rounded-lg border border-border bg-[#050912] px-3 py-2">
       <Handle
         type="target"
         position={Position.Left}
         className="!h-2 !w-2 !border-0 !bg-slate-400"
       />
-      <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+      <div className="font-mono text-xs text-slate-400">
         DocumentSpec
       </div>
-      <div className="mt-0.5 text-xs font-medium text-slate-100">
+      <div className="mt-0.5 text-xs font-medium text-slate-200">
         {data.label}
       </div>
     </div>
@@ -213,21 +213,21 @@ export function TradeGraphCanvas({
     graph.meta.expired_rules.length === 0;
 
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-teal-400" />
-            <CardTitle>Temporal Policy Knowledge Graph</CardTitle>
+            <GitBranch className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <CardTitle>Policy Relationship Map</CardTitle>
           </div>
           <CardDescription>
-            Filtered strictly for{" "}
-            <code className="font-mono text-xs text-blue-300">
-              shipment_date = {graph.meta.shipment_date}
+            Showing rules active on{" "}
+            <code className="font-mono text-xs text-[#60A5FA]">
+              {graph.meta.shipment_date}
             </code>{" "}
             ({graph.meta.active_rules.length} active,{" "}
-            {graph.meta.expired_rules.length} expired). Click any RateRule node
-            to inspect its citation.
+            {graph.meta.expired_rules.length} expired). Click any rule box to
+            view its official notification details.
           </CardDescription>
         </div>
 
@@ -245,23 +245,22 @@ export function TradeGraphCanvas({
 
       <CardContent>
         {noVerifiedRules && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[#091020] p-4 text-xs text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
             <div>
-              <p className="font-semibold text-amber-100">
+              <p className="font-medium text-amber-100">
                 No verified regulatory information found for HS{" "}
                 {graph.meta.hs_code}
               </p>
-              <p className="mt-0.5 text-amber-200/80">
-                Tier-3 Anti-Hallucination Guardrail: PRAMAAN refuses to invent
-                rates or policy rules for unseeded HS codes. Escalate to a
-                licensed CHA / compliance reviewer.
+              <p className="mt-0.5 text-slate-400">
+                No verified policy rates are loaded for this HS code. Please
+                consult a licensed CHA or compliance reviewer before filing.
               </p>
             </div>
           </div>
         )}
 
-        <div className="h-[430px] w-full overflow-hidden rounded-xl border border-border bg-[#03060E]">
+        <div className="h-[420px] w-full overflow-hidden rounded-lg border border-border bg-[#020408]">
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}
@@ -277,7 +276,7 @@ export function TradeGraphCanvas({
             }}
           >
             <Background color="rgba(148, 163, 184, 0.14)" gap={24} />
-            <Controls className="!border-slate-700 !bg-[#060B16] [&>button]:!border-slate-700 [&>button]:!bg-[#060B16] [&>button]:!fill-slate-200 hover:[&>button]:!bg-slate-800" />
+            <Controls className="!border-border !bg-[#050912] [&>button]:!border-border [&>button]:!bg-[#050912] [&>button]:!fill-slate-300 hover:[&>button]:!bg-[#091020]" />
           </ReactFlow>
         </div>
       </CardContent>

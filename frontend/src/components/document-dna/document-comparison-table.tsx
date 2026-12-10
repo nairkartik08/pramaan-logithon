@@ -57,38 +57,38 @@ export function DocumentComparisonTable({
   };
 
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileDiff className="h-4 w-4 text-blue-400" />
-            <CardTitle>8 Deterministic Pairwise Cross-Checks</CardTitle>
+            <FileDiff className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <CardTitle>Invoice vs. Packing List Cross-Check</CardTitle>
           </div>
-          <Badge variant={isDraft ? "emerald" : "outline"} className="font-mono text-[11px]">
-            {isDraft ? "Inspecting Reconciled Draft" : "Inspecting Uploaded Baseline"}
+          <Badge variant={isDraft ? "emerald" : "outline"} className="font-mono">
+            {isDraft ? "Viewing Corrected Draft" : "Viewing Current Documents"}
           </Badge>
         </div>
         <CardDescription>
-          FR-5.1: Edit any field below or click Apply One-Click Fixes to test
-          zero-tolerance quantity, weight, Incoterm, and origin checks.
+          Edit any field below or click Apply One-Click Fixes to resolve
+          quantity, weight, Incoterm, and origin discrepancies.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
-        <div className="overflow-x-auto rounded-xl border border-border bg-[#03060E]">
+        <div className="overflow-x-auto rounded-lg border border-border bg-[#020408]">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="border-b border-border bg-[#060B16] text-slate-400">
+            <thead className="border-b border-border bg-[#091020] text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-mono uppercase tracking-wider">
+                <th className="px-4 py-3 font-mono font-medium">
                   Check Field
                 </th>
-                <th className="px-4 py-3 font-mono uppercase tracking-wider">
+                <th className="px-4 py-3 font-mono font-medium">
                   Commercial Invoice
                 </th>
-                <th className="px-4 py-3 font-mono uppercase tracking-wider">
+                <th className="px-4 py-3 font-mono font-medium">
                   Packing List {isDraft ? "(Draft)" : ""}
                 </th>
-                <th className="px-4 py-3 font-mono uppercase tracking-wider">
+                <th className="px-4 py-3 font-mono font-medium">
                   Status
                 </th>
               </tr>
@@ -105,7 +105,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdateInvoice({ exporter_name: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -115,7 +115,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdatePackingList({ exporter_name: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -134,7 +134,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdateInvoice({ hs_code: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -144,7 +144,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdatePackingList({ hs_code: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">{statusBadge("hs_code")}</td>
@@ -161,7 +161,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdateInvoice({ quantity: Number(e.target.value) || 0 })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -173,7 +173,7 @@ export function DocumentComparisonTable({
                         quantity: Number(e.target.value) || 0,
                       })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">{statusBadge("quantity")}</td>
@@ -188,7 +188,7 @@ export function DocumentComparisonTable({
                     type="text"
                     value={String(invoice.uqc ?? "PCS")}
                     onChange={(e) => onUpdateInvoice({ uqc: e.target.value })}
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -198,7 +198,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdatePackingList({ uqc: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">{statusBadge("uqc")}</td>
@@ -217,7 +217,7 @@ export function DocumentComparisonTable({
                         net_weight_kg: Number(e.target.value) || 0,
                       })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -229,7 +229,7 @@ export function DocumentComparisonTable({
                         net_weight_kg: Number(e.target.value) || 0,
                       })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">{statusBadge("net_weight")}</td>
@@ -246,7 +246,7 @@ export function DocumentComparisonTable({
                       onChange={(e) =>
                         onUpdateInvoice({ incoterm: e.target.value })
                       }
-                      className="h-8 rounded-lg border border-slate-700/80 bg-[#060B16] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                     >
                       <option value="FOB">FOB</option>
                       <option value="CIF">CIF</option>
@@ -258,7 +258,7 @@ export function DocumentComparisonTable({
                       onChange={(e) =>
                         onUpdateInvoice({ insurance_ref: e.target.value })
                       }
-                      className="h-8 flex-1 rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none"
+                      className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none"
                     />
                   </div>
                 </td>
@@ -282,7 +282,7 @@ export function DocumentComparisonTable({
                       onChange={(e) =>
                         onUpdateInvoice({ currency: e.target.value })
                       }
-                      className="h-8 w-16 rounded-lg border border-slate-700/80 bg-[#060B16] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 w-16 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                     />
                     <input
                       type="number"
@@ -292,7 +292,7 @@ export function DocumentComparisonTable({
                           fob_value_inr: Number(e.target.value) || 0,
                         })
                       }
-                      className="h-8 flex-1 rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
                     />
                   </div>
                 </td>
@@ -312,7 +312,7 @@ export function DocumentComparisonTable({
                     onChange={(e) =>
                       onUpdateInvoice({ origin_declaration: e.target.value })
                     }
-                    className="h-8 w-full rounded-lg border border-slate-700/80 bg-[#060B16] px-2.5 text-xs text-slate-100 placeholder:text-amber-300/70 focus:border-blue-400 focus:outline-none"
+                    className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 placeholder:text-amber-300/70 focus:border-blue-400 focus:outline-none"
                   />
                 </td>
                 <td className="px-4 py-2.5">
@@ -326,7 +326,7 @@ export function DocumentComparisonTable({
         {/* Severity-Ranked Discrepancy List */}
         {checkResult.findings.length > 0 ? (
           <div className="space-y-2.5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+            <p className="font-mono text-xs text-slate-400">
               Flagged Discrepancies ({checkResult.findings.length})
             </p>
             {checkResult.findings.map((finding) => (
@@ -334,7 +334,7 @@ export function DocumentComparisonTable({
             ))}
           </div>
         ) : (
-          <div className="flex items-center gap-2 rounded-xl border border-teal-500/30 bg-teal-500/8 px-4 py-3 text-xs text-teal-200">
+          <div className="flex items-center gap-2 rounded-lg border border-teal-500/25 bg-[#091020] px-4 py-3 text-xs text-teal-200">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" />
             <span>
               All 8 deterministic Document DNA checks passed with zero

@@ -26,26 +26,26 @@ export function MarketRouteTable({
   onSelectDest,
 }: MarketRouteTableProps) {
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Globe2 className="h-4 w-4 text-blue-400" />
+            <Globe2 className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
             <CardTitle>
-              MarketRoute Side-by-Side Comparison (DE vs. AE vs. US)
+              Destination Market Comparison (Germany vs. UAE vs. US)
             </CardTitle>
           </div>
-          <Badge variant="outline" className="font-mono text-[11px]">
-            Factual Matrix · No Commercial Winner
+          <Badge variant="outline" className="font-mono">
+            Side-by-Side Requirements
           </Badge>
         </div>
         <CardDescription>
-          FR-3.2: Compares identical shipment rules, FTA/tariff preferences,
-          Rules of Origin, and mandatory documents across seeded markets on{" "}
+          Compare FTA tariff status, Rules of Origin, and required export
+          documents for{" "}
           <span className="font-mono text-slate-200">
             {comparison.shipment_date}
           </span>
-          . Click any market column to focus TradeGraph.
+          . Click any market card to focus the map above.
         </CardDescription>
       </CardHeader>
 
@@ -60,23 +60,23 @@ export function MarketRouteTable({
               <div
                 key={route.destination_country}
                 onClick={() => onSelectDest(destCode)}
-                className={`cursor-pointer rounded-2xl border p-5 transition-all ${
+                className={`cursor-pointer rounded-xl border p-5 transition-[color,background-color,border-color] duration-150 ${
                   isSelected
-                    ? "border-[#1864FF] bg-[#1864FF]/[0.08] shadow-[0_0_24px_rgba(24,100,255,0.16)]"
-                    : "border-border bg-[#03060E]/85 hover:border-slate-600"
+                    ? "border-[#1864FF] bg-[#091020]"
+                    : "border-border bg-[#020408] hover:border-slate-600"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
                   <div>
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-blue-300">
+                    <span className="font-mono text-xs text-[#60A5FA]">
                       ISO {route.destination_country}
                     </span>
-                    <h3 className="font-[family-name:var(--font-display)] text-lg font-bold text-white">
+                    <h3 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#F8FAFC]">
                       {route.country_name}
                     </h3>
                   </div>
                   {isSelected && (
-                    <Badge variant="blue" className="font-mono text-[10px]">
+                    <Badge variant="blue" className="font-mono">
                       Graph Focused
                     </Badge>
                   )}
@@ -84,7 +84,7 @@ export function MarketRouteTable({
 
                 <div className="mt-4 space-y-4 text-xs">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    <p className="font-mono text-xs text-slate-500">
                       Tariff / FTA Preference
                     </p>
                     <p className="mt-1 leading-relaxed text-slate-200">
@@ -93,7 +93,7 @@ export function MarketRouteTable({
                   </div>
 
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    <p className="font-mono text-xs text-slate-500">
                       Origin &amp; Destination Rules
                     </p>
                     <p className="mt-1 leading-relaxed text-slate-300">
@@ -105,8 +105,8 @@ export function MarketRouteTable({
                   </div>
 
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                      <Shield className="h-3 w-3 text-teal-400" />
+                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-500">
+                      <Shield className="h-3.5 w-3.5 text-teal-400" strokeWidth={1.5} />
                       Active Rules ({route.active_schemes.length}) / Expired (
                       {route.expired_schemes.length})
                     </p>
@@ -116,22 +116,22 @@ export function MarketRouteTable({
                           <Badge
                             key={s.rule_id}
                             variant="emerald"
-                            className="font-mono text-[10px]"
+                            className="font-mono"
                           >
                             {s.scheme} ({s.code})
                           </Badge>
                         ))}
                       </div>
                     ) : (
-                      <span className="font-mono text-[11px] text-amber-300">
+                      <span className="font-mono text-xs text-amber-300">
                         0 active rules on {comparison.shipment_date}
                       </span>
                     )}
                   </div>
 
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                      <FileCheck className="h-3 w-3 text-[#FF6B1A]" />
+                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-500">
+                      <FileCheck className="h-3.5 w-3.5 text-[#FF6B1A]" strokeWidth={1.5} />
                       Required Documents
                     </p>
                     <ul className="space-y-1 text-slate-300">

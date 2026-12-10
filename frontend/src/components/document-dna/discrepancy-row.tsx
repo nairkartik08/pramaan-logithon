@@ -15,39 +15,39 @@ export function DiscrepancyRow({ finding }: DiscrepancyRowProps) {
 
   return (
     <div
-      className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3.5 ${
+      className={`flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3.5 bg-[#020408] ${
         isHigh
-          ? "border-red-500/35 bg-red-500/[0.06]"
-          : "border-amber-500/35 bg-amber-500/[0.06]"
+          ? "border-red-500/30"
+          : "border-amber-500/30"
       }`}
     >
       <div className="flex items-start gap-2.5">
         {isHigh ? (
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
         ) : (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
         )}
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={isHigh ? "red" : "amber"}
-              className="font-mono text-[10px]"
+              className="font-mono"
             >
               {finding.severity}
             </Badge>
-            <code className="font-mono text-xs font-semibold text-white">
+            <code className="font-mono text-xs font-medium text-[#F8FAFC]">
               {finding.check}
             </code>
           </div>
-          <p className="mt-1 text-xs text-slate-200">{finding.message}</p>
+          <p className="mt-1 text-xs text-slate-300">{finding.message}</p>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3 font-mono text-[11px]">
-        <span className="rounded-lg border border-slate-700/80 bg-[#03060E] px-2.5 py-1 text-slate-300">
+      <div className="flex flex-wrap gap-2 font-mono text-xs tabular-nums">
+        <span className="rounded-md border border-border bg-[#050912] px-2.5 py-1 text-slate-300">
           INV: {String(finding.invoice_val)}
         </span>
-        <span className="rounded-lg border border-slate-700/80 bg-[#03060E] px-2.5 py-1 text-slate-300">
+        <span className="rounded-md border border-border bg-[#050912] px-2.5 py-1 text-slate-300">
           PKL: {String(finding.packing_list_val)}
         </span>
       </div>

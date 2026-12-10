@@ -77,48 +77,44 @@ export default function BenefitIQPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 04
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Mock CP-SAT Solver
+              Step 04
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            BenefitIQ &amp; What-If Simulator
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            Incentive Calculator
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Deterministic incentive optimization enforcing statutory per-unit
-            caps, temporal rule windows, Advance Authorisation overrides, and
-            RoSCTL vs. RoDTEP mutual exclusions.
+            Calculate eligible export incentives (RoSCTL, RoDTEP, and Duty
+            Drawback) with automatic per-unit cap limits and scheme exclusion
+            rules applied.
           </p>
         </div>
 
         <Button asChild variant="default" size="sm">
           <Link href="/document-dna">
-            <span>Proceed to Document DNA</span>
+            <span>Continue to Document Check</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
       </div>
 
       {hsNotConfirmed && (
-        <Card className="border-amber-500/35 bg-amber-500/8">
+        <Card className="border-amber-500/30 bg-[#091020]">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3">
-              <Lock className="h-5 w-5 shrink-0 text-amber-400" />
+              <Lock className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
               <div>
-                <p className="text-sm font-semibold text-amber-200">
-                  HS Confirmation Gate Pending on Active Shipment
+                <p className="text-sm font-medium text-amber-200">
+                  HS Code Not Confirmed Yet
                 </p>
-                <p className="text-xs text-amber-200/80">
-                  Running interactive What-If preview below. Confirm an 8-digit
-                  HS code in HS Intelligence to lock the official shipment
-                  baseline.
+                <p className="text-xs text-slate-400">
+                  Previewing an interactive estimate below. Confirm your 8-digit
+                  HS code in the HS Code Gate to lock your shipment baseline.
                 </p>
               </div>
             </div>
             <Button asChild size="sm" variant="outline">
-              <Link href="/hs-intelligence">Go to HS Intelligence</Link>
+              <Link href="/hs-intelligence">Confirm HS Code</Link>
             </Button>
           </CardContent>
         </Card>

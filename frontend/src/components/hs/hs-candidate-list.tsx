@@ -31,15 +31,15 @@ export function HSCandidateList({
   onSelect,
 }: HSCandidateListProps) {
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-blue-400" />
-            <CardTitle>Top-3 ITC-HS-8 Candidates</CardTitle>
+            <Layers className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <CardTitle>Suggested ITC-HS-8 Codes</CardTitle>
           </div>
-          <Badge variant="outline" className="font-mono text-[11px]">
-            Constrained Catalog Retrieval
+          <Badge variant="outline" className="font-mono">
+            Verified Catalog
           </Badge>
         </div>
         <CardDescription>{explanation}</CardDescription>
@@ -47,9 +47,8 @@ export function HSCandidateList({
 
       <CardContent className="space-y-3">
         {candidates.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-700/80 bg-[#03060E]/60 p-6 text-center text-sm text-slate-400">
-            Run classification to retrieve top-3 candidate codes from the
-            seeded ITC-HS catalog.
+          <div className="rounded-lg border border-dashed border-border bg-[#020408] p-6 text-center text-sm text-slate-400">
+            Enter a product description above to see suggested ITC-HS codes.
           </div>
         ) : (
           candidates.map((cand, index) => {
@@ -63,27 +62,27 @@ export function HSCandidateList({
                 type="button"
                 onClick={() => onSelect(cand.hs_code)}
                 className={cn(
-                  "w-full rounded-xl border p-4 text-left transition-all cursor-pointer",
+                  "w-full rounded-lg border p-4 text-left transition-[color,background-color,border-color] duration-150 cursor-pointer",
                   isSelected
-                    ? "border-[#1864FF] bg-[#1864FF]/12 shadow-[0_0_24px_rgba(24,100,255,0.18)]"
-                    : "border-border bg-[#03060E]/85 hover:border-slate-600"
+                    ? "border-[#1864FF] bg-[#091020] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                    : "border-border bg-[#020408] hover:border-slate-600"
                 )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-500">
+                      <span className="font-mono text-xs text-slate-500 tabular-nums">
                         #{index + 1}
                       </span>
-                      <span className="font-mono text-base font-bold text-white">
+                      <span className="font-mono text-base font-semibold text-[#F8FAFC] tabular-nums">
                         {cand.hs_code}
                       </span>
-                      <span className="font-mono text-xs text-slate-400">
+                      <span className="font-mono text-xs text-slate-400 tabular-nums">
                         (HS-6: {cand.hs_code.slice(0, 6)})
                       </span>
                       {isConfirmed && (
                         <Badge variant="emerald" className="font-mono">
-                          <Check className="h-3 w-3" />
+                          <Check className="h-3 w-3" strokeWidth={1.5} />
                           Locked
                         </Badge>
                       )}
@@ -96,15 +95,15 @@ export function HSCandidateList({
 
                 {/* Confidence Progress & Lexical Score */}
                 <div className="mt-3 space-y-2">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#091020]">
                     <div
                       className={cn(
-                        "h-full rounded-full transition-all",
+                        "h-full rounded-full transition-[width] duration-200",
                         cand.confidence >= 0.75
-                          ? "bg-teal-400"
+                          ? "bg-[#14B8A6]"
                           : cand.confidence >= 0.55
-                          ? "bg-amber-400"
-                          : "bg-red-400"
+                          ? "bg-[#F59E0B]"
+                          : "bg-[#EF4444]"
                       )}
                       style={{ width: `${confPct}%` }}
                     />
@@ -112,28 +111,28 @@ export function HSCandidateList({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-                        <Sparkles className="h-3 w-3 text-[#FF6B1A]" />
+                      <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-400">
+                        <Sparkles className="h-3 w-3 text-[#FF6B1A]" strokeWidth={1.5} />
                         Matched:
                       </span>
                       {cand.matched_keywords.length > 0 ? (
                         cand.matched_keywords.map((kw) => (
                           <span
                             key={kw}
-                            className="rounded-md border border-slate-700/80 bg-[#060B16] px-2 py-0.5 font-mono text-[10px] text-blue-300"
+                            className="rounded border border-border bg-[#050912] px-2 py-0.5 font-mono text-xs text-[#60A5FA]"
                           >
                             {kw}
                           </span>
                         ))
                       ) : (
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono text-xs text-slate-500">
                           No exact keyword match
                         </span>
                       )}
                     </div>
 
-                    <span className="font-mono text-[11px] text-slate-400">
-                      BM25 Score: {cand.score.toFixed(2)}
+                    <span className="font-mono text-xs text-slate-400 tabular-nums">
+                      Match Score: {cand.score.toFixed(2)}
                     </span>
                   </div>
                 </div>

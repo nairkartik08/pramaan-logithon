@@ -55,15 +55,15 @@ export function ConfirmHSDialog({
     <Card
       className={
         hsConfirmed
-          ? "border-teal-500/40 bg-teal-500/[0.05]"
-          : "border-blue-500/35 bg-[#060B16]"
+          ? "border-teal-500/30"
+          : "border-[#1864FF]/35"
       }
     >
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-teal-400" />
-            <CardTitle>Mandatory Human HS Confirmation Gate</CardTitle>
+            <CardTitle>Confirm HS Code</CardTitle>
           </div>
           {hsConfirmed && confirmedHs ? (
             <Badge variant="emerald" className="font-mono">
@@ -73,23 +73,23 @@ export function ConfirmHSDialog({
           ) : (
             <Badge variant="amber">
               <Lock className="h-3 w-3" />
-              Downstream Gated
+              Confirmation Required
             </Badge>
           )}
         </div>
         <CardDescription>
-          TradeGraph, BenefitIQ CP-SAT, and Export Readiness Passport remain
-          paused until a human actor explicitly locks the 8-digit ITC-HS code.
+          Rules, incentive calculations, and export filings stay paused until
+          you confirm the 8-digit ITC-HS code.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-border bg-[#03060E] p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="rounded-lg border border-border bg-[#020408] p-3">
+            <p className="font-mono text-xs text-slate-500">
               Selected ITC-HS-8 Code
             </p>
-            <p className="mt-1 font-mono text-lg font-bold text-white">
+            <p className="mt-1 font-mono text-lg font-semibold text-[#F8FAFC] tabular-nums">
               {selectedHs || "None selected"}
             </p>
           </div>
@@ -97,23 +97,23 @@ export function ConfirmHSDialog({
           <div className="space-y-1.5">
             <label
               htmlFor="confirmed-by-input"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
-              Confirming Actor (Audit Log)
+              Confirmed By (Name or Role)
             </label>
             <input
               id="confirmed-by-input"
               type="text"
               value={confirmedBy}
               onChange={(e) => setConfirmedBy(e.target.value)}
-              placeholder="e.g. exporter / senior_cha"
-              className="h-10 w-full rounded-lg border border-slate-700 bg-[#03060E] px-3 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              placeholder="e.g. Exporter / Senior CHA"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
         </div>
 
         {escalateToExpert && (
-          <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/8 p-3.5 text-xs text-amber-200">
+          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-[#091020] p-3.5 text-xs text-amber-200">
             <p className="font-semibold">
               Escalation Gate Active — Standard Confirmation Disabled
             </p>
@@ -159,7 +159,7 @@ export function ConfirmHSDialog({
           {hsConfirmed && (
             <Button asChild variant="default">
               <Link href="/tradegraph">
-                <span>Proceed to TradeGraph &amp; MarketRoute</span>
+                <span>Continue to Rules &amp; Markets</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>

@@ -74,40 +74,41 @@ export function LiveImpexExportPanel({ passport }: LiveImpexExportPanelProps) {
     <Card
       className={
         isApproved
-          ? "border-teal-500/40 bg-[#051217]"
-          : "border-slate-700/70 bg-[#060B16]"
+          ? "border-teal-500/30"
+          : ""
       }
     >
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileJson
+              strokeWidth={1.5}
               className={`h-4 w-4 ${
                 isApproved ? "text-teal-400" : "text-slate-400"
               }`}
             />
-            <CardTitle>Live IMPEX JSON &amp; Passport PDF Export</CardTitle>
+            <CardTitle>Filing Export (JSON &amp; Printable Report)</CardTitle>
           </div>
           <Badge
             variant={isApproved ? "emerald" : "amber"}
-            className="font-mono text-[10px]"
+            className="font-mono"
           >
             {isApproved ? (
               <>
-                <ShieldCheck className="h-3 w-3" />
-                Unlocked
+                <ShieldCheck className="h-3 w-3" strokeWidth={1.5} />
+                Ready to Download
               </>
             ) : (
               <>
-                <Lock className="h-3 w-3" />
-                Gated · 403 Until Approved
+                <Lock className="h-3 w-3" strokeWidth={1.5} />
+                Locked Until Approved
               </>
             )}
           </Badge>
         </div>
         <CardDescription>
-          Generates canonical ICEGATE / Live IMPEX statement payload and
-          printable Export Readiness Passport certificate pinned to{" "}
+          Generates the ICEGATE-ready filing JSON and printable readiness report
+          using rule version{" "}
           <code className="font-mono text-xs text-teal-300">
             {passport.rule_snapshot_id}
           </code>
@@ -117,21 +118,20 @@ export function LiveImpexExportPanel({ passport }: LiveImpexExportPanelProps) {
 
       <CardContent>
         {!isApproved || !impexExport ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-700 bg-[#03060E]/80 px-6 py-10 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/10 text-amber-300">
-              <Lock className="h-5 w-5" />
+          <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-[#020408] px-6 py-10 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-[#091020] text-amber-300">
+              <Lock className="h-4 w-4" strokeWidth={1.5} />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-white">
-                Export Is Gated Pending Human Approval
+              <p className="text-sm font-medium text-[#F8FAFC]">
+                Downloads Locked Pending Reviewer Approval
               </p>
               <p className="max-w-lg text-xs text-slate-400">
-                Approve this assessment in the Human Reviewer Approval Gate above
-                to unlock{" "}
+                Approve this shipment in Reviewer Sign-Off above to unlock{" "}
                 <code className="font-mono text-slate-200">
                   {passport.shipment.shipment_id}_live_impex.json
                 </code>{" "}
-                and Passport PDF printing.
+                and printable PDF export.
               </p>
             </div>
           </div>
@@ -139,14 +139,14 @@ export function LiveImpexExportPanel({ passport }: LiveImpexExportPanelProps) {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-300">
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  scheme_code: {impexExport.payload.scheme_code}
+                <Badge variant="outline" className="font-mono">
+                  Scheme: {impexExport.payload.scheme_code}
                 </Badge>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  dbk_sr_no: {impexExport.payload.dbk_sr_no ?? "null"}
+                <Badge variant="outline" className="font-mono">
+                  Drawback Ref: {impexExport.payload.dbk_sr_no ?? "None"}
                 </Badge>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  sw_info_type: {impexExport.payload.sw_info_type}
+                <Badge variant="outline" className="font-mono">
+                  Filing Type: {impexExport.payload.sw_info_type}
                 </Badge>
               </div>
 
@@ -187,7 +187,7 @@ export function LiveImpexExportPanel({ passport }: LiveImpexExportPanelProps) {
               </div>
             </div>
 
-            <pre className="max-h-96 overflow-auto rounded-xl border border-slate-800 bg-[#020409] p-4 font-mono text-xs leading-relaxed text-teal-200">
+            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-[#020408] p-4 font-mono text-xs leading-relaxed text-teal-200">
               {formattedJson}
             </pre>
           </div>

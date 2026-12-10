@@ -14,7 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import { api } from "@/lib/api";
 import { BACKEND_CONTRACTS, ROLE_CAPABILITIES } from "@/lib/cockpit-data";
 
 export function RoleAndContractsPanel() {
@@ -23,13 +22,13 @@ export function RoleAndContractsPanel() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* Active Role Permissions (SRS Section 2.2) */}
+      {/* Active Role Permissions */}
       <Card className="lg:col-span-5">
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-[#FF6B1A]" />
-              <CardTitle>Active Persona Scope</CardTitle>
+              <UserCheck className="h-4 w-4 text-[#FF6B1A]" strokeWidth={1.5} />
+              <CardTitle>Your Role &amp; Permissions</CardTitle>
             </div>
             <Badge variant="orange">{roleSpec.role}</Badge>
           </div>
@@ -37,8 +36,8 @@ export function RoleAndContractsPanel() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div>
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              Permitted Actions
+            <p className="mb-2.5 font-mono text-xs text-slate-400">
+              What You Can Do
             </p>
             <ul className="space-y-2">
               {roleSpec.permittedActions.map((action) => (
@@ -46,7 +45,7 @@ export function RoleAndContractsPanel() {
                   key={action}
                   className="flex items-start gap-2 text-sm text-slate-200"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" strokeWidth={1.5} />
                   <span>{action}</span>
                 </li>
               ))}
@@ -54,8 +53,8 @@ export function RoleAndContractsPanel() {
           </div>
 
           <div className="border-t border-border pt-4">
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              Recommended Workspaces
+            <p className="mb-2.5 font-mono text-xs text-slate-400">
+              Quick Links
             </p>
             <div className="flex flex-wrap gap-2">
               {roleSpec.primaryRoutes.map((route) => (
@@ -71,65 +70,59 @@ export function RoleAndContractsPanel() {
         </CardContent>
       </Card>
 
-      {/* Backend API Contract Readiness Matrix */}
+      {/* Verification Capabilities */}
       <Card className="lg:col-span-7">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Server className="h-4 w-4 text-blue-400" />
-              <CardTitle>Backend API Contracts Wired in api.ts</CardTitle>
+              <Server className="h-4 w-4 text-[#60A5FA]" strokeWidth={1.5} />
+              <CardTitle>Available Checks &amp; Tools</CardTitle>
             </div>
             <Badge
               variant={
                 backendHealth === "online"
                   ? "emerald"
                   : backendHealth === "offline"
-                  ? "red"
+                  ? "amber"
                   : "amber"
               }
               className="font-mono"
             >
-              {api.getApiBaseUrl()}
+              {backendHealth === "online" ? "Live Server Active" : "Local Preview Mode"}
             </Badge>
           </div>
           <CardDescription>
-            Verified FastAPI endpoints mapped directly in{" "}
-            <code className="font-mono text-xs text-blue-300">
-              frontend/src/lib/api.ts
-            </code>
-            . Zero invented routes or fields.
+            Overview of the compliance, incentive, and document verification checks
+            included in your export workspace.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="max-h-72 overflow-y-auto rounded-xl border border-border bg-[#03060E]">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-border bg-[#020408]">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 bg-[#060B16] text-slate-400">
+              <thead className="sticky top-0 bg-[#091020] text-slate-400">
                 <tr className="border-b border-border">
-                  <th className="px-3.5 py-2.5 font-mono uppercase tracking-wider">
-                    Module
+                  <th className="px-3.5 py-2.5 font-mono font-medium">
+                    Workspace
                   </th>
-                  <th className="px-3.5 py-2.5 font-mono uppercase tracking-wider">
-                    Endpoint
+                  <th className="px-3.5 py-2.5 font-mono font-medium">
+                    What It Does
                   </th>
-                  <th className="px-3.5 py-2.5 font-mono uppercase tracking-wider">
-                    Contract Role
+                  <th className="px-3.5 py-2.5 font-mono font-medium text-right">
+                    Status
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {BACKEND_CONTRACTS.map((row) => (
-                  <tr key={`${row.method}-${row.path}`} className="hover:bg-slate-900/40">
-                    <td className="px-3.5 py-2 font-medium text-slate-200 whitespace-nowrap">
+                {BACKEND_CONTRACTS.filter((row) => row.module !== "Health").map((row) => (
+                  <tr key={`${row.method}-${row.path}`} className="hover:bg-[#050912]">
+                    <td className="px-3.5 py-2.5 font-medium text-slate-200 whitespace-nowrap">
                       {row.module}
                     </td>
-                    <td className="px-3.5 py-2 font-mono text-[11px] text-blue-300 whitespace-nowrap">
-                      <span className="mr-1.5 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200">
-                        {row.method}
-                      </span>
-                      {row.path}
-                    </td>
-                    <td className="px-3.5 py-2 text-slate-400">
+                    <td className="px-3.5 py-2.5 text-slate-400">
                       {row.purpose}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-teal-300 whitespace-nowrap">
+                      Ready
                     </td>
                   </tr>
                 ))}

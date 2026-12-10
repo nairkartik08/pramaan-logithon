@@ -48,24 +48,23 @@ export function ApprovalGatePanel({
     passport.shipment.hs_confirmed && Boolean(passport.shipment.confirmed_hs8);
 
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-teal-400" />
-            <CardTitle>Human Reviewer Approval Gate</CardTitle>
+            <UserCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+            <CardTitle>Reviewer Sign-Off</CardTitle>
           </div>
           <Badge
             variant={isApproved ? "emerald" : isEscalated ? "red" : "amber"}
-            className="font-mono text-[10px] uppercase"
+            className="font-mono"
           >
             {passport.approval_status}
           </Badge>
         </div>
         <CardDescription>
-          Live IMPEX JSON and Export Readiness Passport PDF exports remain
-          locked until an authorised CHA / Compliance Reviewer records{" "}
-          <code className="font-mono text-xs text-blue-300">APPROVE</code>.
+          Filing JSON and printable report downloads remain locked until an
+          authorised CHA or Compliance Reviewer approves this shipment.
         </CardDescription>
       </CardHeader>
 
@@ -74,7 +73,7 @@ export function ApprovalGatePanel({
           <div className="space-y-1.5">
             <label
               htmlFor="passport-actor"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Reviewer / CHA Name
             </label>
@@ -83,14 +82,14 @@ export function ApprovalGatePanel({
               type="text"
               value={actor}
               onChange={(e) => setActor(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="passport-notes"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Audit Sign-Off Notes
             </label>
@@ -100,7 +99,7 @@ export function ApprovalGatePanel({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional sign-off or escalation reason"
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
         </div>
@@ -155,39 +154,40 @@ export function ApprovalGatePanel({
 
         {/* Immutable Audit Log */}
         <div className="space-y-2.5 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-slate-400">
-            <ClipboardList className="h-3.5 w-3.5 text-blue-400" />
-            <span>Session Audit Trail ({auditLog.length})</span>
+          <div className="flex items-center gap-2 font-mono text-xs text-slate-400">
+            <ClipboardList className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
+            <span>Activity Log ({auditLog.length})</span>
           </div>
           <div className="space-y-2">
             {auditLog.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border bg-[#03060E] px-3 py-2.5 text-xs"
+                className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-[#020408] px-3 py-2.5 text-xs"
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <CheckCircle2
+                      strokeWidth={1.5}
                       className={`h-3.5 w-3.5 ${
                         entry.action === "PASSPORT_APPROVED"
                           ? "text-teal-400"
                           : entry.action === "PASSPORT_ESCALATED"
                           ? "text-amber-400"
-                          : "text-blue-400"
+                          : "text-[#60A5FA]"
                       }`}
                     />
-                    <span className="font-mono font-semibold text-white">
+                    <span className="font-mono font-medium text-[#F8FAFC]">
                       {entry.action}
                     </span>
                     <span className="text-slate-400">by {entry.actor}</span>
                   </div>
                   {entry.notes && (
-                    <p className="pl-5 text-[11px] text-slate-400">
+                    <p className="pl-5 text-xs text-slate-400">
                       {entry.notes}
                     </p>
                   )}
                 </div>
-                <span className="font-mono text-[10px] text-slate-500">
+                <span className="font-mono text-xs text-slate-500 tabular-nums">
                   {new Date(entry.created_at).toLocaleTimeString()}
                 </span>
               </div>

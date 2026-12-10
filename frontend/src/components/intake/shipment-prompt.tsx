@@ -37,20 +37,17 @@ export function ShipmentPrompt({
   isParsing,
 }: ShipmentPromptProps) {
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Terminal className="h-4 w-4 text-[#FF6B1A]" />
-            <CardTitle>Natural-Language Shipment Prompt</CardTitle>
+            <CardTitle>Describe Your Shipment</CardTitle>
           </div>
-          <Badge variant="orange" className="font-mono">
-            FR-1.1 · UI Mock Mode
-          </Badge>
         </div>
         <CardDescription>
-          Describe goods, origin/destination, quantity, FOB value, Incoterm, and
-          payment term in plain English, or load a seeded SRS demo scenario.
+          Enter product details, origin and destination, quantity, FOB value,
+          Incoterms, and payment terms in plain text, or choose a sample below.
         </CardDescription>
       </CardHeader>
 
@@ -58,7 +55,7 @@ export function ShipmentPrompt({
         <div className="space-y-2">
           <label
             htmlFor="intake-prompt"
-            className="block font-mono text-[11px] uppercase tracking-wider text-slate-400"
+            className="block font-mono text-xs text-slate-400"
           >
             Shipment Description
           </label>
@@ -68,7 +65,7 @@ export function ShipmentPrompt({
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder='e.g. "5,000 cotton knit T-shirts from Tirupur to Germany, FOB ₹50,00,000, LC, shipment date 2026-12-18"'
-            className="w-full rounded-xl border border-slate-700/80 bg-[#03060E] px-4 py-3 text-sm leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none"
+            className="w-full rounded-lg border border-border bg-[#020408] px-4 py-3 text-sm leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
           />
         </div>
 
@@ -76,7 +73,7 @@ export function ShipmentPrompt({
           <div className="space-y-1.5">
             <label
               htmlFor="intake-date"
-              className="block font-mono text-[11px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Target Shipment Date
             </label>
@@ -85,7 +82,7 @@ export function ShipmentPrompt({
               type="date"
               value={shipmentDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="h-10 rounded-xl border border-slate-700/80 bg-[#03060E] px-3.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-10 rounded-lg border border-border bg-[#020408] px-3.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
@@ -98,15 +95,15 @@ export function ShipmentPrompt({
           >
             <Sparkles className="h-4 w-4" />
             <span>
-              {isParsing ? "Extracting Twin..." : "Parse into Shipment Twin"}
+              {isParsing ? "Extracting Details..." : "Create Shipment Record"}
             </span>
           </Button>
         </div>
 
-        {/* Seeded SRS Scenario Presets */}
+        {/* Sample Scenarios */}
         <div className="border-t border-border pt-4">
-          <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-slate-400">
-            Seeded SRS Demo Scenarios (UI Preview)
+          <p className="mb-2.5 font-mono text-xs text-slate-400">
+            Sample Shipments
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {SAMPLE_INTAKE_SCENARIOS.map((preset) => (
@@ -114,17 +111,17 @@ export function ShipmentPrompt({
                 key={preset.id}
                 type="button"
                 onClick={() => onSelectPreset(preset)}
-                className="group rounded-xl border border-slate-800 bg-[#03060E]/80 p-3 text-left transition-all hover:border-[#60A5FA]/60 hover:bg-[#081022]"
+                className="group cursor-pointer rounded-lg border border-border bg-[#020408] p-3 text-left transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-[#091020]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white group-hover:text-blue-300">
+                  <span className="text-xs font-medium text-[#F8FAFC] group-hover:text-[#60A5FA]">
                     {preset.title}
                   </span>
-                  <span className="rounded-full border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400">
+                  <span className="rounded-md border border-border px-2 py-0.5 font-mono text-xs text-slate-400">
                     {preset.tag}
                   </span>
                 </div>
-                <p className="mt-1 line-clamp-1 text-[11px] text-slate-400">
+                <p className="mt-1 line-clamp-1 text-xs text-slate-400">
                   {preset.notes}
                 </p>
               </button>

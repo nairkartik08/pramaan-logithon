@@ -122,26 +122,23 @@ export default function HSIntelligencePage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 02
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Mock Classifier
+              Step 02
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            HS Intelligence &amp; Human Gate
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            HS Code Classification
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Inspect BM25 ITC-HS-8 candidates, confidence tiers, knit vs. woven
-            disambiguation, and SCOMET escalation guards before locking the
-            confirmed HS code.
+            Review suggested 8-digit ITC-HS codes, verify product attributes
+            (such as knit vs. woven), and confirm your HS code to unlock rules
+            and incentive calculations.
           </p>
         </div>
 
         <Button asChild variant="outline" size="sm">
           <Link href="/intake">
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Smart Intake</span>
+            <span>Back to Intake</span>
           </Link>
         </Button>
       </div>
@@ -152,34 +149,34 @@ export default function HSIntelligencePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ScanSearch className="h-4 w-4 text-[#FF6B1A]" />
-              <CardTitle>Product Description Input</CardTitle>
+              <CardTitle>Product Description</CardTitle>
             </div>
-            <Badge variant="outline" className="font-mono text-[11px]">
-              Threshold: 0.75 Confidence
+            <Badge variant="outline" className="font-mono">
+              Auto-Approve ≥ 75% Confidence
             </Badge>
           </div>
           <CardDescription>
-            Synced with active Shipment Twin description or editable below to
-            test classification and disambiguation scenarios.
+            Pulled from your active shipment or editable below to check HS
+            classification.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" strokeWidth={1.5} />
             <input
               type="text"
               value={queryDesc}
               onChange={(e) => setQueryDesc(e.target.value)}
               aria-label="Product description for HS classification"
               placeholder="Describe the exported product (e.g. cotton shirt for men)"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-[#03060E] pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none"
+              className="h-10 w-full rounded-lg border border-border bg-[#020408] pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-              Test Cases:
+            <span className="font-mono text-xs text-slate-500">
+              Sample products:
             </span>
             {HS_QUICK_PRESETS.map((preset) => (
               <Button

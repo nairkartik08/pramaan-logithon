@@ -34,36 +34,36 @@ export function ReadinessGauge({
     <Card
       className={
         isReady
-          ? "border-teal-500/40 bg-[#061318]"
-          : "border-amber-500/40 bg-[#140F06]"
+          ? "border-teal-500/30"
+          : "border-amber-500/30"
       }
     >
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Deterministic Export Readiness Score</CardTitle>
+            <CardTitle>Document Readiness Score</CardTitle>
             <Badge
               variant={isReady ? "emerald" : "amber"}
-              className="font-mono uppercase"
+              className="font-mono"
             >
               {isReady ? (
-                <CheckCircle2 className="h-3 w-3" />
+                <CheckCircle2 className="h-3 w-3" strokeWidth={1.5} />
               ) : (
-                <AlertTriangle className="h-3 w-3" />
+                <AlertTriangle className="h-3 w-3" strokeWidth={1.5} />
               )}
               {result.status}
             </Badge>
           </div>
           <CardDescription>
-            FR-5.2: 35% Compliance + 25% Documents + 25% Consistency + 15%
-            Claims (with critical-mismatch override).
+            Weighted score across compliance, document completeness, data
+            consistency, and claim accuracy.
           </CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!result.passed && (
             <Button type="button" variant="cobalt" onClick={onApplyFixes}>
-              <Wand2 className="h-4 w-4" />
+              <Wand2 className="h-4 w-4" strokeWidth={1.5} />
               <span>Apply One-Click Fixes</span>
             </Button>
           )}
@@ -78,7 +78,7 @@ export function ReadinessGauge({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="font-mono text-4xl font-bold text-white">
+            <span className="font-mono text-4xl font-semibold text-[#F8FAFC] tabular-nums">
               {pct}
             </span>
             <span className="ml-1.5 font-mono text-sm text-slate-400">
@@ -97,10 +97,10 @@ export function ReadinessGauge({
         </div>
 
         {/* Visual Readiness Bar */}
-        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#091020]">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              isReady ? "bg-teal-400" : "bg-[#FF6B1A]"
+            className={`h-full rounded-full transition-[width] duration-300 ${
+              isReady ? "bg-[#14B8A6]" : "bg-[#FF6B1A]"
             }`}
             style={{ width: `${pct}%` }}
           />
@@ -108,35 +108,35 @@ export function ReadinessGauge({
 
         {/* 35 / 25 / 25 / 15 Sub-Scores */}
         <div className="grid gap-3 pt-1 sm:grid-cols-4">
-          <div className="rounded-xl border border-border bg-[#03060E]/85 p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-lg border border-border bg-[#020408] p-3">
+            <p className="font-mono text-xs text-slate-400">
               Compliance (35%)
             </p>
-            <p className="mt-1 font-mono text-sm font-bold text-white">
+            <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.compliance} / 100
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-[#03060E]/85 p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-lg border border-border bg-[#020408] p-3">
+            <p className="font-mono text-xs text-slate-400">
               Documents (25%)
             </p>
-            <p className="mt-1 font-mono text-sm font-bold text-white">
+            <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.documents} / 100
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-[#03060E]/85 p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-lg border border-border bg-[#020408] p-3">
+            <p className="font-mono text-xs text-slate-400">
               Consistency (25%)
             </p>
-            <p className="mt-1 font-mono text-sm font-bold text-white">
+            <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.consistency} / 100
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-[#03060E]/85 p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-lg border border-border bg-[#020408] p-3">
+            <p className="font-mono text-xs text-slate-400">
               Claims (15%)
             </p>
-            <p className="mt-1 font-mono text-sm font-bold text-white">
+            <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.claims} / 100
             </p>
           </div>

@@ -46,12 +46,12 @@ export function WhatIfControls({
   }
 
   return (
-    <Card className="border-slate-700/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-[#FF6B1A]" />
-            <CardTitle>Live What-If Simulator Controls</CardTitle>
+            <SlidersHorizontal className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <CardTitle>Adjust Shipment Parameters</CardTitle>
           </div>
           {hasActiveBaseline && (
             <Button
@@ -60,14 +60,14 @@ export function WhatIfControls({
               size="sm"
               onClick={onResetToBaseline}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Sync to Shipment Twin</span>
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Reset to Shipment</span>
             </Button>
           )}
         </div>
         <CardDescription>
-          FR-4.2: Vary HS code, destination, FOB value, quantity, shipment date,
-          Advance Authorisation, or forced schemes to re-solve instantly.
+          Change HS code, destination, FOB value, quantity, shipment date, or
+          scheme options to test different payout scenarios.
         </CardDescription>
       </CardHeader>
 
@@ -76,7 +76,7 @@ export function WhatIfControls({
           <div className="space-y-1.5 lg:col-span-2">
             <label
               htmlFor="wi-hs"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               ITC-HS-8 Code
             </label>
@@ -86,7 +86,7 @@ export function WhatIfControls({
               onChange={(e) =>
                 onChange({ ...params, hs_code: e.target.value, forced_schemes: null })
               }
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             >
               {HS_PRESET_OPTIONS.filter((o) => o.hs_code !== "99999999").map(
                 (opt) => (
@@ -101,7 +101,7 @@ export function WhatIfControls({
           <div className="space-y-1.5">
             <label
               htmlFor="wi-dest"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Destination
             </label>
@@ -111,7 +111,7 @@ export function WhatIfControls({
               onChange={(e) =>
                 onChange({ ...params, dest_country: e.target.value })
               }
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             >
               <option value="DE">DE · Germany</option>
               <option value="AE">AE · UAE</option>
@@ -122,7 +122,7 @@ export function WhatIfControls({
           <div className="space-y-1.5">
             <label
               htmlFor="wi-fob"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               FOB Value (INR)
             </label>
@@ -138,14 +138,14 @@ export function WhatIfControls({
                   fob_value_inr: Math.max(0, Number(e.target.value) || 0),
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="wi-qty"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Quantity (Units)
             </label>
@@ -161,17 +161,17 @@ export function WhatIfControls({
                   quantity: Math.max(1, Number(e.target.value) || 1),
                 })
               }
-              className="h-10 w-full rounded-xl border border-slate-700 bg-[#03060E] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Date, Advance Authorisation & Forced Exclusion Toggles */}
-        <div className="grid gap-4 rounded-xl border border-border bg-[#03060E]/85 p-4 lg:grid-cols-12">
+        <div className="grid gap-4 rounded-lg border border-border bg-[#020408] p-4 lg:grid-cols-12">
           <div className="space-y-1.5 lg:col-span-3">
             <label
               htmlFor="wi-date"
-              className="block font-mono text-[10px] uppercase tracking-wider text-slate-400"
+              className="block font-mono text-xs text-slate-400"
             >
               Shipment Date
             </label>
@@ -182,12 +182,12 @@ export function WhatIfControls({
               onChange={(e) =>
                 onChange({ ...params, shipment_date: e.target.value })
               }
-              className="h-9 w-full rounded-lg border border-slate-700 bg-[#060B16] px-3 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="flex items-center lg:col-span-4">
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-800 bg-[#060B16] px-3.5 py-2.5 text-xs text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-[#050912] px-3.5 py-2.5 text-xs text-slate-200">
               <input
                 type="checkbox"
                 checked={Boolean(params.use_advance_authorisation)}
@@ -200,11 +200,11 @@ export function WhatIfControls({
                 className="h-4 w-4 accent-[#1864FF]"
               />
               <div>
-                <span className="font-semibold text-white">
+                <span className="font-medium text-[#F8FAFC]">
                   Advance Authorisation
                 </span>
-                <p className="text-[11px] text-slate-400">
-                  Evaluates Special AA (610901D) &amp; blocks 610901B
+                <p className="text-xs text-slate-400">
+                  Claims Special AA (replaces standard RoSCTL &amp; Drawback)
                 </p>
               </div>
             </label>
@@ -212,14 +212,14 @@ export function WhatIfControls({
 
           <div className="space-y-1.5 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                Force Schemes (Exclusion Stress-Test)
+              <span className="font-mono text-xs text-slate-400">
+                Test Specific Schemes Together
               </span>
               {forcedList.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onChange({ ...params, forced_schemes: null })}
-                  className="font-mono text-[10px] text-blue-400 hover:text-blue-300"
+                  className="font-mono text-xs text-[#60A5FA] hover:text-slate-200"
                 >
                   Clear Forced
                 </button>
@@ -233,10 +233,10 @@ export function WhatIfControls({
                     key={opt.code}
                     type="button"
                     onClick={() => toggleForcedScheme(opt.code)}
-                    className={`rounded-full border px-2.5 py-1 font-mono text-[11px] transition-all cursor-pointer ${
+                    className={`rounded-md border px-2.5 py-1 font-mono text-xs transition-[color,background-color,border-color] duration-150 cursor-pointer ${
                       active
-                        ? "border-[#FF6B1A] bg-[#FF6B1A]/20 text-orange-200"
-                        : "border-slate-700 bg-[#060B16] text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                        ? "border-[#FF6B1A] bg-[#091020] text-orange-300"
+                        : "border-border bg-[#050912] text-slate-400 hover:border-slate-600 hover:text-slate-200"
                     }`}
                   >
                     {opt.label}
@@ -249,7 +249,7 @@ export function WhatIfControls({
 
         {/* Quick SRS Presets */}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-          <Badge variant="outline" className="font-mono text-[10px]">
+          <Badge variant="outline" className="font-mono">
             Scenarios
           </Badge>
           {BENEFITIQ_PRESETS.map((preset) => (

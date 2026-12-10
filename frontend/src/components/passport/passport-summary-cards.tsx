@@ -40,26 +40,25 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
     <div className="space-y-6">
       {/* HS Confirmation Gate Alert if active shipment lacks confirmed HS8 */}
       {!isHsReady && (
-        <Card className="border-amber-500/45 bg-amber-950/20">
+        <Card className="border-amber-500/30 bg-[#091020]">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-amber-200">
-                  Mandatory HS8 Confirmation Gate Pending
+                <p className="text-sm font-medium text-amber-200">
+                  HS Code Confirmation Required
                 </p>
-                <p className="text-xs text-amber-200/80">
+                <p className="text-xs text-slate-400">
                   Shipment{" "}
-                  <code className="font-mono">{shipment.shipment_id}</code> has
-                  not received human HS8 confirmation yet. Backend passport
-                  assembly enforces{" "}
-                  <code className="font-mono">hs_confirmed = true</code>.
+                  <code className="font-mono text-slate-200">{shipment.shipment_id}</code>{" "}
+                  needs an 8-digit HS code confirmed before final approval and
+                  export.
                 </p>
               </div>
             </div>
             <Button asChild size="sm" variant="outline">
               <Link href="/hs-intelligence">
-                Confirm HS8 in HS Intelligence
+                Confirm HS Code
               </Link>
             </Button>
           </CardContent>
@@ -67,23 +66,23 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
       )}
 
       {/* Passport Identity Banner */}
-      <Card className="border-[#1864FF]/40 bg-gradient-to-br from-[#060E1F] via-[#060B16] to-[#08131A]">
+      <Card className="border-[#1864FF]/35 bg-[#050912]">
         <CardHeader className="pb-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Award className="h-4 w-4 text-[#FF6B1A]" />
-                <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                  Unified Export Readiness Passport
+                <Award className="h-4 w-4 text-[#FF6B1A]" strokeWidth={1.5} />
+                <span className="font-mono text-xs text-slate-400">
+                  Export Readiness Summary
                 </span>
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono">
                   {passport.assessment_id}
                 </Badge>
               </div>
-              <CardTitle className="text-xl text-white">
+              <CardTitle className="text-xl text-[#F8FAFC]">
                 {shipment.exporter_name}
               </CardTitle>
-              <CardDescription className="font-mono text-xs text-slate-300">
+              <CardDescription className="font-mono text-xs text-slate-400 tabular-nums">
                 {shipment.shipment_id} · HS{" "}
                 {shipment.confirmed_hs8 ?? shipment.hs_code ?? "Unconfirmed"} ·{" "}
                 {shipment.origin_country} → {shipment.destination_country} ·{" "}
@@ -96,19 +95,19 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
                 variant={
                   isApproved ? "emerald" : isEscalated ? "red" : "amber"
                 }
-                className="px-3 py-1 font-mono text-xs uppercase"
+                className="px-2.5 py-1 font-mono text-xs"
               >
                 {isApproved ? (
-                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
                 ) : isEscalated ? (
-                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
                 ) : (
-                  <Lock className="h-3.5 w-3.5" />
+                  <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
                 )}
                 Status: {passport.approval_status}
               </Badge>
-              <span className="font-mono text-[11px] text-teal-300">
-                Pinned Snapshot: {passport.rule_snapshot_id}
+              <span className="font-mono text-xs text-teal-300">
+                Rule Version: {passport.rule_snapshot_id}
               </span>
             </div>
           </div>
@@ -118,18 +117,18 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
       {/* 3 Authoritative Pillar Summary Cards */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Pillar 1: BenefitIQ Optimal Bundle */}
-        <Card className="border-slate-700/70">
+        <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <IndianRupee className="h-4 w-4 text-teal-400" />
-                <CardTitle className="text-base">BenefitIQ Stack</CardTitle>
+                <IndianRupee className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+                <CardTitle className="text-base">Incentive Total</CardTitle>
               </div>
-              <Badge variant="emerald" className="font-mono text-[10px]">
-                {benefit_iq.solver_status}
+              <Badge variant="emerald" className="font-mono">
+                {benefit_iq.solver_status === "OPTIMAL" ? "VERIFIED" : benefit_iq.solver_status}
               </Badge>
             </div>
-            <p className="font-mono text-2xl font-bold text-white">
+            <p className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
               {formatInr(benefit_iq.total_benefit_inr)}
             </p>
           </CardHeader>
@@ -142,24 +141,24 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
               benefit_iq.optimal_bundle.map((item) => (
                 <div
                   key={item.code}
-                  className="flex items-center justify-between rounded-lg border border-border bg-[#03060E] px-3 py-2"
+                  className="flex items-center justify-between rounded-lg border border-border bg-[#020408] px-3 py-2"
                 >
                   <div>
-                    <p className="font-semibold text-slate-200">
+                    <p className="font-medium text-slate-200">
                       {item.scheme}
                     </p>
-                    <p className="font-mono text-[10px] text-slate-400">
+                    <p className="font-mono text-xs text-slate-400 tabular-nums">
                       Code {item.code} · {item.rate_pct}%
                     </p>
                   </div>
-                  <span className="font-mono font-semibold text-teal-300">
+                  <span className="font-mono font-medium text-teal-300 tabular-nums">
                     {formatInr(item.amount_inr)}
                   </span>
                 </div>
               ))
             )}
             {benefit_iq.excluded_schemes.length > 0 && (
-              <p className="pt-1 font-mono text-[10px] text-slate-400">
+              <p className="pt-1 font-mono text-xs text-slate-400">
                 Excluded ({benefit_iq.excluded_schemes.length}):{" "}
                 {benefit_iq.excluded_schemes.map((s) => s.scheme).join(", ")}
               </p>
@@ -168,12 +167,12 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
         </Card>
 
         {/* Pillar 2: Document DNA Validation */}
-        <Card className="border-slate-700/70">
+        <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-blue-400" />
-                <CardTitle className="text-base">Document DNA</CardTitle>
+                <FileCheck2 className="h-4 w-4 text-[#60A5FA]" strokeWidth={1.5} />
+                <CardTitle className="text-base">Document Check</CardTitle>
               </div>
               <Badge
                 variant={
@@ -181,28 +180,28 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
                     ? "emerald"
                     : "amber"
                 }
-                className="font-mono text-[10px]"
+                className="font-mono"
               >
                 {document_dna.status}
               </Badge>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-white">
+              <span className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
                 {document_dna.readiness_score}
               </span>
-              <span className="font-mono text-xs text-slate-400">
+              <span className="font-mono text-xs text-slate-400 tabular-nums">
                 / 100 · {document_dna.checks_run} deterministic checks
               </span>
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-border bg-[#03060E] p-2.5">
-                <p className="font-mono text-[10px] uppercase text-slate-400">
+              <div className="rounded-lg border border-border bg-[#020408] p-2.5">
+                <p className="font-mono text-xs text-slate-400">
                   HIGH Findings
                 </p>
                 <p
-                  className={`mt-1 font-mono text-lg font-bold ${
+                  className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
                     document_dna.high_severity_count > 0
                       ? "text-red-300"
                       : "text-teal-300"
@@ -211,12 +210,12 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
                   {document_dna.high_severity_count}
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#03060E] p-2.5">
-                <p className="font-mono text-[10px] uppercase text-slate-400">
+              <div className="rounded-lg border border-border bg-[#020408] p-2.5">
+                <p className="font-mono text-xs text-slate-400">
                   MED Findings
                 </p>
                 <p
-                  className={`mt-1 font-mono text-lg font-bold ${
+                  className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
                     document_dna.med_severity_count > 0
                       ? "text-amber-300"
                       : "text-teal-300"
@@ -228,8 +227,8 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
             </div>
 
             {document_dna.findings.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-lg border border-teal-500/25 bg-teal-950/20 px-3 py-2 text-teal-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" />
+              <div className="flex items-center gap-2 rounded-lg border border-teal-500/25 bg-[#091020] px-3 py-2 text-teal-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" strokeWidth={1.5} />
                 <span>All Invoice vs. Packing List checks passed.</span>
               </div>
             ) : (
@@ -237,9 +236,9 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
                 {document_dna.findings.slice(0, 2).map((f) => (
                   <div
                     key={f.check}
-                    className="rounded-lg border border-amber-500/30 bg-amber-950/15 px-3 py-2 text-[11px] text-amber-200"
+                    className="rounded-lg border border-amber-500/25 bg-[#091020] px-3 py-2 text-xs text-amber-200"
                   >
-                    <span className="font-mono font-bold">[{f.severity}]</span>{" "}
+                    <span className="font-mono font-medium">[{f.severity}]</span>{" "}
                     {f.message}
                   </div>
                 ))}
@@ -249,30 +248,30 @@ export function PassportSummaryCards({ passport }: PassportSummaryCardsProps) {
         </Card>
 
         {/* Pillar 3: Experimental Synthetic Hold Risk */}
-        <Card className="border-slate-700/70">
+        <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 text-[#FF6B1A]" />
-                <CardTitle className="text-base">Customs Hold Risk</CardTitle>
+                <FlaskConical className="h-4 w-4 text-[#FF6B1A]" strokeWidth={1.5} />
+                <CardTitle className="text-base">Advisory Hold Risk</CardTitle>
               </div>
-              <Badge variant="orange" className="font-mono text-[10px]">
-                Experimental Synthetic
+              <Badge variant="orange" className="font-mono">
+                Advisory
               </Badge>
             </div>
-            <p className="font-mono text-2xl font-bold text-white">
+            <p className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
               {(hold_risk.hold_probability * 100).toFixed(1)}%
             </p>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
-            <p className="rounded-lg border border-orange-500/25 bg-orange-950/15 px-2.5 py-2 text-[11px] text-orange-200/90">
-              {hold_risk.disclaimer}
+            <p className="rounded-lg border border-border bg-[#091020] px-2.5 py-2 text-xs text-slate-300">
+              Estimated risk based on synthetic reference data. Advisory only.
             </p>
             <div className="space-y-1.5">
               {hold_risk.shap_drivers.slice(0, 3).map((d) => (
                 <div
                   key={d.feature}
-                  className="flex items-center justify-between rounded-lg border border-border bg-[#03060E] px-2.5 py-1.5 font-mono text-[11px]"
+                  className="flex items-center justify-between rounded-lg border border-border bg-[#020408] px-2.5 py-1.5 font-mono text-xs tabular-nums"
                 >
                   <span className="text-slate-300">{d.feature}</span>
                   <span

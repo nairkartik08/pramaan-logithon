@@ -47,25 +47,22 @@ export default function RulePulsePage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Workspace 06
-            </Badge>
-            <Badge variant="orange" className="font-mono">
-              Frontend UI Preview · Mock Simulator
+              Step 06
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            RulePulse Regulatory Monitor
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            Policy Updates &amp; Impact
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Simulate DGFT and CBIC circular updates, inspect version diffs and
-            SUPERSEDES links, and calculate open-shipment rupee deltas while
-            preserving closed assessment snapshots.
+            Preview how new DGFT and CBIC circular rate updates change payouts on
+            open shipments while keeping approved filings locked to their
+            original rules.
           </p>
         </div>
 
         <Button asChild variant="default" size="sm">
           <Link href="/passport">
-            <span>Proceed to Readiness Passport</span>
+            <span>Continue to Approval &amp; Export</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>

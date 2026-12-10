@@ -1,22 +1,23 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
 @import "tailwindcss";
 
 :root {
   --background: #020408;
   --foreground: #f8fafc;
-  --card: #060b16;
+  --card: #050912;
   --card-foreground: #f8fafc;
-  --popover: #080f1e;
+  --popover: #091020;
   --popover-foreground: #f8fafc;
-  --primary: #ffffff;
+  --primary: #f8fafc;
   --primary-foreground: #020408;
-  --secondary: #0f172a;
-  --secondary-foreground: #e2e8f0;
-  --muted: #0b1222;
+  --secondary: #091020;
+  --secondary-foreground: #cbd5e1;
+  --muted: #050912;
   --muted-foreground: #94a3b8;
-  --accent: rgba(24, 100, 255, 0.16);
-  --accent-foreground: #93c5fd;
+  --accent: rgba(24, 100, 255, 0.14);
+  --accent-foreground: #60a5fa;
   --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: #f8fafc;
   --border: rgba(148, 163, 184, 0.16);
   --input: rgba(148, 163, 184, 0.24);
   --ring: #60a5fa;

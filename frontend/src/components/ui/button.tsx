@@ -5,28 +5,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-white text-slate-950 shadow-xs hover:bg-slate-200",
+          "bg-[#F8FAFC] text-[#020408] hover:bg-[#CBD5E1]",
         cobalt:
-          "bg-[#1864FF] text-white shadow-[0_0_24px_rgba(24,100,255,0.35)] hover:bg-[#2563EB]",
+          "bg-[#1864FF] text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-[#2563EB]",
         secondary:
-          "bg-slate-800/90 text-slate-100 hover:bg-slate-700/90",
+          "bg-[#091020] text-slate-200 border border-border hover:bg-[#0F172A]",
         outline:
-          "border border-slate-700/80 bg-slate-950/60 text-slate-100 hover:border-blue-400/70 hover:bg-blue-500/10",
-        ghost: "hover:bg-slate-800/70 text-slate-300 hover:text-white",
+          "border border-slate-700/70 bg-[#050912] text-slate-200 hover:border-slate-500/80 hover:bg-[#091020] hover:text-white",
+        ghost: "text-slate-400 hover:bg-[#091020] hover:text-slate-100",
         destructive:
-          "bg-red-600 text-white shadow-xs hover:bg-red-700",
+          "bg-[#EF4444] text-white hover:bg-[#DC2626]",
         emerald:
-          "bg-teal-600 text-white shadow-xs hover:bg-teal-500",
+          "bg-[#0D9488] text-white hover:bg-[#14B8A6]",
       },
       size: {
         default: "h-9 px-4 py-2",
-        sm: "h-8 px-3.5 text-xs",
-        lg: "h-11 px-6 text-sm",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-10 px-5 text-sm",
         icon: "h-9 w-9 rounded-lg",
       },
     },
