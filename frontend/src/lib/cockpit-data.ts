@@ -142,6 +142,21 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilitySpec> = {
       { href: "/passport", label: "Reviewer Sign-Off" },
     ],
   },
+  "Policy Admin": {
+    role: "Policy Admin",
+    operationalGoals:
+      "Create, verify, and publish versioned export incentive policies and monitor RulePulse impact alerts.",
+    permittedActions: [
+      "Create and edit draft policy versions",
+      "Verify official DGFT / CBIC source references",
+      "Publish immutable policy versions to the active-rule repository",
+      "Inspect policy version history and exporter impact notifications",
+    ],
+    primaryRoutes: [
+      { href: "/admin-policy", label: "Admin Policy" },
+      { href: "/rulepulse", label: "Policy Updates" },
+    ],
+  },
 };
 
 export interface BackendContractSpec {

@@ -100,6 +100,53 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 details_json TEXT,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS policies (
+                version_id TEXT PRIMARY KEY,
+                policy_id TEXT NOT NULL,
+                version_number INTEGER NOT NULL DEFAULT 1,
+                policy_name TEXT NOT NULL,
+                scheme TEXT NOT NULL,
+                code TEXT NOT NULL,
+                hs_prefix TEXT NOT NULL,
+                rate_pct REAL NOT NULL DEFAULT 0.0,
+                cap_inr_per_unit REAL,
+                valid_from TEXT NOT NULL,
+                valid_to TEXT,
+                notification_no TEXT NOT NULL,
+                notification_date TEXT,
+                source_url TEXT NOT NULL,
+                verification_status TEXT NOT NULL DEFAULT 'unverified',
+                status TEXT NOT NULL DEFAULT 'draft',
+                mutually_exclusive_with TEXT NOT NULL DEFAULT '[]',
+                supersedes_version_id TEXT,
+                created_by TEXT NOT NULL DEFAULT 'admin',
+                verified_by TEXT,
+                verified_at TEXT,
+                published_by TEXT,
+                published_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS exporter_notifications (
+                id TEXT PRIMARY KEY,
+                exporter_id TEXT NOT NULL,
+                shipment_id TEXT NOT NULL,
+                policy_id TEXT NOT NULL,
+                old_version_id TEXT,
+                new_version_id TEXT NOT NULL,
+                hs_code TEXT NOT NULL,
+                scheme TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                effective_date TEXT NOT NULL,
+                source_reference TEXT NOT NULL,
+                potential_impact_inr REAL NOT NULL DEFAULT 0.0,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                UNIQUE(exporter_id, shipment_id, new_version_id)
+            );
             """
         )
         conn.commit()

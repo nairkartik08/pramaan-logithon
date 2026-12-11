@@ -14,12 +14,51 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def list_published_policies(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Return persisted rule versions from SQLite for the Admin Policy ledger."""
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, rule_id, version, valid_from, supersedes,
+                   notification_no, source_url, verification_status,
+                   rule_yaml_json, created_at
+            FROM rule_versions
+            ORDER BY created_at DESC
+            LIMIT 50
+            """
+        ).fetchall()
+        policies: List[Dict[str, Any]] = []
+        for row in rows:
+            meta = json.loads(row["rule_yaml_json"]) if row["rule_yaml_json"] else {}
+            policies.append({
+                "id": row["id"],
+                "rule_id": row["rule_id"],
+                "policy_name": meta.get("policy_name") or row["rule_id"],
+                "scheme": meta.get("scheme") or "RoSCTL",
+                "hs_prefix": meta.get("target_hs_prefix") or "",
+                "rate_pct": meta.get("new_rate_pct", 0.0),
+                "cap_inr_per_unit": meta.get("new_cap_inr_per_unit"),
+                "effective_date": row["valid_from"],
+                "notification_no": row["notification_no"],
+                "source_url": row["source_url"] or "",
+                "verification_status": row["verification_status"],
+                "created_at": row["created_at"],
+            })
+        return policies
+    finally:
+        conn.close()
+
+
 def simulate_rule_update(
     notification_no: str,
     effective_date: date,
     target_hs_prefix: str,
     new_rate_pct: float,
     new_cap_inr_per_unit: Optional[float] = None,
+    policy_name: Optional[str] = None,
+    scheme: Optional[str] = None,
+    source_url: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Simulate a regulatory notification update, persist rule_version, alert, and open-shipment deltas."""
@@ -53,10 +92,12 @@ def simulate_rule_update(
                 None,
                 old_rule_id,
                 notification_no,
-                base_rule.get("source_url") if base_rule else "",
+                source_url or (base_rule.get("source_url") if base_rule else ""),
                 "verified",
                 json.dumps({
                     "rule_id": new_rule_id,
+                    "policy_name": policy_name or f"Rule Update {notification_no}",
+                    "scheme": scheme or (base_rule.get("scheme") if base_rule else "RoSCTL"),
                     "supersedes": old_rule_id,
                     "target_hs_prefix": target_hs_prefix,
                     "old_rate_pct": old_rate_pct,

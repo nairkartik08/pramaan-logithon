@@ -107,6 +107,22 @@ const NAV_ITEMS: NavItem[] = [
     icon: Award,
     requiresHs: true,
   },
+  {
+    href: "/admin-policy",
+    label: "Admin Policy",
+    shortLabel: "Admin",
+    step: "08",
+    group: "Monitor & Export",
+    icon: BellRing,
+  },
+  {
+    href: "/notifications",
+    label: "Notifications",
+    shortLabel: "Alerts",
+    step: "09",
+    group: "Monitor & Export",
+    icon: BellRing,
+  },
 ];
 
 const NAV_GROUPS: Array<NavItem["group"]> = [

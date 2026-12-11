@@ -124,20 +124,23 @@ def filter_active_rules(
     dest_country: str,
     shipment_date: date,
 ) -> Dict[str, Any]:
-    """Filter active vs. expired rules using strict datetime.date comparisons."""
-    seed = load_rules_seed()
+    """Filter active vs. expired rules from the DB-backed active-rule repository using strict date & specificity matching."""
+    from app.services.policy_repo import list_policies
+
+    published_policies = list_policies(status="published")
     dest = dest_country.upper()
     active_rules: List[Dict[str, Any]] = []
     expired_rules: List[Dict[str, Any]] = []
 
-    for rule in seed.get("rules", []):
-        if confirmed_hs8 not in rule.get("hs_codes", []):
-            continue
-        if dest not in rule.get("destinations", []):
+    # Match exact or prefix HS codes, keeping the most specific match per scheme
+    matched_by_scheme: Dict[str, List[Dict[str, Any]]] = {}
+    for pol in published_policies:
+        hs_prefix = str(pol.get("hs_prefix", ""))
+        if not confirmed_hs8.startswith(hs_prefix):
             continue
 
-        valid_from = _parse_date(rule.get("valid_from"))
-        valid_to = _parse_date(rule.get("valid_to"))
+        valid_from = _parse_date(pol.get("valid_from"))
+        valid_to = _parse_date(pol.get("valid_to"))
 
         is_active = True
         if valid_from and shipment_date < valid_from:
@@ -146,31 +149,43 @@ def filter_active_rules(
             is_active = False
 
         citation = {
-            "rule_id": rule["rule_id"],
-            "rule_version": seed.get("version", "1.0"),
-            "scheme": rule["scheme"],
-            "code": rule["code"],
-            "rate_pct": rule.get("rate_pct", 0.0),
-            "cap_inr_per_unit": rule.get("cap_inr_per_unit"),
-            "notification_no": rule.get("notification_no", ""),
-            "source_url": rule.get("source_url", ""),
+            "rule_id": pol["version_id"],
+            "policy_id": pol["policy_id"],
+            "rule_version": f"v{pol['version_number']}",
+            "scheme": pol["scheme"],
+            "code": pol["code"],
+            "hs_prefix": hs_prefix,
+            "specificity": len(hs_prefix),
+            "rate_pct": float(pol.get("rate_pct", 0.0)),
+            "cap_inr_per_unit": pol.get("cap_inr_per_unit"),
+            "notification_no": pol.get("notification_no", ""),
+            "source_url": pol.get("source_url", ""),
             "valid_from": valid_from.isoformat() if valid_from else None,
             "valid_to": valid_to.isoformat() if valid_to else None,
-            "verification_status": rule.get("verification_status", "verified"),
+            "verification_status": pol.get("verification_status", "verified"),
         }
 
         if is_active:
-            active_rules.append(citation)
+            matched_by_scheme.setdefault(pol["scheme"], []).append(citation)
         else:
             expired_rules.append(citation)
+
+    ambiguous_schemes: List[str] = []
+    for scheme_name, candidates in matched_by_scheme.items():
+        max_spec = max(c["specificity"] for c in candidates)
+        most_specific = [c for c in candidates if c["specificity"] == max_spec]
+        if len(most_specific) > 1:
+            ambiguous_schemes.append(scheme_name)
+        active_rules.extend(most_specific)
 
     return {
         "hs_code": confirmed_hs8,
         "dest_country": dest,
         "shipment_date": shipment_date.isoformat(),
-        "rule_snapshot_id": seed.get("version", "1.0"),
+        "rule_snapshot_id": "db-active-v1",
         "active_rules": active_rules,
         "expired_rules": expired_rules,
+        "ambiguous_schemes": ambiguous_schemes,
     }
 
 

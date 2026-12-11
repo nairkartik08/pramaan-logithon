@@ -3,7 +3,11 @@
  * Strictly aligned with backend/app/schemas.py and FastAPI router implementations.
  */
 
-export type UserRole = "MSME Exporter" | "CHA / Freight Forwarder" | "Compliance Reviewer";
+export type UserRole =
+  | "MSME Exporter"
+  | "CHA / Freight Forwarder"
+  | "Compliance Reviewer"
+  | "Policy Admin";
 
 export interface HealthResponse {
   status: string;

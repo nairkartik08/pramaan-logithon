@@ -10,14 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import {
-  mockSimulateRuleUpdate,
   RULEPULSE_PRESETS,
   type ExtendedRuleSimulateResult,
 } from "@/lib/rulepulse-mock";
 import type { RuleSimulateRequest } from "@/types/pramaan";
 
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ||
+  "http://localhost:8000";
+
 export default function RulePulsePage() {
-  const { recentShipments, sessionAlerts, addSessionAlert } =
+  const { sessionAlerts, addSessionAlert } =
     useShipmentContext();
 
   const [form, setForm] = useState<RuleSimulateRequest>(
@@ -25,20 +28,43 @@ export default function RulePulsePage() {
   );
   const [latestDiff, setLatestDiff] =
     useState<ExtendedRuleSimulateResult | null>(null);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [simError, setSimError] = useState<string | null>(null);
 
-  function handleSimulate() {
-    const result = mockSimulateRuleUpdate(form, recentShipments);
-    setLatestDiff(result);
-    addSessionAlert({
-      alert_id: result.alert_id,
-      notification_no: result.notification_no,
-      new_rule_id: result.new_rule_id,
-      supersedes: result.supersedes,
-      old_rate_pct: result.old_rate_pct,
-      new_rate_pct: result.new_rate_pct,
-      affected_open_shipments: result.affected_open_shipments,
-      closed_assessments_untouched: result.closed_assessments_untouched,
-    });
+  async function handleSimulate() {
+    setIsSimulating(true);
+    setSimError(null);
+    try {
+      const resp = await fetch(`${API_BASE}/api/v1/rulepulse/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `HTTP ${resp.status}`);
+      }
+      const result: ExtendedRuleSimulateResult = {
+        ...data,
+        effective_date: form.effective_date,
+        target_hs_prefix: form.target_hs_prefix,
+        old_cap_inr_per_unit: null,
+        new_cap_inr_per_unit: form.new_cap_inr_per_unit ?? null,
+        total_open_delta_inr: (data.affected_open_shipments || []).reduce(
+          (acc: number, s: { delta_inr?: number }) => acc + (s.delta_inr || 0),
+          0
+        ),
+        closed_preserved_count: 0,
+      };
+      setLatestDiff(result);
+      addSessionAlert(data);
+    } catch (err) {
+      setSimError(
+        err instanceof Error ? err.message : "Backend simulation failed."
+      );
+    } finally {
+      setIsSimulating(false);
+    }
   }
 
   return (
