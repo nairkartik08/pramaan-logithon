@@ -248,19 +248,19 @@ export default function AdminPolicyPage() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] text-[#0F1E36] p-6">
-        <div className="max-w-xl mx-auto bg-[#FFFFFF] border border-[#DCE1E8] rounded-md p-6 space-y-4">
-          <div className="flex items-center gap-2 text-[#DC2626]">
+      <div className="space-y-6">
+        <div className="max-w-xl bg-card border border-border rounded-lg p-6 space-y-4">
+          <div className="flex items-center gap-2 text-destructive">
             <ShieldAlert className="w-5 h-5" />
-            <h1 className="text-lg font-semibold">Policy Admin Role Required</h1>
+            <h1 className="font-display text-lg font-semibold">Policy Admin Role Required</h1>
           </div>
-          <p className="text-sm text-[#0F1E36]/75">
-            Current role is <strong>{userRole}</strong>. Policy creation, verification, and publishing are restricted to authorized Policy Administrators.
+          <p className="text-sm text-muted-foreground">
+            Current role is <strong className="text-foreground">{userRole}</strong>. Policy creation, verification, and publishing are restricted to authorized Policy Administrators.
           </p>
           <button
             type="button"
             onClick={() => setUserRole("Policy Admin")}
-            className="px-4 py-2 text-sm font-medium rounded bg-[#0F1E36] text-[#FFFFFF] hover:bg-[#0D7A6F] cursor-pointer"
+            className="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:opacity-90 cursor-pointer"
           >
             Switch to Policy Admin Role
           </button>
@@ -270,16 +270,16 @@ export default function AdminPolicyPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#0F1E36] p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
+      <div className="space-y-6">
         {/* Create / Edit Policy Form */}
-        <div className="bg-[#FFFFFF] border border-[#DCE1E8] rounded-md p-6">
-          <div className="flex items-center justify-between border-b border-[#DCE1E8] pb-4 mb-5">
+        <div className="bg-card border border-border rounded-lg p-6">
+          <div className="flex items-center justify-between border-b border-border pb-4 mb-5">
             <div>
-              <p className="tabular-num text-xs uppercase tracking-wider text-[#0D7A6F] font-medium">
+              <p className="tabular-num text-xs uppercase tracking-wider text-primary font-medium">
                 Policy Admin Dashboard
               </p>
-              <h1 className="text-xl font-semibold text-[#0F1E36] mt-0.5">
+              <h1 className="text-xl font-semibold text-foreground mt-0.5">
                 {editingVersionId ? `Edit Policy Draft (${editingVersionId})` : "Create New Policy Draft"}
               </h1>
             </div>
@@ -287,7 +287,7 @@ export default function AdminPolicyPage() {
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs px-3 py-1.5 rounded border border-[#DCE1E8] hover:bg-[#F7F8FA] cursor-pointer"
+                className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted/40 cursor-pointer"
               >
                 Cancel Edit
               </button>
@@ -303,7 +303,7 @@ export default function AdminPolicyPage() {
                 value={policyName}
                 onChange={(e) => setPolicyName(e.target.value)}
                 placeholder="e.g. RoSCTL Cotton T-Shirt Rate"
-                className="w-full px-3 py-2 text-sm border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm border border-border rounded"
               />
             </div>
             <div>
@@ -311,7 +311,7 @@ export default function AdminPolicyPage() {
               <select
                 value={scheme}
                 onChange={(e) => setScheme(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm border border-border rounded"
               >
                 <option value="RoSCTL">RoSCTL</option>
                 <option value="RoDTEP">RoDTEP</option>
@@ -328,7 +328,7 @@ export default function AdminPolicyPage() {
                   required
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                  className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
                 />
               </div>
               <div>
@@ -339,7 +339,7 @@ export default function AdminPolicyPage() {
                   pattern="\d{4,8}"
                   value={hsPrefix}
                   onChange={(e) => setHsPrefix(e.target.value)}
-                  className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                  className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
                 />
               </div>
             </div>
@@ -353,7 +353,7 @@ export default function AdminPolicyPage() {
                   required
                   value={ratePct}
                   onChange={(e) => setRatePct(e.target.value)}
-                  className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                  className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
                 />
               </div>
               <div>
@@ -363,7 +363,7 @@ export default function AdminPolicyPage() {
                   step="0.01"
                   value={capInrPerUnit}
                   onChange={(e) => setCapInrPerUnit(e.target.value)}
-                  className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                  className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
                 />
               </div>
             </div>
@@ -375,7 +375,7 @@ export default function AdminPolicyPage() {
                 required
                 value={validFrom}
                 onChange={(e) => setValidFrom(e.target.value)}
-                className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
               />
             </div>
 
@@ -385,7 +385,7 @@ export default function AdminPolicyPage() {
                 type="date"
                 value={validTo}
                 onChange={(e) => setValidTo(e.target.value)}
-                className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
               />
             </div>
 
@@ -397,7 +397,7 @@ export default function AdminPolicyPage() {
                 value={notificationNo}
                 onChange={(e) => setNotificationNo(e.target.value)}
                 placeholder="DGFT Notification No. 99/2026"
-                className="w-full px-3 py-2 text-sm border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm border border-border rounded"
               />
             </div>
 
@@ -407,7 +407,7 @@ export default function AdminPolicyPage() {
                 type="date"
                 value={notificationDate}
                 onChange={(e) => setNotificationDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm tabular-num border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm tabular-num border border-border rounded"
               />
             </div>
 
@@ -418,7 +418,7 @@ export default function AdminPolicyPage() {
                 required
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#DCE1E8] rounded"
+                className="w-full px-3 py-2 text-sm border border-border rounded"
               />
             </div>
 
@@ -426,7 +426,7 @@ export default function AdminPolicyPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded bg-[#0F1E36] text-[#FFFFFF] hover:bg-[#0D7A6F] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded bg-primary text-primary-foreground hover:bg-primary disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 {submitting ? "Saving..." : editingVersionId ? "Save New Draft Version" : "Create Draft Policy"}
@@ -438,7 +438,7 @@ export default function AdminPolicyPage() {
             <div
               className={`mt-4 p-3 rounded border text-xs flex items-center gap-2 ${
                 feedback.type === "success"
-                  ? "bg-[#0D7A6F]/10 border-[#0D7A6F]/30 text-[#0D7A6F]"
+                  ? "bg-primary/10 border-primary/30 text-primary"
                   : "bg-[#DC2626]/10 border-[#DC2626]/30 text-[#DC2626]"
               }`}
             >
@@ -449,28 +449,28 @@ export default function AdminPolicyPage() {
         </div>
 
         {/* Searchable & Filterable Policy Table */}
-        <div className="bg-[#FFFFFF] border border-[#DCE1E8] rounded-md p-6">
+        <div className="bg-card border border-border rounded-md p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#0D7A6F]" />
+              <FileText className="w-4 h-4 text-primary" />
               <h2 className="text-sm font-semibold">Active &amp; Draft Policy Repository ({filteredPolicies.length})</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#0F1E36]/50" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search HS, name, ref..."
-                  className="pl-8 pr-3 py-1.5 text-xs border border-[#DCE1E8] rounded"
+                  className="pl-8 pr-3 py-1.5 text-xs border border-border rounded"
                 />
               </div>
               <select
                 value={schemeFilter}
                 onChange={(e) => setSchemeFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-[#DCE1E8] rounded"
+                className="px-2.5 py-1.5 text-xs border border-border rounded"
               >
                 <option value="">All Schemes</option>
                 <option value="RoSCTL">RoSCTL</option>
@@ -481,7 +481,7 @@ export default function AdminPolicyPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-[#DCE1E8] rounded"
+                className="px-2.5 py-1.5 text-xs border border-border rounded"
               >
                 <option value="">All Statuses</option>
                 <option value="draft">Draft</option>
@@ -493,14 +493,14 @@ export default function AdminPolicyPage() {
           </div>
 
           {loading ? (
-            <p className="text-xs text-[#0F1E36]/60">Loading policies...</p>
+            <p className="text-xs text-muted-foreground">Loading policies...</p>
           ) : filteredPolicies.length === 0 ? (
-            <p className="text-xs text-[#0F1E36]/60">No policies match the current filters.</p>
+            <p className="text-xs text-muted-foreground">No policies match the current filters.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#DCE1E8] text-[#0F1E36]/70">
+                  <tr className="border-b border-border text-muted-foreground">
                     <th className="py-2 pr-3">Policy</th>
                     <th className="py-2 pr-3">Scheme / Code</th>
                     <th className="py-2 pr-3">HS</th>
@@ -512,15 +512,15 @@ export default function AdminPolicyPage() {
                 </thead>
                 <tbody>
                   {filteredPolicies.map((p) => (
-                    <tr key={p.version_id} className="border-b border-[#DCE1E8]/60">
+                    <tr key={p.version_id} className="border-b border-border/60">
                       <td className="py-2.5 pr-3">
                         <div className="font-medium">{p.policy_name}</div>
-                        <div className="text-[11px] text-[#0F1E36]/60 tabular-num">
+                        <div className="text-[11px] text-muted-foreground tabular-num">
                           v{p.version_number} · {p.notification_no}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">
-                        {p.scheme} <span className="tabular-num text-[#0F1E36]/60">({p.code})</span>
+                        {p.scheme} <span className="tabular-num text-muted-foreground">({p.code})</span>
                       </td>
                       <td className="py-2.5 pr-3 tabular-num">{p.hs_prefix}</td>
                       <td className="py-2.5 pr-3 tabular-num">
@@ -531,7 +531,7 @@ export default function AdminPolicyPage() {
                         {p.valid_from} {p.valid_to ? `→ ${p.valid_to}` : "→ ∞"}
                       </td>
                       <td className="py-2.5 pr-3">
-                        <span className="px-2 py-0.5 rounded bg-[#F7F8FA] border border-[#DCE1E8] text-[11px] font-medium">
+                        <span className="px-2 py-0.5 rounded bg-muted/40 border border-border text-[11px] font-medium">
                           {p.status} ({p.verification_status})
                         </span>
                       </td>
@@ -540,7 +540,7 @@ export default function AdminPolicyPage() {
                           type="button"
                           onClick={() => startEdit(p)}
                           title={p.status === "published" ? "Create new draft version" : "Edit draft"}
-                          className="p-1.5 rounded border border-[#DCE1E8] hover:bg-[#F7F8FA] cursor-pointer"
+                          className="p-1.5 rounded border border-border hover:bg-muted/40 cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -549,7 +549,7 @@ export default function AdminPolicyPage() {
                             type="button"
                             onClick={() => handleVerify(p.version_id)}
                             title="Verify Source"
-                            className="p-1.5 rounded border border-[#DCE1E8] text-[#0D7A6F] hover:bg-[#0D7A6F]/10 cursor-pointer"
+                            className="p-1.5 rounded border border-border text-primary hover:bg-primary/10 cursor-pointer"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
                           </button>
@@ -559,7 +559,7 @@ export default function AdminPolicyPage() {
                             type="button"
                             onClick={() => handlePublish(p.version_id)}
                             title="Publish Policy"
-                            className="p-1.5 rounded border border-[#0D7A6F] bg-[#0D7A6F] text-[#FFFFFF] hover:opacity-90 cursor-pointer"
+                            className="p-1.5 rounded border border-primary bg-primary text-primary-foreground hover:opacity-90 cursor-pointer"
                           >
                             <UploadCloud className="w-3.5 h-3.5" />
                           </button>
@@ -568,7 +568,7 @@ export default function AdminPolicyPage() {
                           type="button"
                           onClick={() => handleViewHistory(p.policy_id)}
                           title="Version History"
-                          className="p-1.5 rounded border border-[#DCE1E8] hover:bg-[#F7F8FA] cursor-pointer"
+                          className="p-1.5 rounded border border-border hover:bg-muted/40 cursor-pointer"
                         >
                           <History className="w-3.5 h-3.5" />
                         </button>
@@ -576,7 +576,7 @@ export default function AdminPolicyPage() {
                           type="button"
                           onClick={() => setSelectedPolicy(p)}
                           title="View Details"
-                          className="p-1.5 rounded border border-[#DCE1E8] hover:bg-[#F7F8FA] cursor-pointer"
+                          className="p-1.5 rounded border border-border hover:bg-muted/40 cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -591,7 +591,7 @@ export default function AdminPolicyPage() {
 
         {/* Policy Details & Version History */}
         {selectedPolicy && (
-          <div className="bg-[#FFFFFF] border border-[#DCE1E8] rounded-md p-5 text-xs space-y-2">
+          <div className="bg-card border border-border rounded-md p-5 text-xs space-y-2">
             <div className="flex justify-between items-center">
               <h3 className="font-semibold text-sm">Policy Details: {selectedPolicy.policy_name}</h3>
               <button onClick={() => setSelectedPolicy(null)} className="underline cursor-pointer">Close</button>
@@ -600,20 +600,20 @@ export default function AdminPolicyPage() {
             <p><strong>Created By:</strong> {selectedPolicy.created_by} at {selectedPolicy.created_at}</p>
             <p><strong>Verified By:</strong> {selectedPolicy.verified_by || "Pending"} {selectedPolicy.verified_at ? `at ${selectedPolicy.verified_at}` : ""}</p>
             <p><strong>Published By:</strong> {selectedPolicy.published_by || "Not published"} {selectedPolicy.published_at ? `at ${selectedPolicy.published_at}` : ""}</p>
-            <p><strong>Source:</strong> <a href={selectedPolicy.source_url} target="_blank" rel="noreferrer" className="text-[#0D7A6F] underline">{selectedPolicy.source_url}</a></p>
+            <p><strong>Source:</strong> <a href={selectedPolicy.source_url} target="_blank" rel="noreferrer" className="text-primary underline">{selectedPolicy.source_url}</a></p>
           </div>
         )}
 
         {historyVersions && (
-          <div className="bg-[#FFFFFF] border border-[#DCE1E8] rounded-md p-5 text-xs space-y-2">
+          <div className="bg-card border border-border rounded-md p-5 text-xs space-y-2">
             <div className="flex justify-between items-center">
               <h3 className="font-semibold text-sm">Version History ({historyVersions.length} versions)</h3>
               <button onClick={() => setHistoryVersions(null)} className="underline cursor-pointer">Close</button>
             </div>
             {historyVersions.map((v) => (
-              <div key={v.version_id} className="border-t border-[#DCE1E8]/60 pt-2 flex justify-between">
+              <div key={v.version_id} className="border-t border-border/60 pt-2 flex justify-between">
                 <span>v{v.version_number} · {v.version_id} · {v.rate_pct}% ({v.status})</span>
-                <span className="tabular-num text-[#0F1E36]/60">{v.created_at}</span>
+                <span className="tabular-num text-muted-foreground">{v.created_at}</span>
               </div>
             ))}
           </div>
