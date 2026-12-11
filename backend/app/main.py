@@ -12,6 +12,7 @@ from app.api import (
     intake,
     marketroute,
     passport,
+    rodtep,
     rulepulse,
 )
 from app.database import init_db
@@ -51,3 +52,4 @@ app.include_router(benefit_iq.router, prefix="/api/v1/benefitiq", tags=["benefit
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["documents"])
 app.include_router(marketroute.router, prefix="/api/v1/marketroute", tags=["marketroute"])
 app.include_router(rulepulse.router, prefix="/api/v1/rulepulse", tags=["rulepulse"])
+app.include_router(rodtep.router, prefix="/api/v1/rodtep", tags=["rodtep"])

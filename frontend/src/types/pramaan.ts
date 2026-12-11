@@ -310,3 +310,97 @@ export interface LiveImpexExportResponse {
     };
   };
 }
+
+export type RoDTEPEligibilityStatus =
+  | "ELIGIBLE"
+  | "NOT_ELIGIBLE"
+  | "NEEDS_REVIEW"
+  | "INSUFFICIENT_EVIDENCE"
+  | "EXPIRED";
+
+export interface RoDTEPCheckRequest {
+  shipment_id?: string | null;
+  hs_code?: string | null;
+  exporter_category?: string | null;
+  shipment_date?: string | null;
+  product_description?: string | null;
+}
+
+export interface RoDTEPClause {
+  document_name: string;
+  notification_no: string;
+  source_url: string | null;
+  page_number: number;
+  clause_or_section: string;
+  publication_date: string | null;
+  effective_date: string | null;
+  appendix: string;
+  source_type: string;
+  verification_status: string;
+  excerpt: string;
+  score: number;
+}
+
+export interface RoDTEPDocumentStatus {
+  files_detected?: number;
+  chunks_indexed?: number;
+  embeddings_persisted?: boolean;
+  legal_verification_status?: string;
+  appendix_4r_missing?: boolean;
+  appendix_4re_missing?: boolean;
+  missing_official_documents?: string[];
+}
+
+export interface PendingOfficialDocument {
+  title: string;
+  url: string;
+}
+
+export interface RoDTEPCheckResponse {
+  product_description: string;
+  hs_code: string;
+  exporter_category: string;
+  shipment_date: string;
+  applicable_schedule: "Appendix 4R" | "Appendix 4RE";
+  eligibility_status: RoDTEPEligibilityStatus;
+  rate_pct: number | null;
+  cap_inr_per_unit: number | null;
+  uqc?: string | null;
+  is_future_shipment?: boolean;
+  unverified_starter_rate_pct: number | null;
+  explanation: string;
+  conditions_and_exclusions: string[];
+  notification_references: string[];
+  source_document: string | null;
+  page_number: number | null;
+  citation_url: string | null;
+  verification_status: string;
+  verification_note: string;
+  clauses: RoDTEPClause[];
+  missing_documents: string[];
+  pending_official_documents?: PendingOfficialDocument[];
+  document_status?: RoDTEPDocumentStatus;
+  reference_mode?: boolean;
+  reference_label?: string | null;
+  explanation_source: string;
+}
+
+export interface RoDTEPReferenceAskRequest {
+  question: string;
+  hs_code?: string | null;
+  exporter_category?: string | null;
+}
+
+export interface RoDTEPReferenceAskResponse {
+  question: string;
+  answer: string;
+  reference_mode: boolean;
+  reference_label: string;
+  eligibility_status: "NEEDS_REVIEW";
+  rate_pct: number | null;
+  cap_inr_per_unit: number | null;
+  clauses: RoDTEPClause[];
+  pending_official_documents: PendingOfficialDocument[];
+  document_status: RoDTEPDocumentStatus;
+  explanation_source: string;
+}

@@ -15,6 +15,10 @@ import type {
   MarketRouteCompareResponse,
   PassportApprovalRequest,
   PassportResponse,
+  RoDTEPCheckRequest,
+  RoDTEPCheckResponse,
+  RoDTEPReferenceAskRequest,
+  RoDTEPReferenceAskResponse,
   RuleSimulateRequest,
   RuleSimulateResponse,
   ShipmentTwin,
@@ -211,5 +215,26 @@ export const api = {
     return `${getApiBaseUrl()}/api/v1/passport/${encodeURIComponent(
       shipmentId
     )}/export/pdf`;
+  },
+
+  checkRodtep(req: RoDTEPCheckRequest): Promise<RoDTEPCheckResponse> {
+    return requestJson<RoDTEPCheckResponse>("/api/v1/rodtep/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    });
+  },
+
+  askRodtepReference(
+    req: RoDTEPReferenceAskRequest
+  ): Promise<RoDTEPReferenceAskResponse> {
+    return requestJson<RoDTEPReferenceAskResponse>(
+      "/api/v1/rodtep/reference-ask",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req),
+      }
+    );
   },
 };

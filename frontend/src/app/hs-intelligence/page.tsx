@@ -7,6 +7,7 @@ import { ArrowLeft, ScanSearch, Search } from "lucide-react";
 import { ConfirmHSDialog } from "@/components/hs/confirm-hs-dialog";
 import { DisambiguationQuestions } from "@/components/hs/disambiguation-questions";
 import { HSCandidateList } from "@/components/hs/hs-candidate-list";
+import { RoDTEPEligibilityPanel } from "@/components/hs/rodtep-eligibility-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +18,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 import {
   HS_QUICK_PRESETS,
   mockClassifyHS,
   type AttributeAnswers,
 } from "@/lib/hs-mock";
-import type { ShipmentTwin } from "@/types/pramaan";
+import type { RoDTEPCheckResponse, ShipmentTwin } from "@/types/pramaan";
 
 export default function HSIntelligencePage() {
   const {
@@ -64,6 +66,49 @@ export default function HSIntelligencePage() {
       classifyResult.candidates[0]?.hs_code ??
       ""
   );
+  const [rodtepLoading, setRodtepLoading] = useState(false);
+  const [rodtepError, setRodtepError] = useState<string | null>(null);
+  const [rodtepResult, setRodtepResult] = useState<RoDTEPCheckResponse | null>(
+    null
+  );
+
+  async function handleCheckRodtep() {
+    const hsCode =
+      activeShipment?.hs_confirmed && activeShipment.confirmed_hs8 === selectedHs
+        ? activeShipment.confirmed_hs8
+        : selectedHs;
+    if (!hsCode) return;
+    setRodtepLoading(true);
+    setRodtepError(null);
+    try {
+      const res = await api.checkRodtep({
+        shipment_id:
+          activeShipment?.confirmed_hs8 === hsCode
+            ? activeShipment.shipment_id
+            : null,
+        hs_code: hsCode,
+        exporter_category:
+          activeShipment?.exporter_type ??
+          (activeShipment?.input_sourcing?.toLowerCase().includes("aa")
+            ? "AA / EOU / SEZ"
+            : "DTA"),
+        shipment_date: activeShipment?.shipment_date ?? null,
+        product_description: queryDesc || activeShipment?.product_description,
+      });
+      setRodtepResult(res);
+    } catch (err) {
+      setRodtepResult(null);
+      if (err instanceof ApiError) {
+        setRodtepError(err.detail);
+      } else if (err instanceof Error) {
+        setRodtepError(err.message);
+      } else {
+        setRodtepError("Failed to reach RoDTEP eligibility service.");
+      }
+    } finally {
+      setRodtepLoading(false);
+    }
+  }
 
   useEffect(() => {
     setHsCandidates(classifyResult.candidates);
@@ -75,6 +120,11 @@ export default function HSIntelligencePage() {
     }
   }, [classifyResult.candidates, selectedHs, setHsCandidates]);
 
+  useEffect(() => {
+    setRodtepResult(null);
+    setRodtepError(null);
+  }, [activeShipment?.confirmed_hs8, selectedHs]);
+
   function handleConfirmHS(params: {
     hsCode: string;
     confirmedBy: string;
@@ -82,11 +132,22 @@ export default function HSIntelligencePage() {
   }) {
     if (activeShipment) {
       updateActiveShipmentFields({
+        product_description: queryDesc,
         hs_code: params.hsCode,
         confirmed_hs8: params.hsCode,
         hs_confirmed: true,
         status: "hs_confirmed",
       });
+      api
+        .confirmHs({
+          shipment_id: activeShipment.shipment_id,
+          hs_code: params.hsCode,
+          confirmed_by: params.confirmedBy,
+          override: params.override,
+        })
+        .catch(() => {
+          // Local session twins may not exist in backend DB; ignore 404
+        });
       return;
     }
 
@@ -223,9 +284,17 @@ export default function HSIntelligencePage() {
             escalateToExpert={classifyResult.escalate_to_expert}
             userRole={userRole}
             onConfirm={handleConfirmHS}
+            onCheckRodtep={handleCheckRodtep}
+            rodtepLoading={rodtepLoading}
           />
         </div>
       </div>
+
+      <RoDTEPEligibilityPanel
+        loading={rodtepLoading}
+        error={rodtepError}
+        result={rodtepResult}
+      />
     </div>
   );
 }
