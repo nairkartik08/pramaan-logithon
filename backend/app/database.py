@@ -1,6 +1,8 @@
 """SQLite database initialization and connection helper (WAL mode)."""
 
+import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -21,8 +23,17 @@ def init_db(db_path: Optional[Path] = None) -> None:
     try:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS exporters (
+                id TEXT PRIMARY KEY,
+                exporter_name TEXT NOT NULL,
+                exporter_category TEXT NOT NULL,
+                registered_hs_codes_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS shipments (
                 id TEXT PRIMARY KEY,
+                exporter_id TEXT,
                 exporter_name TEXT NOT NULL,
                 iec_code TEXT,
                 hs_code TEXT,
@@ -149,6 +160,67 @@ def init_db(db_path: Optional[Path] = None) -> None:
             );
             """
         )
+
+        # Safe migration for existing DBs without exporter_id column
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(shipments)").fetchall()}
+        if "exporter_id" not in cols:
+            conn.execute("ALTER TABLE shipments ADD COLUMN exporter_id TEXT")
+
+        _seed_default_exporters(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _seed_default_exporters(conn: sqlite3.Connection) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    default_exporters = [
+        ("EXP-TIRUPUR-01", "Tirupur Knitwear Exports", "DTA", ["61091000", "52094200"]),
+        ("EXP-SURAT-02", "Surat Denim & Textiles SEZ", "AA / EOU / SEZ", ["52094200", "62052000"]),
+        ("EXP-KOCHI-03", "Kochi Spice & Agro Exports", "DTA", ["09041130", "10063012", "08045020"]),
+    ]
+    for exp_id, name, category, hs_list in default_exporters:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO exporters (id, exporter_name, exporter_category, registered_hs_codes_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (exp_id, name, category, json.dumps(hs_list), now),
+        )
+
+    default_shipments = [
+        ("SHP-TIRUPUR-101", "EXP-TIRUPUR-01", "Tirupur Knitwear Exports", "DTA", "61091000", "DE", 5000000.0, 5000, "PCS", "2026-12-18", "5,000 cotton knit T-shirts from Tirupur to Germany"),
+        ("SHP-SURAT-201", "EXP-SURAT-02", "Surat Denim & Textiles SEZ", "AA / EOU / SEZ", "52094200", "US", 3200000.0, 4000, "m2", "2026-11-20", "4,000 m2 woven cotton denim fabric to USA"),
+        ("SHP-KOCHI-301", "EXP-KOCHI-03", "Kochi Spice & Agro Exports", "DTA", "10063012", "AE", 1800000.0, 10000, "kg", "2026-10-15", "10,000 kg Basmati rice to UAE"),
+    ]
+    for shp_id, exp_id, exp_name, exp_type, hs8, dest, fob, qty, unit, sdate, desc in default_shipments:
+        twin = {
+            "shipment_id": shp_id,
+            "exporter_id": exp_id,
+            "exporter_name": exp_name,
+            "exporter_type": exp_type,
+            "product_description": desc,
+            "hs_code": hs8,
+            "confirmed_hs8": hs8,
+            "hs_confirmed": True,
+            "origin_country": "IN",
+            "destination_country": dest,
+            "incoterm": "FOB",
+            "fob_value_inr": fob,
+            "quantity": qty,
+            "unit": unit,
+            "gross_weight_kg": qty * 1.05,
+            "net_weight_kg": qty,
+            "shipment_date": sdate,
+            "status": "hs_confirmed",
+        }
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO shipments (
+                id, exporter_id, exporter_name, hs_code, hs_confirmed, origin_country,
+                destination_country, incoterm, fob_value_inr, shipment_date, status,
+                twin_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 1, 'IN', ?, 'FOB', ?, ?, 'hs_confirmed', ?, ?, ?)
+            """,
+            (shp_id, exp_id, exp_name, hs8, dest, fob, sdate, json.dumps(twin), now, now),
+        )

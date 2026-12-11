@@ -4,6 +4,9 @@ import type {
   DocReconcileFixes,
   DocReconcileResponse,
   DocumentPayload,
+  ExporterShipmentSummary,
+  ExporterSummary,
+  ExporterTradeGraphResponse,
   HSClassifyRequest,
   HSClassifyResponse,
   HSConfirmationRequest,
@@ -128,6 +131,38 @@ export const api = {
     if (shipmentDate) query.set("shipment_date", shipmentDate);
     return requestJson<TradeGraphResponse>(
       `/api/v1/marketroute/graph?${query.toString()}`
+    );
+  },
+
+  listExporters(): Promise<{ exporters: ExporterSummary[] }> {
+    return requestJson<{ exporters: ExporterSummary[] }>(
+      "/api/v1/marketroute/exporters"
+    );
+  },
+
+  listExporterShipments(
+    exporterId: string
+  ): Promise<{ exporter_id: string; shipments: ExporterShipmentSummary[] }> {
+    return requestJson<{
+      exporter_id: string;
+      shipments: ExporterShipmentSummary[];
+    }>(`/api/v1/marketroute/exporters/${encodeURIComponent(exporterId)}/shipments`);
+  },
+
+  getExporterTradeGraph(params: {
+    exporterId: string;
+    shipmentId?: string | null;
+    hsCode?: string;
+    destCountry?: string;
+    shipmentDate?: string;
+  }): Promise<ExporterTradeGraphResponse> {
+    const query = new URLSearchParams({ exporter_id: params.exporterId });
+    if (params.shipmentId) query.set("shipment_id", params.shipmentId);
+    if (params.hsCode) query.set("hs_code", params.hsCode);
+    if (params.destCountry) query.set("dest_country", params.destCountry);
+    if (params.shipmentDate) query.set("shipment_date", params.shipmentDate);
+    return requestJson<ExporterTradeGraphResponse>(
+      `/api/v1/marketroute/exporter-graph?${query.toString()}`
     );
   },
 

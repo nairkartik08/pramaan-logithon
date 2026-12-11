@@ -505,13 +505,35 @@ def get_document_status_report(
     }
 
 
+def _matches_topic(chunk: Dict[str, Any], topic: Optional[str]) -> bool:
+    if not topic or topic.lower() in ("all", "any"):
+        return True
+    t = topic.lower().strip()
+    haystack = (
+        f"{chunk.get('document_name', '')} {chunk.get('document_title', '')} "
+        f"{chunk.get('notification_no', '')} {chunk.get('appendix', '')} {chunk.get('text', '')[:300]}"
+    ).lower()
+    if t == "rodtep":
+        return "rodtep" in haystack or "appendix 4r" in haystack or "4re" in haystack
+    if t in ("ftp", "ftp_rules", "ftp rules"):
+        return "ftp" in haystack or "foreign trade policy" in haystack or "chapter 4" in haystack or "4.54" in haystack or "4.59" in haystack
+    if t in ("dgft", "dgft_notifications", "dgft notifications"):
+        return "notification" in haystack or "nend4" in haystack or "dgft" in haystack
+    if t == "icegate":
+        return "icegate" in haystack or "escrip" in haystack or "e-scrip" in haystack
+    return True
+
+
 def _matches_filters(
     chunk: Dict[str, Any],
     filter_notification: Optional[str] = None,
     filter_appendix: Optional[str] = None,
     filter_source_type: Optional[str] = None,
     filter_date: Optional[str] = None,
+    filter_topic: Optional[str] = None,
 ) -> bool:
+    if not _matches_topic(chunk, filter_topic):
+        return False
     if filter_notification and filter_notification.lower() not in chunk.get("notification_no", "").lower():
         return False
     if filter_appendix and filter_appendix.lower() not in chunk.get("appendix", "").lower():
@@ -535,8 +557,9 @@ def retrieve_rodtep_clauses(
     filter_appendix: Optional[str] = None,
     filter_source_type: Optional[str] = None,
     filter_date: Optional[str] = None,
+    filter_topic: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Hybrid BM25 + semantic retrieval with metadata filtering, deduplication, and HS8 priority."""
+    """Hybrid BM25 + semantic retrieval with metadata & topic filtering, deduplication, and HS8 priority."""
     corpus_chunks = chunks if chunks is not None else load_indexed_chunks(pdf_dir=pdf_dir, index_path=index_path)
     status_report = (
         get_document_status_report(pdf_dir=pdf_dir, index_path=index_path)
@@ -552,6 +575,7 @@ def retrieve_rodtep_clauses(
             filter_appendix=filter_appendix,
             filter_source_type=filter_source_type,
             filter_date=filter_date,
+            filter_topic=filter_topic,
         )
     ]
 

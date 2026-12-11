@@ -183,12 +183,14 @@ def ask_rodtep_reference(req: RoDTEPReferenceAskRequest):
     if not clean_hs:
         clean_hs = (req.hs_code or "").strip()
 
+    topic = (req.topic or "all").strip().lower()
     schedule_hint = select_schedule(req.exporter_category) if req.exporter_category else ""
     rag_result = retrieve_rodtep_clauses(
         query=question,
         hs_code=clean_hs,
         schedule=schedule_hint,
         top_k=5,
+        filter_topic=topic,
     )
     clauses = rag_result["clauses"]
 
@@ -232,6 +234,7 @@ def ask_rodtep_reference(req: RoDTEPReferenceAskRequest):
 
     return RoDTEPReferenceAskResponse(
         question=question,
+        topic=topic,
         answer=answer,
         reference_mode=True,
         reference_label=REFERENCE_MODE_LABEL,

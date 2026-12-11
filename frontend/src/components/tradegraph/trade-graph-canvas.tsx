@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import {
   Background,
+  BackgroundVariant,
   Controls,
   Handle,
   Position,
@@ -29,116 +30,136 @@ interface TradeNodeData extends Record<string, unknown> {
   sublabel?: string;
   status?: "active" | "expired";
   rule_id?: string;
+  rate_pct?: number;
   selected?: boolean;
+}
+
+function CircleNode({
+  circleClass,
+  innerText,
+  label,
+  tag,
+  hasTarget = true,
+  hasSource = true,
+  selected = false,
+}: {
+  circleClass: string;
+  innerText: string;
+  label: string;
+  tag: string;
+  hasTarget?: boolean;
+  hasSource?: boolean;
+  selected?: boolean;
+}) {
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className={`relative flex h-12 w-12 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-md transition-transform duration-150 hover:scale-105 ${circleClass} ${selected ? "ring-4 ring-[#FF6B1A]/60 scale-105" : "ring-2 ring-white/90"
+          }`}
+      >
+        {hasTarget && (
+          <Handle
+            type="target"
+            position={Position.Left}
+            className="!h-2 !w-2 !border-0 !bg-slate-600"
+          />
+        )}
+        <span className="font-mono leading-none">{innerText}</span>
+        {hasSource && (
+          <Handle
+            type="source"
+            position={Position.Right}
+            className="!h-2 !w-2 !border-0 !bg-slate-600"
+          />
+        )}
+      </div>
+      <div className="mt-1.5 max-w-[140px] text-center">
+        <div className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-600">
+          {tag}
+        </div>
+        <div className="truncate text-[11px] font-bold text-slate-950">
+          {label}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExporterNode({ data }: NodeProps<Node<TradeNodeData>>) {
+  return (
+    <CircleNode
+      circleClass="bg-purple-600"
+      innerText="EXP"
+      label={data.label}
+      tag="Exporter"
+      hasTarget={false}
+    />
+  );
+}
+
+function ShipmentNode({ data }: NodeProps<Node<TradeNodeData>>) {
+  return (
+    <CircleNode
+      circleClass="bg-cyan-600"
+      innerText="SHP"
+      label={data.label}
+      tag="Shipment"
+    />
+  );
 }
 
 function HSCodeNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[165px] rounded-lg border border-[#1864FF] bg-[#050912] px-3.5 py-2.5">
-      <div className="font-mono text-xs text-[#60A5FA]">
-        HSCode Node
-      </div>
-      <div className="mt-0.5 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
-        {data.label}
-      </div>
-      {data.sublabel && (
-        <div className="mt-0.5 text-xs text-slate-400">{data.sublabel}</div>
-      )}
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-2 !w-2 !border-0 !bg-[#60A5FA]"
-      />
-    </div>
+    <CircleNode
+      circleClass="bg-[#1864FF]"
+      innerText="HS8"
+      label={data.label}
+      tag="HS Code"
+    />
   );
 }
 
 function RateRuleNode({ data }: NodeProps<Node<TradeNodeData>>) {
   const isExpired = data.status === "expired";
+  const rateText =
+    typeof data.rate_pct === "number" ? `${data.rate_pct}%` : "RULE";
   return (
-    <div
-      className={`min-w-[205px] rounded-lg border px-3.5 py-2.5 transition-colors duration-150 ${
-        isExpired
-          ? "border-red-500/40 bg-[#050912] opacity-75"
-          : data.selected
-          ? "border-[#FF6B1A] bg-[#091020]"
-          : "border-teal-500/40 bg-[#050912]"
-      }`}
-    >
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-2 !w-2 !border-0 !bg-[#FF6B1A]"
-      />
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`font-mono text-xs ${
-            isExpired ? "text-red-300" : "text-teal-300"
-          }`}
-        >
-          {isExpired ? "Expired Rule" : "Active RateRule"}
-        </span>
-      </div>
-      <div className="mt-0.5 text-xs font-medium text-[#F8FAFC]">{data.label}</div>
-      {data.sublabel && (
-        <div className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
-          {data.sublabel}
-        </div>
-      )}
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-2 !w-2 !border-0 !bg-teal-400"
-      />
-    </div>
+    <CircleNode
+      circleClass={isExpired ? "bg-red-600" : "bg-teal-600"}
+      innerText={rateText}
+      label={data.label}
+      tag={isExpired ? "Expired" : "Active Rule"}
+      selected={Boolean(data.selected)}
+    />
   );
 }
 
 function DestinationNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[185px] max-w-[210px] rounded-lg border border-[#FF6B1A]/60 bg-[#050912] px-3.5 py-2.5">
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-2 !w-2 !border-0 !bg-[#FF6B1A]"
-      />
-      <div className="font-mono text-xs text-orange-300">
-        DestinationRule
-      </div>
-      <div className="mt-0.5 text-xs font-medium text-[#F8FAFC]">{data.label}</div>
-      {data.sublabel && (
-        <div className="mt-0.5 line-clamp-2 text-xs text-slate-400">
-          {data.sublabel}
-        </div>
-      )}
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-2 !w-2 !border-0 !bg-orange-400"
-      />
-    </div>
+    <CircleNode
+      circleClass="bg-[#FF6B1A]"
+      innerText="DEST"
+      label={data.label}
+      tag="Market"
+    />
   );
 }
 
 function DocumentSpecNode({ data }: NodeProps<Node<TradeNodeData>>) {
   return (
-    <div className="min-w-[175px] max-w-[210px] rounded-lg border border-border bg-[#050912] px-3 py-2">
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-2 !w-2 !border-0 !bg-slate-400"
-      />
-      <div className="font-mono text-xs text-slate-400">
-        DocumentSpec
-      </div>
-      <div className="mt-0.5 text-xs font-medium text-slate-200">
-        {data.label}
-      </div>
-    </div>
+    <CircleNode
+      circleClass="bg-slate-600"
+      innerText="DOC"
+      label={data.label}
+      tag="Document"
+      hasSource={false}
+    />
   );
 }
 
 const NODE_TYPES = {
+  Exporter: ExporterNode,
+  Shipment: ShipmentNode,
   HSCode: HSCodeNode,
   RateRule: RateRuleNode,
   DestinationRule: DestinationNode,
@@ -185,23 +206,23 @@ export function TradeGraphCanvas({
           animated: Boolean(e.animated),
           style: {
             stroke: isExpired
-              ? "#EF4444"
+              ? "#DC2626"
               : isDoc
-              ? "#64748B"
-              : e.edgeType === "APPLIES_IN"
-              ? "#FF6B1A"
-              : "#14B8A6",
+                ? "#64748B"
+                : e.edgeType === "APPLIES_IN"
+                  ? "#EA580C"
+                  : "#0D9488",
             strokeWidth: isExpired ? 1.5 : 2,
             strokeDasharray: isExpired ? "5 4" : undefined,
           },
           labelStyle: {
-            fill: isExpired ? "#FCA5A5" : "#CBD5E1",
-            fontSize: 10,
+            fill: isExpired ? "#B91C1C" : "#334155",
+            fontSize: 9,
+            fontWeight: 600,
             fontFamily: "monospace",
           },
           labelBgStyle: {
-            fill: "#020408",
-            fillOpacity: 0.9,
+            fill: "transparent",
           },
         };
       }),
@@ -226,8 +247,8 @@ export function TradeGraphCanvas({
               {graph.meta.shipment_date}
             </code>{" "}
             ({graph.meta.active_rules.length} active,{" "}
-            {graph.meta.expired_rules.length} expired). Click any rule box to
-            view its official notification details.
+            {graph.meta.expired_rules.length} expired). Click any rule circle to
+            view its notification details.
           </CardDescription>
         </div>
 
@@ -243,9 +264,9 @@ export function TradeGraphCanvas({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-3">
         {noVerifiedRules && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[#091020] p-4 text-xs text-amber-200">
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[#091020] p-4 text-xs text-amber-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
             <div>
               <p className="font-medium text-amber-100">
@@ -260,13 +281,14 @@ export function TradeGraphCanvas({
           </div>
         )}
 
-        <div className="h-[420px] w-full overflow-hidden rounded-lg border border-border bg-[#020408]">
+        <div className="h-[480px] w-full overflow-hidden rounded-xl border border-blue-200 bg-[#EDF4FF] shadow-inner">
           <ReactFlow
+            key={graph.nodes.map((n) => n.id).join("|")}
             nodes={flowNodes}
             edges={flowEdges}
             nodeTypes={NODE_TYPES}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: 0.18 }}
             proOptions={{ hideAttribution: true }}
             onNodeClick={(_, node) => {
               const ruleId = node.data?.rule_id;
@@ -275,9 +297,37 @@ export function TradeGraphCanvas({
               }
             }}
           >
-            <Background color="rgba(148, 163, 184, 0.14)" gap={24} />
-            <Controls className="!border-border !bg-[#050912] [&>button]:!border-border [&>button]:!bg-[#050912] [&>button]:!fill-slate-300 hover:[&>button]:!bg-[#091020]" />
+            <Background
+              bgColor="#EDF4FF"
+              variant={BackgroundVariant.Dots}
+              color="#93C5FD"
+              gap={22}
+              size={1.4}
+            />
+            <Controls className="!border-slate-300 !bg-white !text-slate-800 !shadow-sm [&>button]:!border-slate-200 [&>button]:!bg-white [&>button]:!text-slate-800 [&>button>svg]:!fill-slate-800 hover:[&>button]:!bg-blue-50" />
           </ReactFlow>
+        </div>
+
+        {/* Compact Node Legend */}
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-purple-600" /> Exporter
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-cyan-600" /> Shipment
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#1864FF]" /> HS Code
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-teal-600" /> Active Rule
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#FF6B1A]" /> Destination
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-600" /> Document
+          </span>
         </div>
       </CardContent>
     </Card>

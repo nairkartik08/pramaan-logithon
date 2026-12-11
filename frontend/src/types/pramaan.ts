@@ -389,14 +389,18 @@ export interface RoDTEPCheckResponse {
   explanation_source: string;
 }
 
+export type PolicyTopic = "all" | "rodtep" | "ftp" | "dgft" | "icegate";
+
 export interface RoDTEPReferenceAskRequest {
   question: string;
   hs_code?: string | null;
   exporter_category?: string | null;
+  topic?: PolicyTopic;
 }
 
 export interface RoDTEPReferenceAskResponse {
   question: string;
+  topic: string;
   answer: string;
   reference_mode: boolean;
   reference_label: string;
@@ -407,4 +411,51 @@ export interface RoDTEPReferenceAskResponse {
   pending_official_documents: PendingOfficialDocument[];
   document_status: RoDTEPDocumentStatus;
   explanation_source: string;
+}
+
+export interface ExporterSummary {
+  exporter_id: string;
+  exporter_name: string;
+  exporter_category: string;
+  registered_hs_codes: string[];
+}
+
+export interface ExporterShipmentSummary {
+  shipment_id: string;
+  exporter_id: string;
+  exporter_name: string;
+  hs_code: string | null;
+  destination_country: string;
+  shipment_date: string;
+  status: string;
+}
+
+export interface ExporterTradeGraphResponse {
+  nodes: Array<{
+    id: string;
+    type: string;
+    position: { x: number; y: number };
+    data: Record<string, unknown>;
+  }>;
+  edges: Array<{
+    id: string;
+    source: string;
+    target: string;
+    label: string;
+  }>;
+  meta: {
+    hs_code: string;
+    dest_country: string;
+    shipment_date: string;
+    rule_snapshot_id: string;
+    active_rules: ActiveRuleCitation[];
+    expired_rules: ActiveRuleCitation[];
+    exporter: ExporterSummary;
+    shipment: ExporterShipmentSummary | null;
+    shared_graph_stats: {
+      total_central_nodes: number;
+      total_central_edges: number;
+      shared_policy_nodes: number;
+    };
+  };
 }

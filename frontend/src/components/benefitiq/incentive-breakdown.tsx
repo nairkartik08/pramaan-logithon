@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { AlertOctagon, CheckCircle2, Scale, TrendingUp } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,15 +12,42 @@ interface IncentiveBreakdownProps {
   simulation: BenefitIQSimulationOutput;
   baselineTotalInr: number | null;
   fobValueInr: number;
+  revealKey?: number;
 }
 
 export function IncentiveBreakdown({
   simulation,
   baselineTotalInr,
   fobValueInr,
+  revealKey = 0,
 }: IncentiveBreakdownProps) {
   const { result, rawUncappedTotalInr, capReductionInr, infeasibilityReason } =
     simulation;
+  const [animatedTotal, setAnimatedTotal] = useState(result.total_benefit_inr);
+  const [animatedRaw, setAnimatedRaw] = useState(rawUncappedTotalInr);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || revealKey === 0) {
+      setAnimatedTotal(result.total_benefit_inr);
+      setAnimatedRaw(rawUncappedTotalInr);
+      return;
+    }
+    const start = performance.now();
+    const duration = 750;
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setAnimatedTotal(Math.round(result.total_benefit_inr * eased));
+      setAnimatedRaw(Math.round(rawUncappedTotalInr * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [result.total_benefit_inr, rawUncappedTotalInr, revealKey]);
   const isInfeasible = result.solver_status === "INFEASIBLE";
   const effectivePct =
     fobValueInr > 0
@@ -67,7 +94,7 @@ export function IncentiveBreakdown({
               </Badge>
             </div>
             <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
-              {formatInr(result.total_benefit_inr)}
+              {formatInr(animatedTotal)}
             </p>
             <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
               {effectivePct}% effective yield of FOB
@@ -84,7 +111,7 @@ export function IncentiveBreakdown({
               <Scale className="h-4 w-4 text-slate-500" strokeWidth={1.5} />
             </div>
             <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
-              {formatInr(rawUncappedTotalInr)}
+              {formatInr(animatedRaw)}
             </p>
             <p className="mt-1 font-mono text-xs text-amber-300 tabular-nums">
               {capReductionInr > 0

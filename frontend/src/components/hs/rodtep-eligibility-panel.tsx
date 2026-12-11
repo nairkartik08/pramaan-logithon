@@ -3,14 +3,17 @@
 import React, { useState } from "react";
 import {
   BookOpen,
+  BrainCircuit,
   CheckCircle2,
   Clock,
   ExternalLink,
+  FileText,
   Info,
   Loader2,
-  MessageSquareText,
+  ReceiptText,
   Send,
   ShieldAlert,
+  Wallet,
   XCircle,
 } from "lucide-react";
 
@@ -25,10 +28,48 @@ import {
 } from "@/components/ui/card";
 import { api, ApiError } from "@/lib/api";
 import type {
+  PolicyTopic,
   RoDTEPCheckResponse,
   RoDTEPEligibilityStatus,
   RoDTEPReferenceAskResponse,
 } from "@/types/pramaan";
+
+const POLICY_TOPICS: Array<{
+  id: Exclude<PolicyTopic, "all">;
+  label: string;
+  subtitle: string;
+  sampleQuestion: string;
+  icon: "wallet" | "book" | "file" | "receipt";
+}> = [
+  {
+    id: "rodtep",
+    label: "RoDTEP",
+    subtitle: "Rates & eligibility",
+    sampleQuestion: "What are the RoDTEP rates and per-unit caps under Appendix 4R and 4RE?",
+    icon: "wallet",
+  },
+  {
+    id: "ftp",
+    label: "FTP Rules",
+    subtitle: "Policy provisions",
+    sampleQuestion: "Which Foreign Trade Policy Chapter 4 paragraphs govern RoDTEP and Appendix 4R?",
+    icon: "book",
+  },
+  {
+    id: "dgft",
+    label: "DGFT Notifications",
+    subtitle: "Amendments & validity",
+    sampleQuestion: "Does RoDTEP apply to AA, EOU, and SEZ exporters until 31 December 2026?",
+    icon: "file",
+  },
+  {
+    id: "icegate",
+    label: "ICEGATE",
+    subtitle: "eScrip procedures",
+    sampleQuestion: "How do exporters claim and utilize RoDTEP e-Scrips on ICEGATE?",
+    icon: "receipt",
+  },
+];
 
 interface RoDTEPEligibilityPanelProps {
   loading: boolean;
@@ -53,6 +94,7 @@ export function RoDTEPEligibilityPanel({
   result,
 }: RoDTEPEligibilityPanelProps) {
   const [policyQuestion, setPolicyQuestion] = useState("");
+  const [selectedTopic, setSelectedTopic] = useState<PolicyTopic>("all");
   const [refLoading, setRefLoading] = useState(false);
   const [refError, setRefError] = useState<string | null>(null);
   const [refAnswer, setRefAnswer] = useState<RoDTEPReferenceAskResponse | null>(
@@ -74,6 +116,7 @@ export function RoDTEPEligibilityPanel({
         question: q,
         hs_code: result.hs_code,
         exporter_category: result.exporter_category,
+        topic: selectedTopic,
       });
       setRefAnswer(res);
     } catch (err) {
@@ -378,26 +421,95 @@ export function RoDTEPEligibilityPanel({
               )}
             </div>
 
-            {/* Reference Mode Policy Q&A */}
-            <div className="space-y-3 rounded-lg border border-border bg-[#020408] p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageSquareText className="h-4 w-4 text-[#60A5FA]" />
-                  <span className="font-mono text-xs font-semibold text-[#F8FAFC]">
-                    Reference Mode Policy Q&amp;A
-                  </span>
+            {/* PRAMAAN Intelligence — Export Policy Research Assistant */}
+            <div className="space-y-4 rounded-xl border border-border bg-[#071020] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1864FF]/20 text-[#60A5FA]">
+                    <BrainCircuit className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[#F8FAFC]">
+                      PRAMAAN Intelligence
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      AI-Powered Export Policy &amp; Compliance Assistant
+                    </p>
+                  </div>
                 </div>
-                <Badge variant="amber" className="font-mono text-[10px]">
-                  Based on reference documents – not legally verified
+                <Badge variant="emerald" className="font-mono text-[11px]">
+                  RAG
                 </Badge>
               </div>
+
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[#F8FAFC]">
+                  Your Export Policy Research Assistant
+                </p>
+                <p className="text-xs text-slate-400">
+                  Ask anything about Indian Foreign Trade Policy, RoDTEP, DGFT
+                  notifications and export compliance.
+                </p>
+              </div>
+
+              <div className="border-t border-border/80 pt-3">
+                <div className="mb-2.5">
+                  <span className="text-xs font-medium text-slate-300">
+                    Explore topics
+                  </span>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {POLICY_TOPICS.map((t) => {
+                    const isSelected = selectedTopic === t.id;
+                    const IconComp =
+                      t.icon === "wallet"
+                        ? Wallet
+                        : t.icon === "book"
+                        ? BookOpen
+                        : t.icon === "file"
+                        ? FileText
+                        : ReceiptText;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          const nextTopic = isSelected ? "all" : t.id;
+                          setSelectedTopic(nextTopic);
+                          const isSample = POLICY_TOPICS.some(
+                            (p) => p.sampleQuestion === policyQuestion.trim()
+                          );
+                          if (nextTopic !== "all" && (!policyQuestion.trim() || isSample)) {
+                            setPolicyQuestion(t.sampleQuestion);
+                          }
+                        }}
+                        className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors ${
+                          isSelected
+                            ? "border-[#1864FF] bg-[#10203D]"
+                            : "border-border bg-[#0C172B] hover:border-slate-600"
+                        }`}
+                      >
+                        <IconComp className="h-4 w-4 text-[#60A5FA]" />
+                        <span className="text-xs font-semibold text-[#F8FAFC]">
+                          {t.label}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {t.subtitle}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <form onSubmit={handleAskReference} className="flex gap-2">
                 <input
                   type="text"
                   value={policyQuestion}
                   onChange={(e) => setPolicyQuestion(e.target.value)}
-                  placeholder="Ask a RoDTEP policy question (e.g. Does RoDTEP apply to AA/EOU/SEZ until Dec 2026?)"
-                  className="h-9 flex-1 rounded-md border border-border bg-[#090E17] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
+                  placeholder="Ask across RoDTEP, FTP Chapter 4, DGFT Notifications, or ICEGATE e-Scrip..."
+                  className="h-9 flex-1 rounded-md border border-border bg-[#020408] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
                 />
                 <Button
                   type="submit"
@@ -413,15 +525,26 @@ export function RoDTEPEligibilityPanel({
                   <span>Ask</span>
                 </Button>
               </form>
-              {refError && (
-                <p className="text-xs text-red-400">{refError}</p>
-              )}
+              {refError && <p className="text-xs text-red-400">{refError}</p>}
               {refAnswer && (
-                <div className="space-y-2 rounded-md border border-border bg-[#090E17] p-3 text-xs">
+                <div className="space-y-2.5 rounded-md border border-border bg-[#020408] p-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="amber" className="font-mono text-[10px]">
-                      {refAnswer.reference_label}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {refAnswer.clauses.some(
+                        (c) => c.source_type === "official_primary"
+                      ) ? (
+                        <Badge variant="emerald" className="font-mono text-[10px]">
+                          Official Evidence Cited
+                        </Badge>
+                      ) : (
+                        <Badge variant="amber" className="font-mono text-[10px]">
+                          {refAnswer.reference_label}
+                        </Badge>
+                      )}
+                      <Badge variant="blue" className="font-mono text-[10px]">
+                        topic: {refAnswer.topic}
+                      </Badge>
+                    </div>
                     <span className="font-mono text-[10px] text-slate-500">
                       source: {refAnswer.explanation_source}
                     </span>
@@ -429,18 +552,6 @@ export function RoDTEPEligibilityPanel({
                   <p className="leading-relaxed text-slate-200">
                     {refAnswer.answer}
                   </p>
-                  {refAnswer.clauses.slice(0, 2).map((c, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded border border-border/70 bg-[#020408] p-2 text-[11px] text-slate-300"
-                    >
-                      <span className="font-semibold text-[#F8FAFC]">
-                        {c.document_name}
-                      </span>{" "}
-                      · p.{c.page_number} · {c.clause_or_section}
-                      <p className="mt-1 text-slate-400">{c.excerpt}</p>
-                    </div>
-                  ))}
                 </div>
               )}
             </div>

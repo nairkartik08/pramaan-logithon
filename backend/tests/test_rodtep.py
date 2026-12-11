@@ -277,3 +277,20 @@ def test_rodtep_check_and_reference_ask_endpoints():
     assert ref_data["reference_label"] == "Based on reference documents – not legally verified"
     assert ref_data["rate_pct"] is None
     assert len(ref_data["clauses"]) >= 1
+
+    # Topic-aware filtering across FTP Rules and ICEGATE e-Scrip
+    ftp_resp = client.post(
+        "/api/v1/rodtep/reference-ask",
+        json={"question": "Which FTP paragraph covers Appendix 4R?", "topic": "ftp"},
+    )
+    assert ftp_resp.status_code == 200
+    assert ftp_resp.json()["topic"] == "ftp"
+    assert any("FTP" in c["document_name"] for c in ftp_resp.json()["clauses"])
+
+    ice_resp = client.post(
+        "/api/v1/rodtep/reference-ask",
+        json={"question": "How do exporters avail RoDTEP e-Scrips on ICEGATE?", "topic": "icegate"},
+    )
+    assert ice_resp.status_code == 200
+    assert ice_resp.json()["topic"] == "icegate"
+    assert any("ICEGATE" in c["document_name"] for c in ice_resp.json()["clauses"])

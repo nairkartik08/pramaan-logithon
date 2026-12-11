@@ -191,6 +191,7 @@ class RoDTEPReferenceAskRequest(BaseModel):
     question: str
     hs_code: Optional[str] = None
     exporter_category: Optional[str] = None
+    topic: Optional[str] = "all"
 
 
 class PendingOfficialDocument(BaseModel):
@@ -250,6 +251,7 @@ class RoDTEPCheckResponse(BaseModel):
 
 class RoDTEPReferenceAskResponse(BaseModel):
     question: str
+    topic: str = "all"
     answer: str
     reference_mode: bool = True
     reference_label: str = "Based on reference documents – not legally verified"
