@@ -1,0 +1,15 @@
+{
+  "country": "AE",
+  "last_ingested_at": "2026-12-12T17:49:38.986159+00:00",
+  "pdfs_discovered": 3,
+  "pdfs_ingested": 3,
+  "duplicates_skipped": 0,
+  "tariff_entries_extracted": 15112,
+  "current_annex_entries": 11718,
+  "superseded_2022_entries": 3394,
+  "incomplete_records": 1544,
+  "unique_hs8_prefixes": 8225,
+  "prohibited_entries_extracted": 5,
+  "errors": [],
+  "verification_status": "EXTRACTED_UNVERIFIED"
+}

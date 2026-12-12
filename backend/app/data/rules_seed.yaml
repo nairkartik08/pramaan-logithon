@@ -13,7 +13,8 @@ rules:
     mutually_exclusive_with: ["610901D"]
     notification_no: "DGFT Notification No. 72/2023-24"
     source_url: "https://dgft.gov.in/CP/?opt=rosctl"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "ROSCTL-62052000-2026"
     scheme: "RoSCTL"
@@ -28,7 +29,8 @@ rules:
     mutually_exclusive_with: []
     notification_no: "DGFT Notification No. 72/2023-24"
     source_url: "https://dgft.gov.in/CP/?opt=rosctl"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "AIR-DBK-61091000-2026"
     scheme: "AIR Drawback"
@@ -43,7 +45,8 @@ rules:
     mutually_exclusive_with: ["610901D"]
     notification_no: "CBIC Notification No. 77/2023-Customs (N.T.)"
     source_url: "https://cbic-gst.gov.in/duty-drawback.html"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "AIR-DBK-62052000-2026"
     scheme: "AIR Drawback"
@@ -58,7 +61,8 @@ rules:
     mutually_exclusive_with: []
     notification_no: "CBIC Notification No. 77/2023-Customs (N.T.)"
     source_url: "https://cbic-gst.gov.in/duty-drawback.html"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "SPECIAL-AA-61091000-2026"
     scheme: "Special Advance Authorisation"
@@ -73,7 +77,8 @@ rules:
     mutually_exclusive_with: ["610901", "610901B"]
     notification_no: "DGFT Public Notice No. 12/2024-25"
     source_url: "https://dgft.gov.in/CP/?opt=advance-authorisation"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "RODTEP-84191110-2026"
     scheme: "RoDTEP"
@@ -88,22 +93,8 @@ rules:
     mutually_exclusive_with: []
     notification_no: "DGFT Notification No. 32/2024-25"
     source_url: "https://dgft.gov.in/CP/?opt=rodtep"
-    verification_status: "verified"
-
-  - rule_id: "RODTEP-RD001-84191110-2026"
-    scheme: "RoDTEP"
-    code: "RD001"
-    hs_codes: ["84191110"]
-    destinations: ["DE", "AE", "US"]
-    rate_pct: 0.8
-    cap_inr_per_unit: 45.0
-    valid_from: "2024-09-30"
-    valid_to: "2026-12-31"
-    supersedes: null
-    mutually_exclusive_with: []
-    notification_no: "DGFT Notification No. 32/2024-25 (Appendix 4R)"
-    source_url: "https://dgft.gov.in/CP/?opt=rodtep"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true
 
   - rule_id: "AGRI-MANGO-08045020-2026"
     scheme: "APEDA / Phytosanitary Compliance"
@@ -118,4 +109,5 @@ rules:
     mutually_exclusive_with: []
     notification_no: "APEDA Export Advisory 04/2024"
     source_url: "https://apeda.gov.in/"
-    verification_status: "verified"
+    verification_status: "unverified"
+    is_pilot: true

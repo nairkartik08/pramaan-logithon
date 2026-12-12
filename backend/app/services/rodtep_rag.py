@@ -193,7 +193,7 @@ def _detect_document_metadata(text: str, filename: str) -> Dict[str, Any]:
         appendix = "General"
 
     source_type = classify_document(text, filename)
-    verification_status = "verified" if source_type == "official_primary" else "unverified"
+    verification_status = "extracted_unverified" if source_type == "official_primary" else "unverified"
 
     return {
         "document_title": title,
@@ -343,7 +343,7 @@ def ingest_rodtep_pdfs(
         doc_meta = _detect_document_metadata(full_text, pdf_file.name)
         doc_meta["source_type"] = classify_document(full_text, pdf_file.name, str(pdf_file))
         doc_meta["verification_status"] = (
-            "verified" if doc_meta["source_type"] == "official_primary" else "unverified"
+            "extracted_unverified" if doc_meta["source_type"] == "official_primary" else "unverified"
         )
         override_url = source_urls.get(pdf_file.name)
 
@@ -496,7 +496,7 @@ def get_document_status_report(
         "scanned_ocr_pending": scanned_pending,
         "chunks_indexed": len(chunks),
         "embeddings_persisted": embeddings_path.exists(),
-        "legal_verification_status": "verified" if (has_official_4r and has_official_4re) else "unverified",
+        "legal_verification_status": "extracted_unverified" if (has_official_4r and has_official_4re) else "unverified",
         "appendix_4r_missing": not has_official_4r,
         "appendix_4re_missing": not has_official_4re,
         "documents": manifest,
@@ -700,125 +700,6 @@ def explain_rodtep_with_llm(
 
     if settings.DEMO_CACHE or (not settings.GEMINI_API_KEY and not settings.GROQ_API_KEY):
         return deterministic_summary, "deterministic"
-
-    clause_snippets = "\n".join(
-        f"- [{c['document_name']} p.{c['page_number']} | {c['source_type']} | {c['notification_no']}] {c['excerpt'][:300]}"
-        for c in clauses[:3]
-    ) or "No official notification PDFs indexed."
-
-    prompt = (
-        "You are PRAMAAN's compliance explainer. Explain ONLY the deterministic RoDTEP result below "
-        "using the retrieved clauses. Do NOT invent rates, caps, or override the status.\n\n"
-        f"Deterministic Summary: {deterministic_summary}\n"
-        f"Status: {status}\nSchedule: {schedule}\nExporter Category: {category}\n"
-        f"Retrieved Clauses:\n{clause_snippets}\n\n"
-        "Write a concise 2-3 sentence explanation for the exporter."
-    )
-
-    if settings.GEMINI_API_KEY:
-        try:
-            from google import genai
-
-            client = genai.Client(api_key=settings.GEMINI_API_KEY)
-            resp = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt,
-            )
-            text = (resp.text or "").strip()
-            if text:
-                return text, "gemini-3.5-flash-lite"
-        except Exception:
-            pass
-
-    if settings.GROQ_API_KEY:
-        try:
-            from groq import Groq
-
-            client = Groq(api_key=settings.GROQ_API_KEY)
-            resp = client.chat.completions.create(
-                model="llama-3.1-8b-instant",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.0,
-            )
-            text = (resp.choices[0].message.content or "").strip()
-            if text:
-                return text, "groq"
-        except Exception:
-            pass
-
-    return deterministic_summary, "deterministic"
-
-
-REFERENCE_MODE_LABEL = "Based on reference documents – not legally verified"
-
-
-def answer_reference_policy_question(
-    question: str,
-    clauses: List[Dict[str, Any]],
-) -> Tuple[str, str]:
-    """Answer a RoDTEP policy question using retrieved reference clauses only."""
-    if not clauses:
-        return (
-            f"{REFERENCE_MODE_LABEL}. No matching reference clauses were found for: '{question}'.",
-            "deterministic",
-        )
-
-    top = clauses[0]
-    deterministic_answer = (
-        f"{REFERENCE_MODE_LABEL}. From {top['document_name']} (p.{top['page_number']}, "
-        f"{top['clause_or_section']}): {top['excerpt']}"
-    )
-
-    if settings.DEMO_CACHE or (not settings.GEMINI_API_KEY and not settings.GROQ_API_KEY):
-        return deterministic_answer, "deterministic"
-
-    clause_snippets = "\n".join(
-        f"- [{c['document_name']} p.{c['page_number']} | {c['clause_or_section']}] {c['excerpt']}"
-        for c in clauses[:4]
-    )
-    prompt = (
-        "You are PRAMAAN's RoDTEP policy assistant. Answer the user's question clearly and concisely "
-        "in 2-3 plain-English sentences using ONLY the retrieved clauses below. "
-        "Do NOT repeat disclaimers like 'Based on the provided reference documents' or 'not legally verified', "
-        "and do NOT put raw PDF filenames or bracketed citations in your text (the UI shows those separately). "
-        "Do NOT invent rates or caps not present in the clauses.\n\n"
-        f"Question: {question}\n"
-        f"Retrieved Clauses:\n{clause_snippets}\n\n"
-        "Plain-English Answer:"
-    )
-
-    if settings.GEMINI_API_KEY:
-        try:
-            from google import genai
-
-            client = genai.Client(api_key=settings.GEMINI_API_KEY)
-            resp = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt,
-            )
-            text = (resp.text or "").strip()
-            if text:
-                return text, "gemini-3.5-flash-lite"
-        except Exception:
-            pass
-
-    if settings.GROQ_API_KEY:
-        try:
-            from groq import Groq
-
-            client = Groq(api_key=settings.GROQ_API_KEY)
-            resp = client.chat.completions.create(
-                model="llama-3.1-8b-instant",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.0,
-            )
-            text = (resp.choices[0].message.content or "").strip()
-            if text:
-                return text, "groq"
-        except Exception:
-            pass
-
-    return deterministic_answer, "deterministic"
 
     clause_snippets = "\n".join(
         f"- [{c['document_name']} p.{c['page_number']} | {c['source_type']} | {c['notification_no']}] {c['excerpt'][:300]}"

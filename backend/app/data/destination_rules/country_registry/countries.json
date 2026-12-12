@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "countries": [
+    {
+      "iso_code": "AE",
+      "country_name": "United Arab Emirates",
+      "manifest_path": "UAE/manifest.json",
+      "adapter": "uae",
+      "enabled": true
+    },
+    {
+      "iso_code": "DE",
+      "country_name": "Germany (European Union)",
+      "manifest_path": "GERMANY/manifest.json",
+      "adapter": "germany_eu",
+      "enabled": true
+    },
+    {
+      "iso_code": "US",
+      "country_name": "United States",
+      "manifest_path": "USA/manifest.json",
+      "adapter": "usa",
+      "enabled": true
+    },
+    {
+      "iso_code": "GB",
+      "country_name": "United Kingdom",
+      "manifest_path": "UK/manifest.json",
+      "adapter": "uk",
+      "enabled": true
+    },
+    {
+      "iso_code": "SG",
+      "country_name": "Singapore",
+      "manifest_path": "SINGAPORE/manifest.json",
+      "adapter": "singapore",
+      "enabled": true
+    }
+  ]
+}

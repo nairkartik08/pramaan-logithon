@@ -223,7 +223,7 @@ def ask_rodtep_reference(req: RoDTEPReferenceAskRequest):
                         "effective_date": entry.get("effective_from", ""),
                         "appendix": sched_name,
                         "source_type": "official_primary",
-                        "verification_status": "verified",
+                        "verification_status": entry.get("verification_status", "extracted_unverified"),
                         "excerpt": (
                             f"{sched_name}: HS {clean_hs} ({entry.get('description', '')}) — "
                             f"UQC {entry.get('uqc', '')}, Rate {entry.get('rate_pct')}%, "

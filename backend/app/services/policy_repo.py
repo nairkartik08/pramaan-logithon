@@ -6,11 +6,70 @@ import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 import yaml
 
 from app.config import settings
 from app.database import get_connection
+
+VERIFICATION_STATUSES = {
+    "unverified",
+    "extracted_unverified",
+    "pending_review",
+    "verified",
+    "rejected",
+}
+
+OFFICIAL_SOURCE_DOMAINS = (
+    "dgft.gov.in",
+    "cbic-gst.gov.in",
+    "cbic.gov.in",
+    "egazette.gov.in",
+    "apeda.gov.in",
+    "icegate.gov.in",
+    "commerce.gov.in",
+    "pib.gov.in",
+)
+
+
+def _is_official_source_url(url: str) -> bool:
+    try:
+        parsed = urlparse((url or "").strip())
+    except Exception:
+        return False
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return False
+    host = parsed.netloc.split(":")[0].lower()
+    if any(host == d or host.endswith(f".{d}") for d in OFFICIAL_SOURCE_DOMAINS):
+        return True
+    return host.endswith(".gov.in") or host.endswith(".nic.in")
+
+
+def _append_verification_history(
+    existing_json: Optional[str],
+    status: str,
+    actor: str,
+    timestamp: str,
+    note: str = "",
+    details: Optional[Dict[str, Any]] = None,
+) -> str:
+    try:
+        history = json.loads(existing_json or "[]")
+        if not isinstance(history, list):
+            history = []
+    except Exception:
+        history = []
+    entry: Dict[str, Any] = {
+        "status": status,
+        "actor": actor,
+        "timestamp": timestamp,
+        "note": note,
+    }
+    if details:
+        entry["details"] = details
+    history.append(entry)
+    return json.dumps(history)
 
 
 def _now_iso() -> str:
@@ -38,6 +97,16 @@ def seed_policies_if_empty(db_path: Optional[Path] = None) -> None:
         now = _now_iso()
 
         for rule in seed.get("rules", []):
+            ver_status = rule.get("verification_status", "unverified")
+            if ver_status == "verified" or rule.get("is_pilot", True):
+                ver_status = "unverified"
+            history_json = _append_verification_history(
+                "[]",
+                status=ver_status,
+                actor="system_seed",
+                timestamp=now,
+                note="Seeded from rules_seed.yaml (pilot/demo data; not legally verified)",
+            )
             for hs_code in rule.get("hs_codes", []):
                 policy_id = f"POL-{rule['code']}-{hs_code}"
                 version_id = rule["rule_id"] if len(rule.get("hs_codes", [])) == 1 else f"{rule['rule_id']}-{hs_code}"
@@ -46,11 +115,14 @@ def seed_policies_if_empty(db_path: Optional[Path] = None) -> None:
                     INSERT OR IGNORE INTO policies (
                         version_id, policy_id, version_number, policy_name, scheme, code,
                         hs_prefix, rate_pct, cap_inr_per_unit, valid_from, valid_to,
-                        notification_no, notification_date, source_url, verification_status,
-                        status, mutually_exclusive_with, supersedes_version_id,
+                        notification_no, notification_date, source_url,
+                        issuing_authority, source_document, document_hash,
+                        reviewer_attestation, rejection_reason, verification_history_json,
+                        verification_status, status, mutually_exclusive_with,
+                        destinations_json, exporter_categories_json, supersedes_version_id,
                         created_by, verified_by, verified_at, published_by, published_at,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         version_id,
@@ -67,13 +139,21 @@ def seed_policies_if_empty(db_path: Optional[Path] = None) -> None:
                         rule["notification_no"],
                         rule["valid_from"],
                         rule.get("source_url") or "",
-                        rule.get("verification_status", "verified"),
+                        rule.get("issuing_authority"),
+                        rule.get("source_document"),
+                        rule.get("document_hash"),
+                        None,
+                        None,
+                        history_json,
+                        ver_status,
                         "published",
                         json.dumps(rule.get("mutually_exclusive_with", [])),
+                        json.dumps(rule.get("destinations", [])),
+                        json.dumps(rule.get("exporter_categories", [])),
                         rule.get("supersedes"),
                         "system_seed",
-                        "system_seed",
-                        now,
+                        None,
+                        None,
                         "system_seed",
                         now,
                         now,
@@ -108,7 +188,23 @@ def list_policies(
             params.append(status)
         query += " ORDER BY updated_at DESC, version_number DESC"
         rows = conn.execute(query, params).fetchall()
-        return [dict(r) for r in rows]
+        results: List[Dict[str, Any]] = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["destinations"] = json.loads(item.get("destinations_json") or "[]")
+            except Exception:
+                item["destinations"] = []
+            try:
+                item["exporter_categories"] = json.loads(item.get("exporter_categories_json") or "[]")
+            except Exception:
+                item["exporter_categories"] = []
+            try:
+                item["mutually_exclusive_codes"] = json.loads(item.get("mutually_exclusive_with") or "[]")
+            except Exception:
+                item["mutually_exclusive_codes"] = []
+            results.append(item)
+        return results
     finally:
         conn.close()
 
@@ -138,12 +234,21 @@ def create_policy_draft(
     notification_date: Optional[str],
     source_url: str,
     created_by: str = "policy_admin",
+    issuing_authority: Optional[str] = None,
+    source_document: Optional[str] = None,
+    document_hash: Optional[str] = None,
+    initial_verification_status: str = "unverified",
+    destinations: Optional[List[str]] = None,
+    exporter_categories: Optional[List[str]] = None,
+    mutually_exclusive_with: Optional[List[str]] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     if not re.fullmatch(r"\d{4,8}", hs_prefix.strip()):
         raise ValueError("HS code / prefix must be 4 to 8 digits.")
     if not notification_no.strip() or not source_url.strip():
         raise ValueError("Official notification reference and source URL are required.")
+    if initial_verification_status not in ("unverified", "extracted_unverified"):
+        raise ValueError("New policy drafts must start as 'unverified' or 'extracted_unverified'.")
     d_from = _parse_date(valid_from)
     d_to = _parse_date(valid_to)
     if d_from and d_to and d_to < d_from:
@@ -152,6 +257,13 @@ def create_policy_draft(
     policy_id = f"POL-{code.upper()}-{hs_prefix}"
     version_id = f"VER-{uuid.uuid4().hex[:8].upper()}"
     now = _now_iso()
+    history_json = _append_verification_history(
+        "[]",
+        status=initial_verification_status,
+        actor=created_by,
+        timestamp=now,
+        note="Policy draft created",
+    )
 
     conn = get_connection(db_path)
     try:
@@ -160,10 +272,12 @@ def create_policy_draft(
             INSERT INTO policies (
                 version_id, policy_id, version_number, policy_name, scheme, code,
                 hs_prefix, rate_pct, cap_inr_per_unit, valid_from, valid_to,
-                notification_no, notification_date, source_url, verification_status,
-                status, mutually_exclusive_with, supersedes_version_id,
-                created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unverified', 'draft', '[]', NULL, ?, ?, ?)
+                notification_no, notification_date, source_url,
+                issuing_authority, source_document, document_hash,
+                verification_history_json, verification_status,
+                status, mutually_exclusive_with, destinations_json, exporter_categories_json,
+                supersedes_version_id, created_by, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, NULL, ?, ?, ?)
             """,
             (
                 version_id,
@@ -180,6 +294,14 @@ def create_policy_draft(
                 notification_no.strip(),
                 notification_date or valid_from,
                 source_url.strip(),
+                (issuing_authority or "").strip() or None,
+                (source_document or "").strip() or None,
+                (document_hash or "").strip() or None,
+                history_json,
+                initial_verification_status,
+                json.dumps([c.strip().upper() for c in (mutually_exclusive_with or []) if c.strip()]),
+                json.dumps([d.strip().upper() for d in (destinations or []) if d.strip()]),
+                json.dumps([c.strip() for c in (exporter_categories or []) if c.strip()]),
                 created_by,
                 now,
                 now,
@@ -221,15 +343,24 @@ def edit_policy_draft(
                 (existing["policy_id"],),
             ).fetchone()[0] or 1
             new_version_id = f"VER-{uuid.uuid4().hex[:8].upper()}"
+            new_history = _append_verification_history(
+                "[]",
+                status="unverified",
+                actor=actor,
+                timestamp=now,
+                note=f"New draft version created from {version_id}",
+            )
             conn.execute(
                 """
                 INSERT INTO policies (
                     version_id, policy_id, version_number, policy_name, scheme, code,
                     hs_prefix, rate_pct, cap_inr_per_unit, valid_from, valid_to,
-                    notification_no, notification_date, source_url, verification_status,
+                    notification_no, notification_date, source_url,
+                    issuing_authority, source_document, document_hash,
+                    verification_history_json, verification_status,
                     status, mutually_exclusive_with, supersedes_version_id,
                     created_by, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unverified', 'draft', ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unverified', 'draft', ?, ?, ?, ?, ?)
                 """,
                 (
                     new_version_id,
@@ -246,6 +377,10 @@ def edit_policy_draft(
                     updates.get("notification_no", existing["notification_no"]),
                     updates.get("notification_date", existing["notification_date"]),
                     updates.get("source_url", existing["source_url"]),
+                    updates.get("issuing_authority", existing.get("issuing_authority")),
+                    updates.get("source_document", existing.get("source_document")),
+                    updates.get("document_hash", existing.get("document_hash")),
+                    new_history,
                     existing["mutually_exclusive_with"],
                     version_id,
                     actor,
@@ -265,12 +400,23 @@ def edit_policy_draft(
             return dict(new_row)
 
         # Update draft/verified in place and reset verification_status to unverified
+        updated_history = _append_verification_history(
+            existing.get("verification_history_json"),
+            status="unverified",
+            actor=actor,
+            timestamp=now,
+            note="Policy draft edited; verification reset",
+        )
         conn.execute(
             """
             UPDATE policies
             SET policy_name = ?, scheme = ?, code = ?, hs_prefix = ?,
                 rate_pct = ?, cap_inr_per_unit = ?, valid_from = ?, valid_to = ?,
                 notification_no = ?, notification_date = ?, source_url = ?,
+                issuing_authority = ?, source_document = ?, document_hash = ?,
+                reviewer_attestation = NULL, rejection_reason = NULL,
+                verified_by = NULL, verified_at = NULL,
+                verification_history_json = ?,
                 verification_status = 'unverified', status = 'draft', updated_at = ?
             WHERE version_id = ?
             """,
@@ -286,6 +432,10 @@ def edit_policy_draft(
                 updates.get("notification_no", existing["notification_no"]),
                 updates.get("notification_date", existing["notification_date"]),
                 updates.get("source_url", existing["source_url"]),
+                updates.get("issuing_authority", existing.get("issuing_authority")),
+                updates.get("source_document", existing.get("source_document")),
+                updates.get("document_hash", existing.get("document_hash")),
+                updated_history,
                 now,
                 version_id,
             ),
@@ -304,35 +454,210 @@ def edit_policy_draft(
         conn.close()
 
 
-def verify_policy_source(
+def submit_policy_for_review(
     version_id: str,
     actor: str = "policy_admin",
+    notes: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
+    """Transition an unverified or extracted_unverified policy to pending_review."""
     conn = get_connection(db_path)
     try:
         row = conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone()
         if not row:
             raise KeyError(f"Policy version {version_id} not found.")
-        if not row["source_url"] or not row["notification_no"]:
-            raise ValueError("Cannot verify policy without official source URL and notification reference.")
-
+        pol = dict(row)
         now = _now_iso()
+        history_json = _append_verification_history(
+            pol.get("verification_history_json"),
+            status="pending_review",
+            actor=actor,
+            timestamp=now,
+            note=(notes or "Submitted for compliance verification review").strip(),
+        )
         conn.execute(
             """
             UPDATE policies
-            SET verification_status = 'verified', status = 'verified',
-                verified_by = ?, verified_at = ?, updated_at = ?
+            SET verification_status = 'pending_review',
+                rejection_reason = NULL,
+                verification_history_json = ?,
+                updated_at = ?
             WHERE version_id = ?
             """,
-            (actor, now, now, version_id),
+            (history_json, now, version_id),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
+            VALUES (NULL, ?, 'POLICY_SUBMITTED_FOR_REVIEW', ?, ?)
+            """,
+            (actor, json.dumps({"version_id": version_id, "policy_id": pol["policy_id"]}), now),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+def reject_policy_source(
+    version_id: str,
+    actor: str = "policy_admin",
+    reason: str = "",
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Mark a policy version as rejected during verification review."""
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise ValueError("Rejection reason is required.")
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone()
+        if not row:
+            raise KeyError(f"Policy version {version_id} not found.")
+        pol = dict(row)
+        now = _now_iso()
+        history_json = _append_verification_history(
+            pol.get("verification_history_json"),
+            status="rejected",
+            actor=actor,
+            timestamp=now,
+            note=clean_reason,
+        )
+        conn.execute(
+            """
+            UPDATE policies
+            SET verification_status = 'rejected',
+                rejection_reason = ?,
+                verified_by = NULL,
+                verified_at = NULL,
+                reviewer_attestation = NULL,
+                verification_history_json = ?,
+                updated_at = ?
+            WHERE version_id = ?
+            """,
+            (clean_reason, history_json, now, version_id),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
+            VALUES (NULL, ?, 'POLICY_REJECTED', ?, ?)
+            """,
+            (actor, json.dumps({"version_id": version_id, "policy_id": pol["policy_id"], "reason": clean_reason}), now),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+def verify_policy_source(
+    version_id: str,
+    actor: str = "policy_admin",
+    source_url: Optional[str] = None,
+    notification_no: Optional[str] = None,
+    source_document: Optional[str] = None,
+    issuing_authority: Optional[str] = None,
+    document_hash: Optional[str] = None,
+    reviewer_attestation: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Verify a policy only when official source URL, notification no, source document, and reviewer attestation are present."""
+    clean_actor = (actor or "").strip()
+    if not clean_actor or clean_actor.lower() in ("system_seed", "system", "auto"):
+        raise ValueError("Explicit human reviewer identity is required for policy verification.")
+
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone()
+        if not row:
+            raise KeyError(f"Policy version {version_id} not found.")
+        pol = dict(row)
+
+        resolved_url = (source_url if source_url is not None else pol.get("source_url") or "").strip()
+        resolved_notif = (notification_no if notification_no is not None else pol.get("notification_no") or "").strip()
+        resolved_doc = (source_document if source_document is not None else pol.get("source_document") or "").strip()
+        resolved_authority = (issuing_authority if issuing_authority is not None else pol.get("issuing_authority") or "").strip()
+        resolved_hash = (document_hash if document_hash is not None else pol.get("document_hash") or "").strip()
+        resolved_attestation = (reviewer_attestation or "").strip()
+
+        if not resolved_notif:
+            raise ValueError("Official notification number is required before marking a policy verified.")
+        if not _is_official_source_url(resolved_url):
+            raise ValueError(
+                "Official government/regulatory HTTPS source URL (e.g. dgft.gov.in, cbic-gst.gov.in, egazette.gov.in) is required."
+            )
+        if not resolved_doc:
+            raise ValueError("Official source document reference is required before marking a policy verified.")
+        if len(resolved_attestation) < 10:
+            raise ValueError("Explicit reviewer attestation (at least 10 characters) is required before marking a policy verified.")
+
+        now = _now_iso()
+        history_json = _append_verification_history(
+            pol.get("verification_history_json"),
+            status="verified",
+            actor=clean_actor,
+            timestamp=now,
+            note=resolved_attestation,
+            details={
+                "source_url": resolved_url,
+                "notification_no": resolved_notif,
+                "source_document": resolved_doc,
+                "issuing_authority": resolved_authority or None,
+                "document_hash": resolved_hash or None,
+            },
+        )
+        next_status = pol["status"] if pol["status"] == "published" else "verified"
+        conn.execute(
+            """
+            UPDATE policies
+            SET verification_status = 'verified',
+                status = ?,
+                source_url = ?,
+                notification_no = ?,
+                source_document = ?,
+                issuing_authority = COALESCE(NULLIF(?, ''), issuing_authority),
+                document_hash = COALESCE(NULLIF(?, ''), document_hash),
+                reviewer_attestation = ?,
+                rejection_reason = NULL,
+                verification_history_json = ?,
+                verified_by = ?,
+                verified_at = ?,
+                updated_at = ?
+            WHERE version_id = ?
+            """,
+            (
+                next_status,
+                resolved_url,
+                resolved_notif,
+                resolved_doc,
+                resolved_authority,
+                resolved_hash,
+                resolved_attestation,
+                history_json,
+                clean_actor,
+                now,
+                now,
+                version_id,
+            ),
         )
         conn.execute(
             """
             INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
             VALUES (NULL, ?, 'POLICY_VERIFIED', ?, ?)
             """,
-            (actor, json.dumps({"version_id": version_id, "policy_id": row["policy_id"]}), now),
+            (
+                clean_actor,
+                json.dumps(
+                    {
+                        "version_id": version_id,
+                        "policy_id": pol["policy_id"],
+                        "source_document": resolved_doc,
+                        "document_hash": resolved_hash or None,
+                        "issuing_authority": resolved_authority or None,
+                    }
+                ),
+                now,
+            ),
         )
         conn.commit()
         return dict(conn.execute("SELECT * FROM policies WHERE version_id = ?", (version_id,)).fetchone())
@@ -362,12 +687,14 @@ def publish_policy(
 
         if pol["verification_status"] != "verified":
             raise ValueError("Cannot publish an unverified policy. Verify source first.")
+        if not pol.get("reviewer_attestation") or not pol.get("source_document") or pol.get("verified_by") == "system_seed":
+            raise ValueError("Cannot publish without explicit reviewer attestation and official source document.")
         if pol["status"] == "published":
             raise ValueError("This policy version is already published.")
         if not re.fullmatch(r"\d{4,8}", str(pol["hs_prefix"])):
             raise ValueError("Invalid HS code/prefix.")
-        if not pol["source_url"] or not pol["notification_no"]:
-            raise ValueError("Missing official source reference.")
+        if not _is_official_source_url(pol["source_url"]) or not pol["notification_no"]:
+            raise ValueError("Missing or non-official source reference.")
 
         now = _now_iso()
 

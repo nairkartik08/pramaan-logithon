@@ -13,6 +13,7 @@ interface IncentiveBreakdownProps {
   baselineTotalInr: number | null;
   fobValueInr: number;
   revealKey?: number;
+  isOfflineEstimate?: boolean;
 }
 
 export function IncentiveBreakdown({
@@ -20,6 +21,7 @@ export function IncentiveBreakdown({
   baselineTotalInr,
   fobValueInr,
   revealKey = 0,
+  isOfflineEstimate = false,
 }: IncentiveBreakdownProps) {
   const { result, rawUncappedTotalInr, capReductionInr, infeasibilityReason } =
     simulation;
@@ -49,6 +51,11 @@ export function IncentiveBreakdown({
     return () => cancelAnimationFrame(raf);
   }, [result.total_benefit_inr, rawUncappedTotalInr, revealKey]);
   const isInfeasible = result.solver_status === "INFEASIBLE";
+  const calcStatus = isOfflineEstimate
+    ? "OFFLINE_ESTIMATE"
+    : result.calculation_verification_status ?? "demo_estimate";
+  const isLegallyVerified = !isInfeasible && !isOfflineEstimate && calcStatus === "verified";
+  const warnings = result.verification_warnings ?? [];
   const effectivePct =
     fobValueInr > 0
       ? ((result.total_benefit_inr / fobValueInr) * 100).toFixed(2)
@@ -79,6 +86,21 @@ export function IncentiveBreakdown({
         </Card>
       )}
 
+      {warnings.length > 0 && (
+        <Card className="border-amber-500/35 bg-[#091020]">
+          <CardContent className="p-4 text-xs text-amber-200">
+            <p className="font-mono font-semibold text-amber-300">
+              Verification Notice ({calcStatus})
+            </p>
+            <ul className="mt-1 space-y-1 text-slate-300">
+              {warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="border-teal-500/30">
           <CardContent className="p-5">
@@ -87,10 +109,10 @@ export function IncentiveBreakdown({
                 Maximum Eligible Payout
               </span>
               <Badge
-                variant={isInfeasible ? "red" : "emerald"}
+                variant={isInfeasible || isOfflineEstimate ? "red" : isLegallyVerified ? "emerald" : "amber"}
                 className="font-mono"
               >
-                {isInfeasible ? "CONFLICT" : "VALID"}
+                {isInfeasible ? "CONFLICT" : calcStatus.toUpperCase()}
               </Badge>
             </div>
             <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">

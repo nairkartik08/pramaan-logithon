@@ -1,0 +1,105 @@
+{
+  "country_name": "United States",
+  "iso_code": "US",
+  "customs_authority": "U.S. Customs and Border Protection (CBP) & U.S. International Trade Commission (USITC)",
+  "official_tariff_database_url": "https://hts.usitc.gov/",
+  "official_customs_api": "https://hts.usitc.gov/reststop/search",
+  "legislation_portal_url": "https://www.ecfr.gov/",
+  "import_restriction_sources": [
+    {
+      "name": "USITC Harmonized Tariff Schedule REST API",
+      "url": "https://hts.usitc.gov/reststop/search",
+      "source_type": "official_government_api"
+    },
+    {
+      "name": "Federal Register API",
+      "url": "https://www.federalregister.gov/api/v1/documents.json",
+      "source_type": "official_government_api"
+    },
+    {
+      "name": "eCFR API",
+      "url": "https://www.ecfr.gov/api/search/v1/results",
+      "source_type": "official_government_api"
+    },
+    {
+      "name": "U.S. Customs and Border Protection (CBP)",
+      "url": "https://www.cbp.gov/",
+      "source_type": "official_portal_html"
+    }
+  ],
+  "product_certification_authorities": [
+    "U.S. Food and Drug Administration (FDA)",
+    "U.S. Consumer Product Safety Commission (CPSC)",
+    "USDA Animal and Plant Health Inspection Service (APHIS)",
+    "Environmental Protection Agency (EPA)"
+  ],
+  "data_retrieval_method": "official_rest_apis_and_portal_probe",
+  "update_frequency": "daily",
+  "last_successful_retrieval": "2026-12-12T18:13:30.259513+00:00",
+  "verification_status": "EXTRACTED_UNVERIFIED",
+  "generated_at": "2026-12-12T18:13:30.259505+00:00",
+  "revision": "2026 Revision 24",
+  "effective_from": "2026-12-07",
+  "documents": [
+    {
+      "filename": "Change Record_2026HTSRev24.pdf",
+      "sha256": "32f3200d06831f95d13edb402ae082564e9404ac18f91584302c47fb8ea96303",
+      "pages_extracted": 2,
+      "records_extracted": 2,
+      "chunks_indexed": 2,
+      "incomplete_records": 0,
+      "ocr_used": false,
+      "effective_from": "2026-12-07",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "2026HTSRev24.pdf",
+      "sha256": "35f35c0f03b74b34040c2ca8fcf9d0b1d7a8f5345a839ac901ac3f75c855eaf1",
+      "pages_extracted": 4539,
+      "records_extracted": 15014,
+      "chunks_indexed": 3661,
+      "incomplete_records": 1253,
+      "ocr_used": false,
+      "effective_from": "2026-12-07",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "General Notes_2026HTSRev24.pdf",
+      "sha256": "d062dcdfa8971b315521b12743177b29a362818af099e21d27326ae75136aca6",
+      "pages_extracted": 878,
+      "records_extracted": 2422,
+      "chunks_indexed": 2422,
+      "incomplete_records": 0,
+      "ocr_used": false,
+      "effective_from": "2026-12-07",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "General Rules of Interpretation_2026HTSRev24.pdf",
+      "sha256": "2e1cd023d961b52ec11836f909ad31e199f660bec7435633fd7883887d3dbd87",
+      "pages_extracted": 2,
+      "records_extracted": 7,
+      "chunks_indexed": 7,
+      "incomplete_records": 0,
+      "ocr_used": false,
+      "effective_from": "2026-12-07",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "Notice to Exporters_2026HTSRev24.pdf",
+      "sha256": "29acb68b0f0a42470befb18875d772bc1153eba184abc97cb7d7bd53907dcc80",
+      "pages_extracted": 15,
+      "records_extracted": 28,
+      "chunks_indexed": 28,
+      "incomplete_records": 0,
+      "ocr_used": false,
+      "effective_from": "2026-12-07",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    }
+  ]
+}

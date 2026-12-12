@@ -424,6 +424,9 @@ export interface RuleCitation {
   rule_id: string;
   scheme: string;
   notification_no: string;
+  schedule?: string | null;
+  rate_pct?: number | null;
+  cap_inr_per_unit?: number | null;
   valid_from: string;
   valid_to: string | null;
   source_url: string | null;
@@ -433,10 +436,13 @@ export interface RuleCitation {
 export interface SchemeAllocation {
   scheme: string;
   code: string;
+  schedule?: string | null;
   eligible: boolean;
   amount_inr: number;
   rate_pct: number;
   cap_inr: number | null;
+  uqc?: string | null;
+  verification_status?: string;
   reason: string;
   citation: RuleCitation | null;
 }
@@ -448,6 +454,9 @@ export interface BenefitIQResult {
   excluded_schemes: SchemeAllocation[];
   solver_status: string;
   rule_snapshot_id: string;
+  exporter_category?: string | null;
+  calculation_verification_status?: "verified" | "partial_unverified" | "demo_estimate";
+  verification_warnings?: string[];
 }
 
 export interface WhatIfRequest {
@@ -459,6 +468,9 @@ export interface WhatIfRequest {
   shipment_date?: string;
   use_advance_authorisation?: boolean;
   forced_schemes?: string[] | null;
+  exporter_category?: string | null;
+  input_sourcing?: string | null;
+  quantity_uqc?: string | null;
 }
 
 export interface ActiveRuleCitation {
@@ -473,16 +485,64 @@ export interface ActiveRuleCitation {
   valid_from: string | null;
   valid_to: string | null;
   verification_status: string;
+  exclusion_reason?: string;
+  status?: string;
+}
+
+export interface DestinationCitation {
+  rule_id: string;
+  hs_prefix: string;
+  product_category: string;
+  trade_agreement: string;
+  document_reference: string;
+  source_url: string;
+  effective_from: string;
+  effective_to: string | null;
+  verification_status: string;
+}
+
+export interface ConflictingRulePair {
+  rule_a: string;
+  code_a: string;
+  scheme_a: string;
+  rule_b: string;
+  code_b: string;
+  scheme_b: string;
+  reason: string;
+}
+
+export interface CountrySchemeApplicabilityItem {
+  scheme: string;
+  matched_scheme: string | null;
+  code: string | null;
+  applicable: boolean;
+  rate_pct: number | null;
+  verification_status: string;
+  country_regulation_status: string;
+  reason: string;
 }
 
 export interface MarketRouteItem {
   destination_country: string;
   country_name: string;
   fta_status: string;
+  fta_eligible?: boolean;
+  destination_status?: string;
+  rules_of_origin?: {
+    supported?: boolean;
+    criteria?: string | null;
+    status?: string;
+    note?: string;
+  };
+  import_restrictions?: string[];
   required_documents: string[];
+  labelling_packaging_requirements?: string[];
   compliance_notes: string;
+  destination_citations?: DestinationCitation[];
+  country_scheme_applicability?: CountrySchemeApplicabilityItem[];
   active_schemes: ActiveRuleCitation[];
   expired_schemes: ActiveRuleCitation[];
+  excluded_schemes?: ActiveRuleCitation[];
 }
 
 export interface MarketRouteCompareResponse {
@@ -519,6 +579,11 @@ export interface TradeGraphResponse {
     rule_snapshot_id: string;
     active_rules: ActiveRuleCitation[];
     expired_rules: ActiveRuleCitation[];
+    superseded_rules?: ActiveRuleCitation[];
+    excluded_rules?: ActiveRuleCitation[];
+    conflicting_pairs?: ConflictingRulePair[];
+    destination_policy?: Record<string, unknown>;
+    country_scheme_applicability?: CountrySchemeApplicabilityItem[];
   };
 }
 
@@ -923,6 +988,11 @@ export interface ExporterTradeGraphResponse {
     rule_snapshot_id: string;
     active_rules: ActiveRuleCitation[];
     expired_rules: ActiveRuleCitation[];
+    superseded_rules?: ActiveRuleCitation[];
+    excluded_rules?: ActiveRuleCitation[];
+    conflicting_pairs?: ConflictingRulePair[];
+    destination_policy?: Record<string, unknown>;
+    country_scheme_applicability?: CountrySchemeApplicabilityItem[];
     exporter: ExporterSummary;
     shipment: ExporterShipmentSummary | null;
     shared_graph_stats: {
@@ -931,4 +1001,150 @@ export interface ExporterTradeGraphResponse {
       shared_policy_nodes: number;
     };
   };
+}
+
+export interface ImportEligibilityCitation {
+  document_id: string;
+  document_title: string;
+  issuing_authority: string;
+  notification_no: string;
+  source_url: string;
+  page_or_section: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  verification_status: string;
+}
+
+export interface OfficialSourceCheck {
+  name: string;
+  url: string;
+  accessed_live: boolean;
+  http_status: number | null;
+  note: string;
+}
+
+export interface RegisteredCountryItem {
+  iso_code: string;
+  country_name: string;
+  adapter?: string | null;
+  customs_authority?: string | null;
+  official_tariff_database_url?: string | null;
+  verification_status: string;
+}
+
+export interface TariffDetails {
+  standard_duty_rate?: string | null;
+  duty_basis?: string | null;
+  duty_type?: string | null;
+  duty_verification_status?: string | null;
+  duty_source?: string | null;
+  preferential_duty_rate?: string | null;
+  trade_agreement?: string | null;
+  rules_of_origin_note?: string | null;
+  vat_or_import_tax?: string | null;
+  vat_verification_status?: string | null;
+  additional_measures?: string | null;
+}
+
+export interface ImportEligibilityResponse {
+  destination_country: string;
+  country_name: string;
+  customs_authority?: string | null;
+  indian_hs_code: string;
+  dest_tariff_code: string | null;
+  dest_tariff_description: string | null;
+  product_description: string;
+  origin_country: string;
+  shipment_date: string;
+  eligibility_status: "ALLOWED" | "RESTRICTED" | "PROHIBITED" | "NEEDS_REVIEW";
+  eligibility_decision?: "APPROVED" | "REJECTED" | "CONDITIONAL" | "UNABLE_TO_DETERMINE";
+  superseded_note?: string | null;
+  trust_status?: string;
+  tariff_details?: TariffDetails | null;
+  reason: string;
+  explanation: string;
+  required_permissions_and_certifications: string[];
+  labelling_and_packaging_conditions: string[];
+  india_origin_conditions: string[];
+  citations: ImportEligibilityCitation[];
+  rag_clauses?: Array<{
+    chunk_id: string;
+    score: number;
+    document_name: string;
+    chunk_role?: string;
+    page_number: number;
+    hs_code?: string | null;
+    chapter?: string;
+    effective_date?: string | null;
+    verification_status: string;
+    clause_excerpt: string;
+  }>;
+  rules_checks?: Array<{
+    rule: string;
+    status: string;
+    detail: string;
+  }>;
+  verification_summary?: {
+    status: "VERIFIED" | "PARTIALLY_VERIFIED" | "UNVERIFIED";
+    matched_checks: number;
+    total_checks: number;
+    label: string;
+  } | null;
+  official_sources_checked: OfficialSourceCheck[];
+  verification_status: string;
+  last_retrieved_at?: string;
+  disclaimer: string;
+}
+
+export interface SourceStatusItem {
+  source_name: string;
+  issuing_authority: string;
+  source_type: string;
+  url?: string | null;
+  access_status: string;
+  data_retrieval_status: string;
+  last_successful_retrieval?: string | null;
+  records_extracted: number;
+  verification_status: string;
+  error_details?: string | null;
+  effective_from?: string | null;
+  effective_to?: string | null;
+}
+
+export interface SourceStatusResponse {
+  destination_country: string;
+  country_name?: string;
+  sources: SourceStatusItem[];
+  summary: {
+    documents_ingested: number;
+    total_records: number;
+    last_ingested_at?: string | null;
+  };
+  ingestion_status?: Record<string, unknown>;
+}
+
+export interface ExtractedTariffRecord {
+  id: number;
+  destination_country: string;
+  hs8: string;
+  dest_tariff_code: string;
+  dest_tariff_formatted: string;
+  description: string;
+  arabic_description?: string;
+  unit: string;
+  duty_rate: string;
+  prohibited: number;
+  is_incomplete?: number;
+  page_number: number;
+  source_document: string;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  verification_status: string;
+}
+
+export interface ExtractedTariffRecordsResponse {
+  destination_country: string;
+  hs_code?: string | null;
+  count: number;
+  records: ExtractedTariffRecord[];
 }

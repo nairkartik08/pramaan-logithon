@@ -404,6 +404,17 @@ class WorkflowStatusReport(BaseModel):
 class ShipmentDocumentSource(BaseModel):
     document_id: Optional[str] = None
     doc_type: DocumentType
+
+    @field_validator("doc_type", mode="before")
+    @classmethod
+    def _normalize_legacy_doc_type(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            aliases = {
+                "product_technical_specification": "production_technical_specification",
+                "buyer_purchase_order": "buyer_po",
+            }
+            return aliases.get(v.strip().lower(), v)
+        return v
     original_filename: str
     mime_type: Optional[str] = None
     file_size: Optional[int] = None
@@ -494,7 +505,7 @@ class ShipmentUpdateRequest(BaseModel):
     gstin: Optional[str] = Field(default=None, max_length=20)
     gst_route: Optional[Literal["LUT", "IGST"]] = None
     input_sourcing: Optional[Literal["Domestic", "Imported / AA", "Mixed"]] = None
-    product_description: Optional[str] = Field(default=None, max_length=1000)
+    product_description: Optional[str] = Field(default=None, max_length=2000)
     classification_attributes: Optional[Dict[str, str]] = None
     invoice_number: Optional[str] = Field(default=None, max_length=80)
     invoice_date: Optional[date] = None
@@ -650,19 +661,25 @@ class RuleCitation(BaseModel):
     rule_id: str
     scheme: str
     notification_no: str
+    schedule: Optional[str] = None
+    rate_pct: Optional[float] = None
+    cap_inr_per_unit: Optional[float] = None
     valid_from: date
     valid_to: Optional[date] = None
     source_url: Optional[str] = None
-    verification_status: str = "verified"
+    verification_status: str = "unverified"
 
 
 class SchemeAllocation(BaseModel):
     scheme: str
     code: str
+    schedule: Optional[str] = None
     eligible: bool
     amount_inr: float
     rate_pct: float
     cap_inr: Optional[float] = None
+    uqc: Optional[str] = None
+    verification_status: str = "unverified"
     reason: str
     citation: Optional[RuleCitation] = None
 
@@ -674,6 +691,9 @@ class BenefitIQResult(BaseModel):
     excluded_schemes: List[SchemeAllocation] = Field(default_factory=list)
     solver_status: str = "OPTIMAL"
     rule_snapshot_id: str
+    exporter_category: Optional[str] = None
+    calculation_verification_status: Literal["verified", "partial_unverified", "demo_estimate"] = "demo_estimate"
+    verification_warnings: List[str] = Field(default_factory=list)
 
 
 class DocumentMismatch(BaseModel):

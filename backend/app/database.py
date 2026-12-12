@@ -153,9 +153,17 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 notification_no TEXT NOT NULL,
                 notification_date TEXT,
                 source_url TEXT NOT NULL,
+                issuing_authority TEXT,
+                source_document TEXT,
+                document_hash TEXT,
+                reviewer_attestation TEXT,
+                rejection_reason TEXT,
+                verification_history_json TEXT NOT NULL DEFAULT '[]',
                 verification_status TEXT NOT NULL DEFAULT 'unverified',
                 status TEXT NOT NULL DEFAULT 'draft',
                 mutually_exclusive_with TEXT NOT NULL DEFAULT '[]',
+                destinations_json TEXT NOT NULL DEFAULT '[]',
+                exporter_categories_json TEXT NOT NULL DEFAULT '[]',
                 supersedes_version_id TEXT,
                 created_by TEXT NOT NULL DEFAULT 'admin',
                 verified_by TEXT,
@@ -184,6 +192,90 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 created_at TEXT NOT NULL,
                 UNIQUE(exporter_id, shipment_id, new_version_id)
             );
+
+            CREATE TABLE IF NOT EXISTS destination_policies (
+                id TEXT PRIMARY KEY,
+                hs_prefix TEXT NOT NULL,
+                product_category TEXT NOT NULL,
+                origin_country TEXT NOT NULL DEFAULT 'IN',
+                destination_country TEXT NOT NULL,
+                effective_from TEXT NOT NULL,
+                effective_to TEXT,
+                import_restrictions_json TEXT NOT NULL DEFAULT '[]',
+                required_certifications_json TEXT NOT NULL DEFAULT '[]',
+                labelling_packaging_json TEXT NOT NULL DEFAULT '[]',
+                trade_agreement TEXT NOT NULL DEFAULT 'MFN',
+                rules_of_origin_json TEXT NOT NULL DEFAULT '{}',
+                source_url TEXT NOT NULL DEFAULT '',
+                document_reference TEXT NOT NULL DEFAULT '',
+                verification_status TEXT NOT NULL DEFAULT 'unverified',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS import_eligibility_documents (
+                id TEXT PRIMARY KEY,
+                destination_country TEXT NOT NULL,
+                indian_hs8 TEXT,
+                dest_tariff_code TEXT,
+                document_title TEXT NOT NULL,
+                issuing_authority TEXT NOT NULL,
+                notification_no TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                publication_date TEXT,
+                effective_from TEXT,
+                effective_to TEXT,
+                original_filename TEXT NOT NULL,
+                stored_path TEXT NOT NULL,
+                sha256_hash TEXT NOT NULL,
+                extracted_text TEXT,
+                ocr_used INTEGER NOT NULL DEFAULT 0,
+                restriction_status TEXT NOT NULL DEFAULT 'NEEDS_REVIEW',
+                conditions_json TEXT NOT NULL DEFAULT '[]',
+                certifications_json TEXT NOT NULL DEFAULT '[]',
+                labelling_json TEXT NOT NULL DEFAULT '[]',
+                india_conditions_json TEXT NOT NULL DEFAULT '[]',
+                page_or_section TEXT,
+                verification_status TEXT NOT NULL DEFAULT 'extracted_unverified',
+                reviewer_attestation TEXT,
+                verified_by TEXT,
+                verified_at TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS destination_source_cache (
+                cache_key TEXT PRIMARY KEY,
+                destination_country TEXT NOT NULL,
+                indian_hs8 TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                retrieved_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS destination_tariff_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                destination_country TEXT NOT NULL,
+                hs8 TEXT NOT NULL,
+                dest_tariff_code TEXT NOT NULL,
+                dest_tariff_formatted TEXT NOT NULL,
+                description TEXT NOT NULL,
+                arabic_description TEXT NOT NULL DEFAULT '',
+                unit TEXT NOT NULL,
+                duty_rate TEXT NOT NULL,
+                prohibited INTEGER NOT NULL DEFAULT 0,
+                is_incomplete INTEGER NOT NULL DEFAULT 0,
+                page_number INTEGER NOT NULL,
+                source_document TEXT NOT NULL,
+                source_sha256 TEXT NOT NULL,
+                effective_from TEXT,
+                effective_to TEXT,
+                verification_status TEXT NOT NULL DEFAULT 'EXTRACTED_UNVERIFIED',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_dest_tariff_country_hs8
+                ON destination_tariff_records(destination_country, hs8);
+            CREATE INDEX IF NOT EXISTS idx_dest_tariff_sha256
+                ON destination_tariff_records(source_sha256);
             """
         )
         user_columns = {
@@ -192,6 +284,30 @@ def init_db(db_path: Optional[Path] = None) -> None:
         for column in ("full_name", "company_name", "email"):
             if column not in user_columns:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
+        policy_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(policies)").fetchall()
+        }
+        for column, column_type in (
+            ("issuing_authority", "TEXT"),
+            ("source_document", "TEXT"),
+            ("document_hash", "TEXT"),
+            ("reviewer_attestation", "TEXT"),
+            ("rejection_reason", "TEXT"),
+            ("verification_history_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("destinations_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("exporter_categories_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ):
+            if column not in policy_columns:
+                conn.execute(f"ALTER TABLE policies ADD COLUMN {column} {column_type}")
+        tariff_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(destination_tariff_records)").fetchall()
+        }
+        for column, column_type in (
+            ("arabic_description", "TEXT NOT NULL DEFAULT ''"),
+            ("is_incomplete", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if column not in tariff_columns:
+                conn.execute(f"ALTER TABLE destination_tariff_records ADD COLUMN {column} {column_type}")
         shipment_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(shipments)").fetchall()
         }

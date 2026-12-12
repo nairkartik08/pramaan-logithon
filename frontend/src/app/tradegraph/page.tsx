@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Building2, Calendar, Lock, Network } from "lucide-react";
 
+import { ImportEligibilityCard } from "@/components/tradegraph/import-eligibility-card";
 import { MarketRouteTable } from "@/components/tradegraph/market-route-table";
 import { RuleCitationCard } from "@/components/tradegraph/rule-citation-card";
 import { TradeGraphCanvas } from "@/components/tradegraph/trade-graph-canvas";
@@ -17,21 +18,38 @@ import type {
   ExporterShipmentSummary,
   ExporterSummary,
   ExporterTradeGraphResponse,
+  ImportEligibilityResponse,
   MarketRouteCompareResponse,
+  RegisteredCountryItem,
   TradeGraphResponse,
 } from "@/types/pramaan";
 
-export default function TradeGraphPage() {
-  const { activeShipment } = useShipmentContext();
+const SUPPORTED_MARKETS = [
+  { code: "DE", label: "DE · Germany (EU)" },
+  { code: "AE", label: "AE · UAE (CEPA)" },
+  { code: "US", label: "US · United States (MFN)" },
+  { code: "AU", label: "AU · Australia (ECTA)" },
+  { code: "GB", label: "GB · United Kingdom" },
+  { code: "SG", label: "SG · Singapore" },
+  { code: "JP", label: "JP · Japan" },
+];
 
-  const initialHs = activeShipment?.confirmed_hs8 ?? "";
-  const initialDest = (
-    activeShipment?.destination_country === "DE" ||
-    activeShipment?.destination_country === "AE" ||
-      activeShipment?.destination_country === "US"
-      ? activeShipment.destination_country
-      : ""
-  ) as "" | "DE" | "AE" | "US";
+function addDaysIso(baseDate: string, days: number): string {
+  const dt = new Date(`${baseDate}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return baseDate;
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+export default function TradeGraphPage() {
+  const { activeShipment, recentShipments, hsCandidates, hydrated, setActiveShipment } = useShipmentContext();
+
+  const suggestedHs =
+    hsCandidates[0]?.hs_code ?? activeShipment?.hs_code ?? "";
+  const initialHs =
+    (activeShipment?.hs_confirmed ? activeShipment.confirmed_hs8 : null) ??
+    suggestedHs;
+  const initialDest = (activeShipment?.destination_country ?? "").toUpperCase();
   const initialDate = activeShipment?.shipment_date ?? "";
 
   const [exporters, setExporters] = useState<ExporterSummary[]>([]);
@@ -40,9 +58,7 @@ export default function TradeGraphPage() {
   const [selectedShipmentId, setSelectedShipmentId] = useState<string>("");
 
   const [hsCode, setHsCode] = useState(initialHs);
-  const [destCountry, setDestCountry] = useState<"" | "DE" | "AE" | "US">(
-    initialDest
-  );
+  const [destCountry, setDestCountry] = useState<string>(initialDest);
   const [shipmentDate, setShipmentDate] = useState(initialDate);
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [graph, setGraph] = useState<TradeGraphResponse | null>(null);
@@ -54,8 +70,19 @@ export default function TradeGraphPage() {
   const [liveGraph, setLiveGraph] = useState<ExporterTradeGraphResponse | null>(null);
   const [liveCompare, setLiveCompare] = useState<MarketRouteCompareResponse | null>(null);
   const [graphError, setGraphError] = useState<string | null>(null);
+  const [importEligibility, setImportEligibility] =
+    useState<ImportEligibilityResponse | null>(null);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importRefreshTick, setImportRefreshTick] = useState(0);
+  const [forceImportRefresh, setForceImportRefresh] = useState(false);
+  const [registeredCountries, setRegisteredCountries] = useState<RegisteredCountryItem[]>([]);
+  const activeShipmentIdRef = useRef<string | undefined>(activeShipment?.shipment_id);
+  useEffect(() => {
+    activeShipmentIdRef.current = activeShipment?.shipment_id;
+  }, [activeShipment?.shipment_id]);
 
-  // Load exporters on mount
+  // Load exporters and dynamic country registry on mount
   useEffect(() => {
     api
       .listExporters()
@@ -67,25 +94,37 @@ export default function TradeGraphPage() {
       .catch(() => {
         // Offline fallback handled below
       });
+    api
+      .listRegisteredCountries()
+      .then((res) => {
+        if (res.countries.length > 0) {
+          setRegisteredCountries(res.countries);
+        }
+      })
+      .catch(() => {
+        // Fallback to SUPPORTED_MARKETS
+      });
   }, []);
 
-  // Load exporter-scoped shipments when logged-in exporter changes
+  // Load exporter-scoped shipments when logged-in exporter changes (only after hydration and if no activeShipment)
   useEffect(() => {
-    if (!selectedExporterId) return;
+    if (!hydrated || !selectedExporterId) return;
+    let cancelled = false;
     api
       .listExporterShipments(selectedExporterId)
       .then((res) => {
+        if (cancelled) return;
         setShipments(res.shipments);
+        // Never overwrite an active shipment hydrated from ShipmentContext
+        if (activeShipmentIdRef.current) {
+          return;
+        }
         const first = res.shipments[0];
         if (first) {
           setSelectedShipmentId(first.shipment_id);
           if (first.hs_code) setHsCode(first.hs_code);
-          if (
-            first.destination_country === "DE" ||
-            first.destination_country === "AE" ||
-            first.destination_country === "US"
-          ) {
-            setDestCountry(first.destination_country);
+          if (first.destination_country) {
+            setDestCountry(first.destination_country.toUpperCase());
           }
           if (first.shipment_date) setShipmentDate(first.shipment_date);
         } else {
@@ -93,69 +132,128 @@ export default function TradeGraphPage() {
         }
       })
       .catch(() => {
+        if (cancelled) return;
         setShipments([]);
-        setSelectedShipmentId("");
+        if (!activeShipmentIdRef.current) {
+          setSelectedShipmentId("");
+        }
       });
-  }, [selectedExporterId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedExporterId, hydrated]);
 
-  // Sync with activeShipment from HS Intelligence if set
+  // Sync with activeShipment and immediately invalidate stale graph/compliance state
   useEffect(() => {
-    if (activeShipment?.confirmed_hs8) {
-      setHsCode(activeShipment.confirmed_hs8);
-    }
-    if (
-      activeShipment?.destination_country === "DE" ||
-      activeShipment?.destination_country === "AE" ||
-      activeShipment?.destination_country === "US"
-    ) {
-      setDestCountry(activeShipment.destination_country);
-    } else {
-      setDestCountry("");
+    if (!hydrated) return;
+    const nextHs =
+      (activeShipment?.hs_confirmed ? activeShipment.confirmed_hs8 : null) ||
+      hsCandidates[0]?.hs_code ||
+      activeShipment?.hs_code ||
+      "";
+    setHsCode(nextHs);
+    if (activeShipment?.destination_country) {
+      setDestCountry(activeShipment.destination_country.toUpperCase());
     }
     if (activeShipment?.shipment_date) {
       setShipmentDate(activeShipment.shipment_date);
-    } else {
-      setShipmentDate("");
     }
-    if (!activeShipment?.confirmed_hs8) setHsCode("");
+    if (activeShipment?.shipment_id) {
+      setSelectedShipmentId(activeShipment.shipment_id);
+    }
+    // Clear stale graph & compliance data whenever active shipment or destination changes
+    setLiveGraph(null);
+    setGraph(null);
+    setImportEligibility(null);
+    setForceImportRefresh(true);
   }, [
+    hydrated,
     activeShipment?.shipment_id,
+    activeShipment?.hs_confirmed,
     activeShipment?.confirmed_hs8,
+    activeShipment?.hs_code,
     activeShipment?.destination_country,
     activeShipment?.shipment_date,
+    activeShipment?.product_description,
+    activeShipment?.fob_value,
+    hsCandidates,
   ]);
 
   useEffect(() => {
     if (!hsCode || !destCountry || !shipmentDate) {
       setGraph(null);
       setComparison(null);
+      setLiveGraph(null);
+      setLiveCompare(null);
       setRouteError(null);
+      setGraphError(null);
       return;
     }
 
     let cancelled = false;
     setIsLoading(true);
     setRouteError(null);
+    setGraphError(null);
     setSelectedRuleId(null);
 
+    const compareDestinations = Array.from(
+      new Set(["DE", "AE", "US", destCountry.toUpperCase()])
+    );
+    const activeExporter = exporters.find((e) => e.exporter_id === selectedExporterId);
+    const exporterCategory = activeShipment?.exporter_type ?? activeExporter?.exporter_category;
+    const originCountry = activeShipment?.origin_country ?? "IN";
+    const originCountryVerified = activeShipment?.origin_country_verified ?? true;
+    const isExporterOwnedShipment = shipments.some((s) => s.shipment_id === selectedShipmentId);
+
     void Promise.all([
-      api.getTradeGraph(hsCode, destCountry, shipmentDate),
-      api.compareMarketRoutes(hsCode, shipmentDate),
+      selectedExporterId && (!selectedShipmentId || isExporterOwnedShipment)
+        ? api.getExporterTradeGraph({
+            exporterId: selectedExporterId,
+            shipmentId: isExporterOwnedShipment ? selectedShipmentId : undefined,
+            hsCode,
+            destCountry,
+            shipmentDate,
+            originCountry,
+            originCountryVerified,
+          })
+        : Promise.resolve(null),
+      api.getTradeGraph(hsCode, destCountry, shipmentDate, {
+        exporterCategory,
+        originCountry,
+        originCountryVerified,
+        shipmentId: selectedShipmentId || activeShipment?.shipment_id,
+      }),
+      api.compareMarketRoutes(hsCode, shipmentDate, {
+        exporterCategory,
+        originCountry,
+        originCountryVerified,
+        destinations: compareDestinations,
+      }),
     ])
-      .then(([graphResponse, comparisonResponse]) => {
+      .then(([exporterGraphResp, graphResponse, comparisonResponse]) => {
         if (cancelled) return;
-        setGraph(graphResponse);
+        setLiveGraph(exporterGraphResp);
+        setLiveCompare(comparisonResponse);
+        // When viewing a user-created activeShipment not in the 3 demo exporters, prefer graphResponse for exact HS/destination
+        setGraph(
+          isExporterOwnedShipment && exporterGraphResp
+            ? (exporterGraphResp as unknown as TradeGraphResponse)
+            : graphResponse
+        );
         setComparison(comparisonResponse);
       })
       .catch((err) => {
         if (cancelled) return;
         setGraph(null);
         setComparison(null);
-        setRouteError(
+        setLiveGraph(null);
+        setLiveCompare(null);
+        const msg =
           err instanceof ApiError
             ? `API ${err.status}: ${err.detail}`
-            : "Could not reach the MarketRoute service. Check that the backend server is running."
-        );
+            : "Could not reach the MarketRoute service. Check that the backend server is running.";
+        setRouteError(msg);
+        setGraphError(msg);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -164,9 +262,106 @@ export default function TradeGraphPage() {
     return () => {
       cancelled = true;
     };
-  }, [hsCode, destCountry, shipmentDate]);
+  }, [
+    hsCode,
+    destCountry,
+    shipmentDate,
+    selectedExporterId,
+    selectedShipmentId,
+    exporters,
+    activeShipment?.exporter_type,
+    activeShipment?.origin_country,
+    activeShipment?.origin_country_verified,
+    shipments,
+  ]);
+
+  // Live Destination-Country Import Eligibility check
+  useEffect(() => {
+    if (!hsCode || !destCountry || !shipmentDate) {
+      setImportEligibility(null);
+      setImportError(null);
+      return;
+    }
+    let cancelled = false;
+    setImportLoading(true);
+    setImportError(null);
+
+    api
+      .getImportEligibility({
+        destCountry,
+        shipmentId: activeShipment?.hs_confirmed ? activeShipment.shipment_id : undefined,
+        hsCode,
+        productDescription: activeShipment?.product_description ?? undefined,
+        originCountry: activeShipment?.origin_country ?? "IN",
+        shipmentDate,
+        forceRefresh: forceImportRefresh,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setImportEligibility(res);
+          setForceImportRefresh(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setImportEligibility(null);
+          setImportError(
+            err instanceof ApiError
+              ? `Import Eligibility ${err.status}: ${err.detail}`
+              : "Failed to check destination-country import eligibility."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setImportLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    hsCode,
+    destCountry,
+    shipmentDate,
+    activeShipment?.hs_confirmed,
+    activeShipment?.shipment_id,
+    activeShipment?.product_description,
+    activeShipment?.origin_country,
+    activeShipment?.source_documents?.length,
+    importRefreshTick,
+  ]);
 
   const hsNotConfirmed = !activeShipment?.hs_confirmed;
+
+  const combinedShipments: ExporterShipmentSummary[] = [
+    ...(activeShipment
+      ? [{
+          shipment_id: activeShipment.shipment_id,
+          exporter_id: selectedExporterId,
+          exporter_name: "Active Exporter",
+          hs_code: (activeShipment.hs_confirmed ? activeShipment.confirmed_hs8 : activeShipment.hs_code) ?? hsCode,
+          destination_country: activeShipment.destination_country ?? destCountry,
+          shipment_date: activeShipment.shipment_date ?? shipmentDate,
+          status: activeShipment.hs_confirmed ? "confirmed" : "draft",
+        }]
+      : []),
+    ...recentShipments
+      .filter((r) => r.shipment_id !== activeShipment?.shipment_id)
+      .map((r) => ({
+        shipment_id: r.shipment_id,
+        exporter_id: selectedExporterId,
+        exporter_name: "Saved Shipment",
+        hs_code: (r.hs_confirmed ? r.confirmed_hs8 : r.hs_code) ?? "",
+        destination_country: r.destination_country ?? "",
+        shipment_date: r.shipment_date ?? "",
+        status: r.hs_confirmed ? "confirmed" : "draft",
+      })),
+    ...shipments.filter(
+      (s) =>
+        s.shipment_id !== activeShipment?.shipment_id &&
+        !recentShipments.some((r) => r.shipment_id === s.shipment_id)
+    ),
+  ];
 
   return (
     <WorkflowGateGuard stage="tradegraph">
@@ -227,166 +422,6 @@ export default function TradeGraphPage() {
         </Card>
       )}
 
-      {/* Exporter, Shipment & Corridor Control Bar */}
-      <Card>
-        <CardContent className="flex flex-wrap items-end justify-between gap-4 p-5">
-          <div className="flex flex-wrap items-end gap-4">
-            {exporters.length > 0 && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="tg-exporter-select"
-                  className="flex items-center gap-1.5 font-mono text-xs text-slate-400"
-                >
-                  <Building2 className="h-3.5 w-3.5 text-purple-400" strokeWidth={1.5} />
-                  <span>Logged-in Exporter</span>
-                </label>
-                <select
-                  id="tg-exporter-select"
-                  value={selectedExporterId}
-                  onChange={(e) => {
-                    setSelectedExporterId(e.target.value);
-                    setSelectedRuleId(null);
-                  }}
-                  className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-                >
-                  {exporters.map((exp) => (
-                    <option key={exp.exporter_id} value={exp.exporter_id}>
-                      {exp.exporter_name} ({exp.exporter_category})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {shipments.length > 0 && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="tg-shipment-select"
-                  className="block font-mono text-xs text-slate-400"
-                >
-                  Exporter Shipment
-                </label>
-                <select
-                  id="tg-shipment-select"
-                  value={selectedShipmentId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setSelectedShipmentId(id);
-                    const found = shipments.find((s) => s.shipment_id === id);
-                    if (found?.hs_code) setHsCode(found.hs_code);
-                    if (
-                      found?.destination_country === "DE" ||
-                      found?.destination_country === "AE" ||
-                      found?.destination_country === "US"
-                    ) {
-                      setDestCountry(found.destination_country);
-                    }
-                    if (found?.shipment_date) setShipmentDate(found.shipment_date);
-                  }}
-                  className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-                >
-                  {shipments.map((s) => (
-                    <option key={s.shipment_id} value={s.shipment_id}>
-                      {s.shipment_id} ({s.hs_code} → {s.destination_country})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="tg-hs-select"
-                className="block font-mono text-xs text-slate-400"
-              >
-                ITC-HS-8 Tariff Line
-              </label>
-              <select
-                id="tg-hs-select"
-                value={hsCode}
-                disabled={!hsCode}
-                onChange={(e) => {
-                  setHsCode(e.target.value);
-                  setSelectedRuleId(null);
-                }}
-                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-              >
-                {hsCode ? (
-                  <option value={hsCode}>{hsCode}</option>
-                ) : (
-                  <option value="">No confirmed HS code</option>
-                )}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="tg-dest-select"
-                className="block font-mono text-xs text-slate-400"
-              >
-                Destination Market
-              </label>
-              <select
-                id="tg-dest-select"
-                value={destCountry}
-                disabled={!destCountry}
-                onChange={(e) =>
-                  setDestCountry(e.target.value as "DE" | "AE" | "US")
-                }
-                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-              >
-                {!destCountry && <option value="">No shipment destination</option>}
-                <option value="DE">DE · Germany (EU)</option>
-                <option value="AE">AE · UAE (CEPA)</option>
-                <option value="US">US · United States (MFN)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="tg-date-input"
-                className="flex items-center gap-1.5 font-mono text-xs text-slate-400"
-              >
-                <Calendar className="h-3.5 w-3.5 text-[#FF6B1A]" strokeWidth={1.5} />
-                <span>Shipment Date (Expiry Cliff)</span>
-              </label>
-              <input
-                id="tg-date-input"
-                type="date"
-                value={shipmentDate}
-                disabled={!shipmentDate}
-                onChange={(e) => setShipmentDate(e.target.value)}
-                className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-500">
-              Policy Window Test:
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant={shipmentDate === "2026-12-18" ? "cobalt" : "outline"}
-              disabled={!shipmentDate}
-              onClick={() => setShipmentDate("2026-12-18")}
-            >
-              2026-12-18 (Active)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={shipmentDate === "2027-01-05" ? "destructive" : "outline"}
-              disabled={!shipmentDate}
-              onClick={() => setShipmentDate("2027-01-05")}
-            >
-              2027-01-05 (Post-Expiry)
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
       {isLoading && (
         <div
           role="status"
@@ -396,13 +431,13 @@ export default function TradeGraphPage() {
         </div>
       )}
 
-      {routeError && (
+      {(routeError || graphError) && (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
-          <span>{routeError}</span>
+          <span>{routeError || graphError}</span>
         </div>
       )}
 
@@ -430,6 +465,9 @@ export default function TradeGraphPage() {
               <RuleCitationCard
                 activeRules={graph.meta.active_rules}
                 expiredRules={graph.meta.expired_rules}
+                excludedRules={graph.meta.excluded_rules}
+                supersededRules={graph.meta.superseded_rules}
+                conflictingPairs={graph.meta.conflicting_pairs}
                 shipmentDate={shipmentDate}
                 selectedRuleId={selectedRuleId}
                 onSelectRule={setSelectedRuleId}
@@ -437,11 +475,74 @@ export default function TradeGraphPage() {
             </div>
           </div>
 
+          {/* Country-Based Scheme Applicability */}
+          {graph.meta.country_scheme_applicability &&
+            graph.meta.country_scheme_applicability.length > 0 && (
+              <Card>
+                <CardContent className="p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-[family-name:var(--font-display)] text-base font-medium text-[#F8FAFC]">
+                        Scheme Applicability in {destCountry} (Country Regulations)
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Evaluated for HS {hsCode} under {destCountry} market regulations, FTA Rules of Origin, and exporter eligibility.
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="font-mono">
+                      {hsNotConfirmed ? "Suggested HS Preview" : "Confirmed HS8"}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {graph.meta.country_scheme_applicability.map((item) => (
+                      <div
+                        key={item.scheme}
+                        className="rounded-lg border border-border bg-[#020408] p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-[#F8FAFC]">
+                            {item.scheme}
+                          </span>
+                          <Badge
+                            variant={item.applicable ? "emerald" : "amber"}
+                            className="font-mono"
+                          >
+                            {item.applicable ? "Applicable" : "Not Applicable"}
+                          </Badge>
+                        </div>
+                        <p className="mt-1.5 leading-relaxed text-slate-400">
+                          {item.reason}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+          {/* Destination-Country Import Eligibility */}
+          <ImportEligibilityCard
+            data={importEligibility}
+            isLoading={importLoading}
+            error={importError}
+            onSourcesChanged={() => {
+              setForceImportRefresh(true);
+              setImportRefreshTick((t) => t + 1);
+            }}
+            onRefresh={() => {
+              setForceImportRefresh(true);
+              setImportRefreshTick((t) => t + 1);
+            }}
+          />
+
           {/* MarketRoute Side-by-Side Comparison */}
           <MarketRouteTable
-            comparison={comparison}
-            selectedDest={destCountry as "DE" | "AE" | "US"}
+            comparison={liveCompare ?? comparison}
+            selectedDest={destCountry}
             onSelectDest={(dest) => setDestCountry(dest)}
+            uploadedDocTypes={(activeShipment?.source_documents ?? []).map((d) =>
+              d.doc_type.replace(/_/g, " ")
+            )}
           />
         </>
       )}

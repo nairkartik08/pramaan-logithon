@@ -87,15 +87,29 @@ export function SchemeEligibilityTable({ result }: SchemeEligibilityTableProps) 
                     </td>
 
                     <td className="px-4 py-3 align-top">
-                      {row.eligible ? (
-                        <Badge variant="emerald" className="font-mono">
-                          Eligible
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {row.eligible ? (
+                          <Badge variant="emerald" className="font-mono">
+                            Eligible
+                          </Badge>
+                        ) : (
+                          <Badge variant="amber" className="font-mono">
+                            Not eligible
+                          </Badge>
+                        )}
+                        <Badge
+                          variant={
+                            (row.verification_status ?? row.citation?.verification_status) === "verified"
+                              ? "emerald"
+                              : (row.verification_status ?? row.citation?.verification_status) === "rejected"
+                              ? "red"
+                              : "amber"
+                          }
+                          className="font-mono"
+                        >
+                          {row.verification_status ?? row.citation?.verification_status ?? "unverified"}
                         </Badge>
-                      ) : (
-                        <Badge variant="amber" className="font-mono">
-                          Not eligible
-                        </Badge>
-                      )}
+                      </div>
                     </td>
 
                     <td className="px-4 py-3 align-top font-mono text-slate-200 tabular-nums">

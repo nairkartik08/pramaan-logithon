@@ -1,0 +1,30 @@
+{
+  "country_name": "Singapore",
+  "iso_code": "SG",
+  "customs_authority": "Singapore Customs",
+  "official_tariff_database_url": "https://www.customs.gov.sg/",
+  "official_customs_api": null,
+  "legislation_portal_url": "https://www.customs.gov.sg/businesses/national-single-window/tradenet/",
+  "import_restriction_sources": [
+    {
+      "name": "Singapore Customs",
+      "url": "https://www.customs.gov.sg/",
+      "source_type": "official_portal_html"
+    },
+    {
+      "name": "Singapore TradeNet",
+      "url": "https://www.customs.gov.sg/businesses/national-single-window/tradenet/",
+      "source_type": "official_portal_html"
+    }
+  ],
+  "product_certification_authorities": [
+    "Singapore Food Agency (SFA)",
+    "Enterprise Singapore (Consumer Protection / Safety Mark)",
+    "Health Sciences Authority (HSA)",
+    "Infocomm Media Development Authority (IMDA)"
+  ],
+  "data_retrieval_method": "http_portal_probe_and_document_store",
+  "update_frequency": "daily",
+  "last_successful_retrieval": null,
+  "verification_status": "NEEDS_REVIEW"
+}

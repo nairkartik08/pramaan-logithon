@@ -42,6 +42,7 @@ interface ShipmentContextValue {
   userRole: UserRole;
   authUser: AuthUser | null;
   authLoading: boolean;
+  hydrated: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
   backendHealth: "checking" | "online" | "offline";
@@ -625,6 +626,7 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       refreshActiveShipment,
       authUser,
       authLoading,
+      hydrated,
       login,
       logout,
       setUserRole,
@@ -666,6 +668,7 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       refreshActiveShipment,
       authUser,
       authLoading,
+      hydrated,
       login,
       logout,
       setActiveShipment,

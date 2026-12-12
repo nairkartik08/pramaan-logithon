@@ -19,11 +19,15 @@ from app.api import (
     rulepulse,
 )
 from app.database import init_db
+from app.services.uae_ingestion import ingest_uae_documents
+from app.services.usa_ingestion import ingest_usa_documents
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    ingest_uae_documents()
+    ingest_usa_documents()
     yield
 
 

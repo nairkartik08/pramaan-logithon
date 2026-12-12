@@ -80,14 +80,21 @@ export function WhatIfControls({
             >
               ITC-HS-8 Code
             </label>
-            <select
+            <input
               id="wi-hs"
+              type="text"
+              inputMode="numeric"
+              maxLength={8}
+              list="wi-hs-presets"
               value={params.hs_code}
-              onChange={(e) =>
-                onChange({ ...params, hs_code: e.target.value, forced_schemes: null })
-              }
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                onChange({ ...params, hs_code: digits, forced_schemes: null });
+              }}
+              placeholder="8-digit HS code (e.g. 52094200)"
               className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-            >
+            />
+            <datalist id="wi-hs-presets">
               {HS_PRESET_OPTIONS.filter((o) => o.hs_code !== "99999999").map(
                 (opt) => (
                   <option key={opt.hs_code} value={opt.hs_code}>
@@ -95,7 +102,7 @@ export function WhatIfControls({
                   </option>
                 )
               )}
-            </select>
+            </datalist>
           </div>
 
           <div className="space-y-1.5">
@@ -103,20 +110,32 @@ export function WhatIfControls({
               htmlFor="wi-dest"
               className="block font-mono text-xs text-slate-400"
             >
-              Destination
+              Destination (ISO-2)
             </label>
-            <select
+            <input
               id="wi-dest"
+              type="text"
+              maxLength={2}
+              list="wi-dest-presets"
               value={params.dest_country ?? "DE"}
               onChange={(e) =>
-                onChange({ ...params, dest_country: e.target.value })
+                onChange({
+                  ...params,
+                  dest_country: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2),
+                })
               }
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
-            >
+              placeholder="DE, AE, US, AU..."
+              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs uppercase text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+            />
+            <datalist id="wi-dest-presets">
               <option value="DE">DE · Germany</option>
               <option value="AE">AE · UAE</option>
               <option value="US">US · USA</option>
-            </select>
+              <option value="AU">AU · Australia</option>
+              <option value="GB">GB · UK</option>
+              <option value="SG">SG · Singapore</option>
+              <option value="JP">JP · Japan</option>
+            </datalist>
           </div>
 
           <div className="space-y-1.5">

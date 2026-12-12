@@ -346,6 +346,67 @@ def validate_rodtep_eligibility(
             "official_notification_no": (official_entry or {}).get("notification_no"),
         }
 
+    # Official entry expired by per-entry effective_to
+    if official_entry and official_entry.get("expired"):
+        entry_status = official_entry.get("verification_status", "extracted_unverified")
+        if entry_status == "verified" and not official_entry.get("reviewer_attestation"):
+            entry_status = "extracted_unverified"
+        return {
+            "hs_code": clean_hs,
+            "product_description": official_entry.get("description") or (record or {}).get("product", ""),
+            "category": (record or {}).get("category", ""),
+            "exporter_category": normalized_cat,
+            "shipment_date": shipment_date,
+            "is_future_shipment": is_future_shipment,
+            "applicable_schedule": schedule,
+            "eligibility_status": "EXPIRED",
+            "rate_pct": None,
+            "cap_inr_per_unit": None,
+            "uqc": official_entry.get("uqc"),
+            "unverified_starter_rate_pct": None,
+            "verification_status": entry_status,
+            "verification_note": f"Tariff line {clean_hs} expired on {official_entry.get('effective_to')} under {official_entry.get('notification_no')}.",
+            "conditions_and_exclusions": [f"Entry effective_to {official_entry.get('effective_to')} precedes shipment date {shipment_date.isoformat()}."],
+            "sources": sources,
+            "official_source_document": official_entry.get("source_document"),
+            "official_page_number": official_entry.get("page_number"),
+            "official_notification_no": official_entry.get("notification_no"),
+        }
+
+    # Official entry has ambiguous/incomplete extracted values -> NEEDS_REVIEW without inventing rates
+    if official_entry and not official_entry.get("deleted") and (
+        official_entry.get("rate_pct") is None
+        or any(
+            str(i).startswith(("ambiguous_", "out_of_range_", "missing_rate", "missing_uqc"))
+            for i in (official_entry.get("validation_issues") or [])
+        )
+    ):
+        entry_status = official_entry.get("verification_status", "extracted_unverified")
+        if entry_status == "verified" and not official_entry.get("reviewer_attestation"):
+            entry_status = "extracted_unverified"
+        issues = official_entry.get("validation_issues") or ["incomplete_extracted_row"]
+        return {
+            "hs_code": clean_hs,
+            "product_description": official_entry.get("description") or (record or {}).get("product", ""),
+            "category": (record or {}).get("category", ""),
+            "exporter_category": normalized_cat,
+            "shipment_date": shipment_date,
+            "is_future_shipment": is_future_shipment,
+            "applicable_schedule": schedule,
+            "eligibility_status": "NEEDS_REVIEW",
+            "rate_pct": None,
+            "cap_inr_per_unit": None,
+            "uqc": official_entry.get("uqc") or None,
+            "unverified_starter_rate_pct": None,
+            "verification_status": entry_status,
+            "verification_note": f"Extracted entry has ambiguous or incomplete fields ({', '.join(issues)}); manual verification required.",
+            "conditions_and_exclusions": [f"Extracted row validation issues: {', '.join(issues)}"],
+            "sources": sources,
+            "official_source_document": official_entry.get("source_document"),
+            "official_page_number": official_entry.get("page_number"),
+            "official_notification_no": official_entry.get("notification_no"),
+        }
+
     # Official entry deleted by amendment
     if official_entry and official_entry.get("deleted"):
         return {
@@ -370,8 +431,35 @@ def validate_rodtep_eligibility(
             "official_notification_no": official_entry.get("notification_no"),
         }
 
-    # Verified official entry found!
+    # Official entry found (note: PDF-extracted entries remain extracted_unverified until attested)
     if official_entry and official_entry.get("rate_pct") is not None:
+        entry_status = official_entry.get("verification_status", "extracted_unverified")
+        if entry_status == "verified" and not official_entry.get("reviewer_attestation"):
+            entry_status = "extracted_unverified"
+
+        if entry_status == "rejected":
+            return {
+                "hs_code": clean_hs,
+                "product_description": official_entry.get("description") or (record or {}).get("product", ""),
+                "category": (record or {}).get("category", ""),
+                "exporter_category": normalized_cat,
+                "shipment_date": shipment_date,
+                "is_future_shipment": is_future_shipment,
+                "applicable_schedule": schedule,
+                "eligibility_status": "NOT_ELIGIBLE",
+                "rate_pct": None,
+                "cap_inr_per_unit": None,
+                "uqc": official_entry.get("uqc"),
+                "unverified_starter_rate_pct": None,
+                "verification_status": "rejected",
+                "verification_note": f"Extracted RoDTEP entry for {clean_hs} was rejected during compliance review.",
+                "conditions_and_exclusions": ["Extracted RoDTEP entry marked rejected."],
+                "sources": sources,
+                "official_source_document": official_entry.get("source_document"),
+                "official_page_number": official_entry.get("page_number"),
+                "official_notification_no": official_entry.get("notification_no"),
+            }
+
         official_desc = official_entry.get("description") or (record or {}).get("product", "")
         conditions = [
             f"{schedule} applies to {'AA / EOU / SEZ' if schedule == 'Appendix 4RE' else 'DTA'} exports.",
@@ -418,8 +506,12 @@ def validate_rodtep_eligibility(
             "cap_inr_per_unit": official_entry.get("cap_inr_per_unit"),
             "uqc": official_entry.get("uqc"),
             "unverified_starter_rate_pct": None,
-            "verification_status": "verified",
-            "verification_note": f"Verified against {official_entry.get('source_document')} (p.{official_entry.get('page_number')}) and Notification 41/2026-27.",
+            "verification_status": entry_status,
+            "verification_note": (
+                f"Verified against {official_entry.get('source_document')} (p.{official_entry.get('page_number')}) and Notification 41/2026-27."
+                if entry_status == "verified"
+                else f"Extracted from {official_entry.get('source_document')} (p.{official_entry.get('page_number')}) — status: {entry_status}; independent official verification required."
+            ),
             "conditions_and_exclusions": conditions,
             "sources": sources,
             "official_source_document": official_entry.get("source_document"),

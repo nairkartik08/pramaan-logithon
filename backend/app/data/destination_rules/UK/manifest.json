@@ -1,0 +1,29 @@
+{
+  "country_name": "United Kingdom",
+  "iso_code": "GB",
+  "customs_authority": "HM Revenue & Customs (HMRC) / Department for Business and Trade",
+  "official_tariff_database_url": "https://www.gov.uk/trade-tariff",
+  "official_customs_api": "https://www.trade-tariff.service.gov.uk/api/v2",
+  "legislation_portal_url": "https://www.legislation.gov.uk/",
+  "import_restriction_sources": [
+    {
+      "name": "UK Trade Tariff API v2",
+      "url": "https://www.trade-tariff.service.gov.uk/api/v2",
+      "source_type": "official_government_api"
+    },
+    {
+      "name": "UK Legislation",
+      "url": "https://www.legislation.gov.uk/",
+      "source_type": "official_legislation_html"
+    }
+  ],
+  "product_certification_authorities": [
+    "Office for Product Safety and Standards (OPSS - UKCA)",
+    "Department for Environment, Food & Rural Affairs (DEFRA)",
+    "Medicines and Healthcare products Regulatory Agency (MHRA)"
+  ],
+  "data_retrieval_method": "official_rest_api_and_portal_probe",
+  "update_frequency": "daily",
+  "last_successful_retrieval": null,
+  "verification_status": "DATA_RETRIEVED"
+}

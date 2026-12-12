@@ -23,20 +23,29 @@ class WhatIfRequest(BaseModel):
     shipment_date: date = date.today()
     use_advance_authorisation: bool = False
     forced_schemes: Optional[List[str]] = None
+    exporter_category: Optional[str] = None
+    input_sourcing: Optional[str] = None
+    quantity_uqc: Optional[str] = None
 
 
 @router.post("/whatif", response_model=BenefitIQResult)
 def whatif_endpoint(req: WhatIfRequest):
-    return run_what_if(
-        shipment_id=req.shipment_id,
-        hs_code=req.hs_code,
-        dest_country=req.dest_country,
-        fob_value_inr=req.fob_value_inr,
-        quantity=req.quantity,
-        shipment_date=req.shipment_date,
-        use_advance_authorisation=req.use_advance_authorisation,
-        forced_schemes=req.forced_schemes,
-    )
+    try:
+        return run_what_if(
+            shipment_id=req.shipment_id,
+            hs_code=req.hs_code,
+            dest_country=req.dest_country,
+            fob_value_inr=req.fob_value_inr,
+            quantity=req.quantity,
+            shipment_date=req.shipment_date,
+            use_advance_authorisation=req.use_advance_authorisation,
+            forced_schemes=req.forced_schemes,
+            exporter_category=req.exporter_category,
+            input_sourcing=req.input_sourcing,
+            quantity_uqc=req.quantity_uqc,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/evaluate/{shipment_id}", response_model=BenefitIQResult)
@@ -69,19 +78,21 @@ def evaluate_shipment_endpoint(
     except WorkflowBlockedError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
 
-    exporter_category: Optional[str] = None
-    if twin.input_sourcing == "Imported / AA":
-        exporter_category = "AA"
-    elif twin.input_sourcing or twin.exporter_type:
-        exporter_category = "DTA"
+    combined_cat = f"{twin.exporter_type or ''} {twin.input_sourcing or ''}".lower()
+    use_aa = "aa" in combined_cat.split() or "advance authorisation" in combined_cat or "advance authorization" in combined_cat
 
-    return evaluate_benefits(
-        shipment_id=twin.shipment_id,
-        confirmed_hs8=twin.confirmed_hs8,
-        dest_country=twin.destination_country,
-        fob_value_inr=twin.fob_value_inr,
-        quantity=twin.quantity,
-        shipment_date=twin.shipment_date or date.today(),
-        use_advance_authorisation=(twin.input_sourcing == "Imported / AA"),
-        exporter_category=exporter_category,
-    )
+    try:
+        return evaluate_benefits(
+            shipment_id=twin.shipment_id,
+            confirmed_hs8=twin.confirmed_hs8,
+            dest_country=twin.destination_country,
+            fob_value_inr=twin.fob_value_inr,
+            quantity=twin.quantity,
+            shipment_date=twin.shipment_date or date.today(),
+            use_advance_authorisation=use_aa,
+            exporter_category=twin.exporter_type,
+            input_sourcing=twin.input_sourcing,
+            quantity_uqc=twin.unit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

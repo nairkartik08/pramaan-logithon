@@ -56,7 +56,7 @@ def test_all_10_starter_hs_codes_verified_in_consolidated_schedule():
             shipment_date=date(2026, 8, 10),
         )
         assert res["eligibility_status"] == "ELIGIBLE", f"Failed for {hs} {cat}"
-        assert res["verification_status"] == "verified"
+        assert res["verification_status"] == "extracted_unverified"
         assert res["rate_pct"] == exp_rate
         assert res["cap_inr_per_unit"] == exp_cap
         assert res["uqc"] == exp_uqc
@@ -196,7 +196,7 @@ def test_recursive_audit_duplicates_and_scanned_pdfs():
     report = get_document_status_report()
     assert report["files_detected"] >= 17
     assert report["duplicates_skipped"] >= 1
-    assert report["legal_verification_status"] == "verified"
+    assert report["legal_verification_status"] == "extracted_unverified"
     assert report["appendix_4r_missing"] is False
     assert report["appendix_4re_missing"] is False
     assert report["scanned_ocr_pending"] == []
@@ -207,7 +207,7 @@ def test_recursive_audit_duplicates_and_scanned_pdfs():
         filter_notification="11/2025-26",
     )
     assert len(notif_11["clauses"]) >= 1
-    assert notif_11["clauses"][0]["verification_status"] == "verified"
+    assert notif_11["clauses"][0]["verification_status"] == "extracted_unverified"
 
     sched = load_consolidated_schedule()
     assert sched["extension_verified"] is True
@@ -259,7 +259,7 @@ def test_rodtep_check_and_reference_ask_endpoints():
     assert data["rate_pct"] == 2.2
     assert data["cap_inr_per_unit"] == 6.2
     assert data["uqc"] == "m2"
-    assert data["verification_status"] == "verified"
+    assert data["verification_status"] == "extracted_unverified"
     assert data["source_document"] == "Appendix+4RE+wef+10+October+2024.pdf"
     assert data["page_number"] == 82
 
@@ -294,3 +294,132 @@ def test_rodtep_check_and_reference_ask_endpoints():
     assert ice_resp.status_code == 200
     assert ice_resp.json()["topic"] == "icegate"
     assert any("ICEGATE" in c["document_name"] for c in ice_resp.json()["clauses"])
+
+
+def test_dynamic_effective_date_and_strict_rate_cap_parsing():
+    from app.services.rodtep_schedule import (
+        _detect_row_action,
+        _extract_effective_date_from_text,
+        _parse_cap_strict,
+        _parse_rate_strict,
+    )
+
+    assert _extract_effective_date_from_text("Notified w.e.f. 15.08.2025 under Notif 22") == "2025-08-15"
+    assert _extract_effective_date_from_text("Effective from 1 July 2026") == "2026-07-01"
+    assert _extract_effective_date_from_text("No date here", default="2025-05-01") == "2025-05-01"
+
+    assert _detect_row_action("Omitted", "", "ADD") == "DELETE"
+    assert _detect_row_action("Basmati rice", "0.9%/", "ADD") == "ADD"
+    assert _detect_row_action("Revised rate for cotton", "2.1%", "ADD") == "MODIFY"
+
+    assert _parse_rate_strict("0.9%/") == (0.9, None)
+    assert _parse_rate_strict("1.2 / 1.5")[0] is None
+    assert _parse_rate_strict("1.2 / 1.5")[1].startswith("ambiguous_rate:")
+    assert _parse_rate_strict("150%")[1].startswith("out_of_range_rate:")
+
+    assert _parse_cap_strict("Rs. 42.50") == (42.5, None)
+    assert _parse_cap_strict("10 or 12")[0] is None
+    assert _parse_cap_strict("10 or 12")[1].startswith("ambiguous_cap:")
+
+
+def test_amendments_tie_breaking_expiry_and_historical_dates():
+    from app.services.rodtep_schedule import lookup_consolidated_entry
+
+    timeline = {
+        "Appendix 4R::61091000": [
+            {
+                "schedule": "Appendix 4R",
+                "hs_code": "61091000",
+                "description": "Cotton T-shirts",
+                "uqc": "u",
+                "rate_pct": 3.0,
+                "cap_inr_per_unit": 15.0,
+                "effective_from": "2024-10-10",
+                "effective_to": "2026-12-31",
+                "action": "BASE",
+                "notification_no": "Appendix 4R",
+                "source_document": "base.pdf",
+                "page_number": 10,
+                "verification_status": "extracted_unverified",
+            },
+            # Same effective date tie-break: MODIFY must beat ADD, DELETE must beat MODIFY
+            {
+                "schedule": "Appendix 4R",
+                "hs_code": "61091000",
+                "description": "Cotton T-shirts",
+                "uqc": "u",
+                "rate_pct": 2.5,
+                "cap_inr_per_unit": 12.0,
+                "effective_from": "2025-05-01",
+                "effective_to": "2025-12-31",
+                "action": "MODIFY",
+                "notification_no": "Notif 10/2025-26",
+                "source_document": "amend2025.pdf",
+                "page_number": 2,
+                "verification_status": "extracted_unverified",
+            },
+            {
+                "schedule": "Appendix 4R",
+                "hs_code": "61091000",
+                "description": "Cotton T-shirts",
+                "uqc": "u",
+                "rate_pct": 2.9,
+                "cap_inr_per_unit": 14.0,
+                "effective_from": "2025-05-01",
+                "effective_to": "2025-12-31",
+                "action": "ADD",
+                "notification_no": "Notif 09/2025-26",
+                "source_document": "amend2025.pdf",
+                "page_number": 1,
+                "verification_status": "extracted_unverified",
+            },
+        ]
+    }
+    sched = {"extended_to": "2026-12-31", "timeline": timeline}
+
+    # Historical date before 2025 amendment -> gets 2024 BASE rate (3.0%)
+    hist = validate_rodtep_eligibility("61091000", "DTA", date(2025, 1, 15), schedule_data=sched)
+    assert hist["eligibility_status"] == "ELIGIBLE"
+    assert hist["rate_pct"] == 3.0
+    assert hist["verification_status"] == "extracted_unverified"
+
+    # On/after 2025-05-01 -> MODIFY (2.5%) beats ADD (2.9%) deterministically
+    amended = validate_rodtep_eligibility("61091000", "DTA", date(2025, 6, 1), schedule_data=sched)
+    assert amended["eligibility_status"] == "ELIGIBLE"
+    assert amended["rate_pct"] == 2.5
+
+    # After per-entry effective_to (2025-12-31), even before global extended_to (2026-12-31) -> EXPIRED
+    expired = validate_rodtep_eligibility("61091000", "DTA", date(2026, 2, 1), schedule_data=sched)
+    assert expired["eligibility_status"] == "EXPIRED"
+    assert expired["rate_pct"] is None
+
+
+def test_ambiguous_or_incomplete_extracted_row_flagged_without_inventing_rates():
+    sched = {
+        "extended_to": "2026-12-31",
+        "timeline": {
+            "Appendix 4R::73181500": [
+                {
+                    "schedule": "Appendix 4R",
+                    "hs_code": "73181500",
+                    "description": "Screws and bolts",
+                    "uqc": "kg",
+                    "rate_pct": None,
+                    "cap_inr_per_unit": None,
+                    "effective_from": "2024-10-10",
+                    "effective_to": "2026-12-31",
+                    "action": "BASE",
+                    "notification_no": "Appendix 4R",
+                    "source_document": "base.pdf",
+                    "page_number": 45,
+                    "verification_status": "extracted_unverified",
+                    "validation_issues": ["ambiguous_rate:1.2 / 1.5"],
+                }
+            ]
+        },
+    }
+    res = validate_rodtep_eligibility("73181500", "DTA", date(2026, 6, 1), schedule_data=sched)
+    assert res["eligibility_status"] == "NEEDS_REVIEW"
+    assert res["rate_pct"] is None
+    assert res["verification_status"] == "extracted_unverified"
+    assert "ambiguous_rate:1.2 / 1.5" in res["verification_note"]

@@ -13,6 +13,9 @@ import type {
   HealthResponse,
   HoldRiskRequest,
   HoldRiskResponse,
+  ImportEligibilityResponse,
+  ExtractedTariffRecordsResponse,
+  SourceStatusResponse,
   IntakeResponse,
   AuthUser,
   LoginResponse,
@@ -20,6 +23,7 @@ import type {
   MarketRouteCompareResponse,
   PassportApprovalRequest,
   PassportResponse,
+  RegisteredCountryItem,
   RegistrationRequest,
   RoDTEPCheckRequest,
   RoDTEPCheckResponse,
@@ -73,14 +77,18 @@ function requiredAuthHeaders(): Record<string, string> {
   return { Authorization: `Bearer ${token}` };
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit & { timeoutMs?: number }
+): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
   const controller = new AbortController();
   let timedOut = false;
+  const timeoutMs = init?.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const timeoutId = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  }, timeoutMs);
   const externalSignal = init?.signal;
   const abortFromCaller = () => controller.abort();
 
@@ -435,10 +443,24 @@ export const api = {
 
   compareMarketRoutes(
     hsCode: string,
-    shipmentDate?: string
+    shipmentDate?: string,
+    options?: {
+      exporterCategory?: string;
+      originCountry?: string;
+      originCountryVerified?: boolean;
+      destinations?: string[];
+    }
   ): Promise<MarketRouteCompareResponse> {
     const query = new URLSearchParams({ hs_code: hsCode });
     if (shipmentDate) query.set("shipment_date", shipmentDate);
+    if (options?.exporterCategory) query.set("exporter_category", options.exporterCategory);
+    if (options?.originCountry) query.set("origin_country", options.originCountry);
+    if (options?.originCountryVerified !== undefined) {
+      query.set("origin_country_verified", String(options.originCountryVerified));
+    }
+    if (options?.destinations?.length) {
+      query.set("destinations", options.destinations.join(","));
+    }
     return requestJson<MarketRouteCompareResponse>(
       `/api/v1/marketroute/compare?${query.toString()}`
     );
@@ -447,15 +469,28 @@ export const api = {
   getTradeGraph(
     hsCode: string,
     destCountry = "DE",
-    shipmentDate?: string
+    shipmentDate?: string,
+    options?: {
+      exporterCategory?: string;
+      originCountry?: string;
+      originCountryVerified?: boolean;
+      shipmentId?: string | null;
+    }
   ): Promise<TradeGraphResponse> {
     const query = new URLSearchParams({
       hs_code: hsCode,
       dest_country: destCountry,
     });
     if (shipmentDate) query.set("shipment_date", shipmentDate);
+    if (options?.exporterCategory) query.set("exporter_category", options.exporterCategory);
+    if (options?.originCountry) query.set("origin_country", options.originCountry);
+    if (options?.originCountryVerified !== undefined) {
+      query.set("origin_country_verified", String(options.originCountryVerified));
+    }
+    if (options?.shipmentId) query.set("shipment_id", options.shipmentId);
     return requestJson<TradeGraphResponse>(
-      `/api/v1/marketroute/graph?${query.toString()}`
+      `/api/v1/marketroute/graph?${query.toString()}`,
+      { timeoutMs: 45_000 }
     );
   },
 
@@ -474,18 +509,103 @@ export const api = {
     }>(`/api/v1/marketroute/exporters/${encodeURIComponent(exporterId)}/shipments`);
   },
 
+  listRegisteredCountries(): Promise<{ countries: RegisteredCountryItem[] }> {
+    return requestJson<{ countries: RegisteredCountryItem[] }>(
+      "/api/v1/marketroute/countries"
+    );
+  },
+
+  getImportEligibility(params: {
+    destCountry: string;
+    shipmentId?: string | null;
+    hsCode?: string;
+    productDescription?: string;
+    originCountry?: string;
+    shipmentDate?: string;
+    forceRefresh?: boolean;
+  }): Promise<ImportEligibilityResponse> {
+    const query = new URLSearchParams({ dest_country: params.destCountry });
+    if (params.shipmentId) query.set("shipment_id", params.shipmentId);
+    if (params.hsCode) query.set("hs_code", params.hsCode);
+    if (params.productDescription) {
+      query.set("product_description", params.productDescription);
+    }
+    if (params.originCountry) query.set("origin_country", params.originCountry);
+    if (params.shipmentDate) query.set("shipment_date", params.shipmentDate);
+    if (params.forceRefresh) query.set("force_refresh", "true");
+    return requestJson<ImportEligibilityResponse>(
+      `/api/v1/marketroute/import-eligibility?${query.toString()}`,
+      { timeoutMs: 45_000 }
+    );
+  },
+
+  getImportEligibilitySources(
+    destCountry: string,
+    probeLive = false
+  ): Promise<SourceStatusResponse> {
+    const query = new URLSearchParams({
+      dest_country: destCountry,
+      probe_live: String(probeLive),
+    });
+    return requestJson<SourceStatusResponse>(
+      `/api/v1/marketroute/import-eligibility/sources?${query.toString()}`,
+      { timeoutMs: 45_000 }
+    );
+  },
+
+  scanImportEligibilitySources(
+    destCountry: string
+  ): Promise<SourceStatusResponse> {
+    const query = new URLSearchParams({ dest_country: destCountry });
+    return requestJson<SourceStatusResponse>(
+      `/api/v1/marketroute/import-eligibility/sources/scan?${query.toString()}`,
+      { method: "POST", timeoutMs: 60_000 }
+    );
+  },
+
+  refreshImportEligibilitySources(
+    destCountry: string
+  ): Promise<SourceStatusResponse> {
+    const query = new URLSearchParams({ dest_country: destCountry });
+    return requestJson<SourceStatusResponse>(
+      `/api/v1/marketroute/import-eligibility/sources/refresh?${query.toString()}`,
+      { method: "POST", timeoutMs: 30_000 }
+    );
+  },
+
+  getImportEligibilityRecords(
+    destCountry: string,
+    hsCode?: string,
+    limit = 25
+  ): Promise<ExtractedTariffRecordsResponse> {
+    const query = new URLSearchParams({
+      dest_country: destCountry,
+      limit: String(limit),
+    });
+    if (hsCode) query.set("hs_code", hsCode);
+    return requestJson<ExtractedTariffRecordsResponse>(
+      `/api/v1/marketroute/import-eligibility/records?${query.toString()}`
+    );
+  },
+
   getExporterTradeGraph(params: {
     exporterId: string;
     shipmentId?: string | null;
     hsCode?: string;
     destCountry?: string;
     shipmentDate?: string;
+    originCountry?: string;
+    originCountryVerified?: boolean;
   }): Promise<ExporterTradeGraphResponse> {
     const query = new URLSearchParams({ exporter_id: params.exporterId });
     if (params.shipmentId) query.set("shipment_id", params.shipmentId);
     if (params.hsCode) query.set("hs_code", params.hsCode);
     if (params.destCountry) query.set("dest_country", params.destCountry);
     if (params.shipmentDate) query.set("shipment_date", params.shipmentDate);
+    if (params.originCountry) query.set("origin_country", params.originCountry);
+    if (params.originCountryVerified !== undefined) {
+      query.set("origin_country_verified", String(params.originCountryVerified));
+    }
     return requestJson<ExporterTradeGraphResponse>(
       `/api/v1/marketroute/exporter-graph?${query.toString()}`
     );

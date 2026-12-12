@@ -1,0 +1,90 @@
+{
+  "country": "AE",
+  "country_name": "United Arab Emirates",
+  "generated_at": "2026-12-12T17:49:38.986124+00:00",
+  "legal_verification_status": "EXTRACTED_UNVERIFIED",
+  "official_sources": [
+    {
+      "source_name": "Abu Dhabi Customs",
+      "url": "https://www.adcustoms.gov.ae/en/Policies-and-Regulations/Customs-Duties-and-Tariff-Guide",
+      "issuing_authority": "General Administration of Customs \u2013 Abu Dhabi",
+      "source_type": "official_portal_html",
+      "retrieval_status": "portal_reference_html_only"
+    },
+    {
+      "source_name": "UAE Federal ICP",
+      "url": "https://icp.gov.ae/en/central-customs-tariff-system/",
+      "issuing_authority": "Federal Authority for Identity, Citizenship, Customs & Port Security (ICP)",
+      "source_type": "official_portal_html",
+      "retrieval_status": "portal_reference_html_only"
+    },
+    {
+      "source_name": "UAE Official Tariff Annex",
+      "url": "https://uaelegislation.gov.ae/en/legislations/2705/regulations",
+      "issuing_authority": "UAE Cabinet / UAE Legislation Portal",
+      "source_type": "official_legislation_html",
+      "retrieval_status": "local_official_pdf_ingested"
+    }
+  ],
+  "resolution": {
+    "resolution_no": "Cabinet Resolution No. (119) of 2024",
+    "publication_date": "2024-10-22",
+    "effective_from": "2025-01-01",
+    "repeals": "Cabinet Resolution No. (17) of 2022",
+    "pages": 2
+  },
+  "documents": [
+    {
+      "filename": "cabinet_resolution_119_2024.pdf",
+      "relative_path": "documents/cabinet_resolution_119_2024.pdf",
+      "role": "cabinet_resolution",
+      "sha256": "6419820d578fd3211b023d7c6f817b08f1aadbfd9cb571d65168508c8ad8047b",
+      "pages_extracted": 2,
+      "records_extracted": 1,
+      "incomplete_records": 0,
+      "ocr_used": false,
+      "issuing_authority": "UAE Cabinet / Federal Authority for Identity, Citizenship, Customs & Port Security (ICP)",
+      "source_url": "https://uaelegislation.gov.ae/en/legislations/2705/regulations",
+      "effective_from": "2025-01-01",
+      "effective_to": null,
+      "publication_date": "2024-10-22",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "gcc_tariff_annex_2024.pdf",
+      "relative_path": "documents/gcc_tariff_annex_2024.pdf",
+      "role": "gcc_tariff_annex",
+      "sha256": "7d1e4948b55f4a5858e50b6568adc81a91f89f00b2e53fb7ea53f2d46bd452f2",
+      "pages_extracted": 1238,
+      "records_extracted": 11718,
+      "incomplete_records": 1529,
+      "ocr_used": false,
+      "issuing_authority": "UAE Cabinet / Federal Authority for Identity, Citizenship, Customs & Port Security (ICP)",
+      "source_url": "https://uaelegislation.gov.ae/en/legislations/2705/regulations",
+      "effective_from": "2025-01-01",
+      "effective_to": null,
+      "publication_date": "2024-10-22",
+      "verification_status": "EXTRACTED_UNVERIFIED",
+      "errors": []
+    },
+    {
+      "filename": "GCCTarrifBook2022.pdf",
+      "relative_path": "documents/GCCTarrifBook2022.pdf",
+      "role": "gcc_tariff_book_2022",
+      "sha256": "8e9de50c10947693a0e1a13a584da3eff8059d83cf4b2d25d9c6cb14203c02d5",
+      "pages_extracted": 1039,
+      "records_extracted": 3394,
+      "incomplete_records": 15,
+      "ocr_used": false,
+      "issuing_authority": "UAE Cabinet / Federal Authority for Identity, Citizenship, Customs & Port Security (ICP)",
+      "source_url": "https://uaelegislation.gov.ae/en/legislations/2705/regulations",
+      "effective_from": "2022-01-01",
+      "effective_to": "2024-12-31",
+      "publication_date": "2022-01-01",
+      "verification_status": "SUPERSEDED",
+      "errors": []
+    }
+  ],
+  "duplicates_skipped": []
+}
