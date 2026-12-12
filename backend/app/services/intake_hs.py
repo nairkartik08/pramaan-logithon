@@ -983,8 +983,17 @@ def _read_pdf(file_bytes: bytes, source: str) -> Tuple[str, Optional[str]]:
         raise ValueError(f"{source} exceeds the {MAX_PDF_PAGES} page limit.")
     pages = []
     pages_without_text = 0
+    ocr_used = False
     for page in doc:
         page_text = page.get_text("text").strip()
+        if not page_text:
+            try:
+                textpage = page.get_textpage_ocr(flags=0, full=True)
+                page_text = page.get_text("text", textpage=textpage).strip()
+                if page_text:
+                    ocr_used = True
+            except Exception:
+                page_text = ""
         if not page_text:
             pages_without_text += 1
         pages.append(page_text)
@@ -994,13 +1003,17 @@ def _read_pdf(file_bytes: bytes, source: str) -> Tuple[str, Optional[str]]:
     if extracted:
         if pages_without_text:
             return extracted, (
-                f"Some pages in {source} contain no selectable text and were not "
-                "processed. Scanned-PDF OCR is not enabled."
+                f"Some pages in {source} could not be read via text or OCR. "
+                "Please review extracted fields and enter any missing details manually."
+            )
+        if ocr_used:
+            return extracted, (
+                f"{source} was processed using OCR. Please review extracted values before approval."
             )
         return extracted, None
     return "", (
-        f"No selectable text could be read from {source}. Scanned/image-only PDFs "
-        "are not processed because OCR is not enabled."
+        f"No selectable text could be read from {source} (OCR is not enabled or unavailable). "
+        "Please enter the shipment details manually or upload a digital text-based PDF."
     )
 
 

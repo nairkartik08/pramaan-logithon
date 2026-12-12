@@ -12,17 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  SAMPLE_INTAKE_SCENARIOS,
-  type IntakeScenarioPreset,
-} from "@/lib/intake-mock";
 
 interface ShipmentPromptProps {
   prompt: string;
   shipmentDate: string;
+  isResuming?: boolean;
   onPromptChange: (value: string) => void;
   onDateChange: (value: string) => void;
-  onSelectPreset: (preset: IntakeScenarioPreset) => void;
   onParse: () => void;
   canSubmit: boolean;
   isParsing: boolean;
@@ -31,9 +27,9 @@ interface ShipmentPromptProps {
 export function ShipmentPrompt({
   prompt,
   shipmentDate,
+  isResuming = false,
   onPromptChange,
   onDateChange,
-  onSelectPreset,
   onParse,
   canSubmit,
   isParsing,
@@ -49,7 +45,8 @@ export function ShipmentPrompt({
         </div>
         <CardDescription>
           Enter product details, origin and destination, quantity, FOB value,
-          Incoterms, and payment terms in plain text, or choose a sample below.
+          Incoterms, and payment terms in plain text to extract shipment
+          details and create a Draft.
         </CardDescription>
       </CardHeader>
 
@@ -87,8 +84,7 @@ export function ShipmentPrompt({
               className="h-10 rounded-lg border border-border bg-[#020408] px-3.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
             <p className="max-w-52 text-xs text-slate-500">
-              Required if no shipment date is included above. This selection
-              takes precedence.
+              Optional for Draft creation. Required before final approval.
             </p>
           </div>
 
@@ -101,38 +97,15 @@ export function ShipmentPrompt({
           >
             <Sparkles className="h-4 w-4" />
             <span>
-              {isParsing ? "Extracting Details..." : "Create Shipment Record"}
+              {isParsing
+                ? isResuming
+                  ? "Saving Draft..."
+                  : "Extracting Details..."
+                : isResuming
+                ? "Save Changes / Update Draft"
+                : "Create Shipment Record"}
             </span>
           </Button>
-        </div>
-
-        {/* Sample Scenarios */}
-        <div className="border-t border-border pt-4">
-          <p className="mb-2.5 font-mono text-xs text-slate-400">
-            Sample Shipments
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {SAMPLE_INTAKE_SCENARIOS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onSelectPreset(preset)}
-                className="group cursor-pointer rounded-lg border border-border bg-[#020408] p-3 text-left transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-[#091020]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#F8FAFC] group-hover:text-[#60A5FA]">
-                    {preset.title}
-                  </span>
-                  <span className="rounded-md border border-border px-2 py-0.5 font-mono text-xs text-slate-400">
-                    {preset.tag}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-1 text-xs text-slate-400">
-                  {preset.notes}
-                </p>
-              </button>
-            ))}
-          </div>
         </div>
       </CardContent>
     </Card>

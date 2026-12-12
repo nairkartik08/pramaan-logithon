@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { FileText, ShieldCheck, Upload, X } from "lucide-react";
+import { CheckCircle2, FileText, Upload, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,28 +13,91 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+export type IntakeDocType =
+  | "Commercial Invoice"
+  | "Packing List"
+  | "Buyer Purchase Order"
+  | "Certificate of Origin"
+  | "Supplier Invoice";
+
 export interface AttachedDocumentItem {
   id: string;
-  docType: "Commercial Invoice" | "Packing List";
+  docType: IntakeDocType;
   name: string;
   sizeLabel: string;
   file?: File;
-  isDemoSample?: boolean;
 }
 
 interface DocumentUploaderProps {
   documents: AttachedDocumentItem[];
-  onAddFiles: (files: File[], docType: "Commercial Invoice" | "Packing List") => void;
+  uploadedDocTypes?: string[];
+  onAddFiles: (files: File[], docType: IntakeDocType) => void;
   onRemoveDocument: (id: string) => void;
 }
 
+const MANDATORY_SLOTS: Array<{
+  docType: IntakeDocType;
+  description: string;
+}> = [
+  {
+    docType: "Commercial Invoice",
+    description:
+      "Extracts exporter, HS line items, FOB value, currency, Incoterm.",
+  },
+  {
+    docType: "Packing List",
+    description:
+      "Extracts package count, net/gross weights, UQC, and item quantities.",
+  },
+];
+
+const OPTIONAL_SLOTS: Array<{
+  docType: IntakeDocType;
+  description: string;
+}> = [
+  {
+    docType: "Buyer Purchase Order",
+    description: "Optional buyer PO reference for cross-checking order terms.",
+  },
+  {
+    docType: "Certificate of Origin",
+    description: "Optional preferential or non-preferential origin certificate.",
+  },
+  {
+    docType: "Supplier Invoice",
+    description: "Optional domestic supplier invoice for input sourcing.",
+  },
+];
+
 export function DocumentUploader({
   documents,
+  uploadedDocTypes = [],
   onAddFiles,
   onRemoveDocument,
 }: DocumentUploaderProps) {
-  const invoiceInputRef = useRef<HTMLInputElement>(null);
-  const packingInputRef = useRef<HTMLInputElement>(null);
+  const inputRefs = useRef<Partial<Record<IntakeDocType, HTMLInputElement | null>>>(
+    {}
+  );
+
+  const normalizedUploaded = new Set(
+    uploadedDocTypes.map((t) => t.trim().toLowerCase())
+  );
+
+  function getSlotStatus(docType: IntakeDocType, isMandatory: boolean) {
+    const isUploadedInBackend = normalizedUploaded.has(docType.toLowerCase());
+    const hasStagedFile = documents.some(
+      (doc) => doc.docType === docType && Boolean(doc.file)
+    );
+    if (isUploadedInBackend) {
+      return { label: "Uploaded", variant: "emerald" as const };
+    }
+    if (hasStagedFile) {
+      return { label: "Ready to Upload", variant: "blue" as const };
+    }
+    return isMandatory
+      ? { label: "Missing", variant: "amber" as const }
+      : { label: "Optional", variant: "outline" as const };
+  }
 
   return (
     <Card>
@@ -42,123 +105,166 @@ export function DocumentUploader({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Upload className="h-4 w-4 text-blue-400" />
-            <CardTitle>Commercial Invoice &amp; Packing List</CardTitle>
+            <CardTitle>Shipment Documents</CardTitle>
           </div>
+          <Badge variant="outline" className="font-mono text-[10px]">
+            2 Mandatory · 3 Optional
+          </Badge>
         </div>
         <CardDescription>
-          Attach optional digital, text-based Commercial Invoice and Packing
-          List PDFs. Original files are preserved. Scanned/image-only PDFs are
-          not supported because OCR is not enabled.
+          Upload digital, text-based PDFs for this shipment. Both{" "}
+          <strong className="text-slate-200">Commercial Invoice</strong> and{" "}
+          <strong className="text-slate-200">Packing List</strong> are
+          mandatory before proceeding to Document DNA.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-dashed border-border bg-[#020408] p-4">
-            <input
-              ref={invoiceInputRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              onChange={(e) => {
-                const list = e.target.files ? Array.from(e.target.files) : [];
-                if (list.length > 0) onAddFiles(list, "Commercial Invoice");
-                e.target.value = "";
-              }}
-            />
-            <p className="font-mono text-xs text-[#60A5FA]">
-              Commercial Invoice
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Extracts exporter, HS line items, FOB value, currency, Incoterm.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={() => invoiceInputRef.current?.click()}
-            >
-              <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>Attach Invoice PDF</span>
-            </Button>
-          </div>
-
-          <div className="rounded-lg border border-dashed border-border bg-[#020408] p-4">
-            <input
-              ref={packingInputRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              onChange={(e) => {
-                const list = e.target.files ? Array.from(e.target.files) : [];
-                if (list.length > 0) onAddFiles(list, "Packing List");
-                e.target.value = "";
-              }}
-            />
-            <p className="font-mono text-xs text-[#FF6B1A]">
-              Packing List
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Reads quantity, unit, and net/gross weights for verification.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={() => packingInputRef.current?.click()}
-            >
-              <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>Attach Packing List PDF</span>
-            </Button>
+      <CardContent className="space-y-5">
+        {/* Mandatory Documents */}
+        <div className="space-y-2.5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+            Mandatory Documents
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {MANDATORY_SLOTS.map((slot) => {
+              const status = getSlotStatus(slot.docType, true);
+              return (
+                <div
+                  key={slot.docType}
+                  className="rounded-lg border border-dashed border-border bg-[#020408] p-4"
+                >
+                  <input
+                    ref={(el) => {
+                      inputRefs.current[slot.docType] = el;
+                    }}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const list = e.target.files
+                        ? Array.from(e.target.files)
+                        : [];
+                      if (list.length > 0) onAddFiles(list, slot.docType);
+                      e.target.value = "";
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-xs text-[#60A5FA]">
+                      {slot.docType}
+                    </p>
+                    <Badge variant={status.variant} className="font-mono text-[10px]">
+                      {status.label === "Uploaded" && (
+                        <CheckCircle2 className="h-3 w-3" />
+                      )}
+                      {status.label}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {slot.description}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => inputRefs.current[slot.docType]?.click()}
+                  >
+                    <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>Attach PDF</span>
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {documents.length > 0 ? (
-          <div className="space-y-2">
-            <p className="font-mono text-xs text-slate-400">
-              Staged Documents ({documents.length})
-            </p>
-            <ul className="space-y-2">
-              {documents.map((doc) => (
-                <li
-                  key={doc.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-[#020408] px-3.5 py-2.5"
+        {/* Optional Documents */}
+        <div className="space-y-2.5 border-t border-border pt-4">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+            Optional Supporting Documents
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {OPTIONAL_SLOTS.map((slot) => {
+              const status = getSlotStatus(slot.docType, false);
+              return (
+                <div
+                  key={slot.docType}
+                  className="rounded-lg border border-border bg-[#020408] p-3"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <FileText className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={1.5} />
-                    <div className="min-w-0">
-                      <p className="truncate font-mono text-xs font-medium text-slate-100">
-                        {doc.name}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {doc.docType} · {doc.sizeLabel}
-                        {doc.isDemoSample ? " · Sample Demo File" : ""}
-                      </p>
-                    </div>
+                  <input
+                    ref={(el) => {
+                      inputRefs.current[slot.docType] = el;
+                    }}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const list = e.target.files
+                        ? Array.from(e.target.files)
+                        : [];
+                      if (list.length > 0) onAddFiles(list, slot.docType);
+                      e.target.value = "";
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-1.5">
+                    <p className="font-mono text-[11px] text-slate-200">
+                      {slot.docType}
+                    </p>
+                    <Badge variant={status.variant} className="font-mono text-[10px]">
+                      {status.label}
+                    </Badge>
                   </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {slot.description}
+                  </p>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 shrink-0"
-                    onClick={() => onRemoveDocument(doc.id)}
-                    aria-label={`Remove ${doc.name}`}
+                    variant="outline"
+                    size="sm"
+                    className="mt-2.5 h-7 px-2.5 text-[11px]"
+                    onClick={() => inputRefs.current[slot.docType]?.click()}
                   >
-                    <X className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
+                    <Upload className="h-3 w-3" strokeWidth={1.5} />
+                    <span>Attach</span>
                   </Button>
-                </li>
-              ))}
-            </ul>
+                </div>
+              );
+            })}
           </div>
-        ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-[#020408] px-3.5 py-2.5 text-xs text-slate-400">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-teal-400" />
-            <span>
-              No files attached yet. You can extract details from text alone or
-              upload documents above.
-            </span>
+        </div>
+
+        {/* Staged Files List */}
+        {documents.length > 0 && (
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+              Attached Files ({documents.length})
+            </p>
+            {documents.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-[#03060E] px-3 py-2 text-xs"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <FileText className="h-4 w-4 shrink-0 text-[#60A5FA]" />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-100">
+                      {doc.name}
+                    </p>
+                    <p className="font-mono text-[10px] text-slate-400">
+                      {doc.docType} · {doc.sizeLabel}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveDocument(doc.id)}
+                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                  aria-label={`Remove ${doc.name}`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </CardContent>

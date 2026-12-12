@@ -30,6 +30,7 @@ interface ShipmentSummaryProps {
   extractionWarnings?: string[];
   missingFields: string[];
   requiredFields: RequiredFieldDefinition[];
+  mandatoryDocsReady?: boolean;
   onConfirmInferredOriginCountry?: () => Promise<void>;
 }
 
@@ -41,10 +42,10 @@ export function ShipmentSummary({
   extractionWarnings = [],
   missingFields,
   requiredFields,
+  mandatoryDocsReady = false,
   onConfirmInferredOriginCountry,
 }: ShipmentSummaryProps) {
   const router = useRouter();
-  const [showComplianceWarning, setShowComplianceWarning] = useState(false);
   const [confirmingOrigin, setConfirmingOrigin] = useState(false);
   const [originConfirmError, setOriginConfirmError] = useState<string | null>(
     null
@@ -66,12 +67,12 @@ export function ShipmentSummary({
       )
   );
 
-  function handleContinueToHsGate() {
-    if (missingComplianceFields.length > 0) {
-      setShowComplianceWarning(true);
-      return;
-    }
-    router.push("/hs-intelligence");
+  const intakeComplete =
+    missingComplianceFields.length === 0 && mandatoryDocsReady;
+
+  function handleContinueToDocumentDna() {
+    if (!intakeComplete) return;
+    router.push("/document-dna");
   }
 
   async function handleConfirmOrigin() {
@@ -206,7 +207,7 @@ export function ShipmentSummary({
               ? " · selected date overrides description"
               : ""
           }`
-        : "Not provided",
+        : "Missing",
       mono: true,
       source: shipment.field_sources?.shipment_date,
     },
@@ -419,79 +420,22 @@ export function ShipmentSummary({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-xs text-slate-400">
-            Rules, incentives, and export filing require confirming an 8-digit
-            ITC-HS code in the next step.
+            {intakeComplete
+              ? "Shipment Intake is complete. Proceed to Document DNA for invoice and packing list reconciliation."
+              : "Complete all missing compliance details and upload both mandatory PDFs (Commercial Invoice & Packing List) to unlock Document DNA."}
           </p>
           <Button
             type="button"
-            variant="default"
-            onClick={handleContinueToHsGate}
+            variant={intakeComplete ? "emerald" : "outline"}
+            disabled={!intakeComplete}
+            onClick={handleContinueToDocumentDna}
           >
-            <span>Continue to HS Code Gate</span>
+            {!intakeComplete && <Lock className="h-3.5 w-3.5" />}
+            <span>Continue to Document DNA</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </CardContent>
-      {showComplianceWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="compliance-warning-title"
-            aria-describedby="compliance-warning-description"
-            className="w-full max-w-lg rounded-xl border border-amber-500/30 bg-[#091020] p-6 shadow-2xl"
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-              <div className="min-w-0">
-                <h2
-                  id="compliance-warning-title"
-                  className="font-[family-name:var(--font-display)] text-lg font-semibold text-[#F8FAFC]"
-                >
-                  Compliance details are incomplete
-                </h2>
-                <p
-                  id="compliance-warning-description"
-                  className="mt-2 text-sm text-slate-300"
-                >
-                  You can still classify your product now. These details are
-                  required before final approval and export filing.
-                </p>
-              </div>
-            </div>
-
-            <div className="my-5 rounded-lg border border-border bg-[#020408] p-4">
-              <p className="mb-2 font-mono text-xs font-medium text-amber-300">
-                Missing compliance fields
-              </p>
-              <ul className="list-inside list-disc space-y-1 text-sm text-slate-200">
-                {missingComplianceFields.map((slot) => (
-                  <li key={slot.field}>{slot.label}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push("/hs-intelligence")}
-              >
-                Continue Anyway
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button asChild variant="default">
-                <Link
-                  href="/intake#missing-compliance-details"
-                  onClick={() => setShowComplianceWarning(false)}
-                >
-                  Complete Missing Details
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </Card>
   );
 }

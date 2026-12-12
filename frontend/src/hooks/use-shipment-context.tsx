@@ -342,9 +342,9 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     const records = await api.listOwnedShipments();
     if (selectionRequest !== selectionRequestRef.current) return;
     const preferredId = activeShipmentIdRef.current;
-    const selected =
-      records.find((record) => record.shipment.shipment_id === preferredId) ??
-      records[0];
+    const selected = preferredId
+      ? records.find((record) => record.shipment.shipment_id === preferredId)
+      : undefined;
     setRecentShipments(records.map((record) => record.shipment));
     if (selected) {
       ingestShipmentRecord(selected);
@@ -389,6 +389,7 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearWorkspaceSession = useCallback(() => {
+    selectionRequestRef.current += 1;
     setActiveShipmentState(null);
     activeShipmentRef.current = null;
     activeShipmentIdRef.current = null;

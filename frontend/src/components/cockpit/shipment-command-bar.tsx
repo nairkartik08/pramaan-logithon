@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -35,6 +36,7 @@ interface ShipmentCommandBarProps {
 export function ShipmentCommandBar({
   onPassportLoaded,
 }: ShipmentCommandBarProps) {
+  const router = useRouter();
   const {
     activeShipment,
     missingFields,
@@ -89,6 +91,11 @@ export function ShipmentCommandBar({
     clearWorkspaceSession();
   }
 
+  function handleNewShipment() {
+    handleClear();
+    router.push("/intake");
+  }
+
   return (
     <Card>
       <CardHeader className="gap-4 border-b border-border pb-5 lg:flex-row lg:items-center lg:justify-between">
@@ -113,11 +120,9 @@ export function ShipmentCommandBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button asChild size="lg">
-            <Link href="/intake">
-              <span>New Shipment</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <Button type="button" size="lg" onClick={handleNewShipment}>
+            <span>New Shipment</span>
+            <ArrowRight className="h-4 w-4" />
           </Button>
           {activeShipment && (
             <Button
