@@ -34,9 +34,9 @@ interface NavItem {
   label: string;
   shortLabel: string;
   step?: string;
+  stageKey?: string;
   group: "Control" | "Intake & Gate" | "Specialist Engines" | "Monitor & Export";
   icon: React.ComponentType<{ className?: string }>;
-  requiresHs?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -52,14 +52,25 @@ const NAV_ITEMS: NavItem[] = [
     label: "Shipment Intake",
     shortLabel: "Intake",
     step: "01",
+    stageKey: "intake",
     group: "Intake & Gate",
     icon: FileUp,
+  },
+  {
+    href: "/document-dna",
+    label: "Document Check",
+    shortLabel: "Documents",
+    step: "02",
+    stageKey: "document_dna",
+    group: "Intake & Gate",
+    icon: FileCheck2,
   },
   {
     href: "/hs-intelligence",
     label: "HS Code Gate",
     shortLabel: "HS Code",
-    step: "02",
+    step: "03",
+    stageKey: "hs_intelligence",
     group: "Intake & Gate",
     icon: ScanSearch,
   },
@@ -67,33 +78,26 @@ const NAV_ITEMS: NavItem[] = [
     href: "/tradegraph",
     label: "Rules & Markets",
     shortLabel: "Rules",
-    step: "03",
+    step: "04",
+    stageKey: "tradegraph",
     group: "Specialist Engines",
     icon: GitBranch,
-    requiresHs: true,
   },
   {
     href: "/benefitiq",
     label: "Incentive Calculator",
     shortLabel: "Incentives",
-    step: "04",
+    step: "05",
+    stageKey: "benefitiq",
     group: "Specialist Engines",
     icon: Calculator,
-    requiresHs: true,
-  },
-  {
-    href: "/document-dna",
-    label: "Document Check",
-    shortLabel: "Documents",
-    step: "05",
-    group: "Specialist Engines",
-    icon: FileCheck2,
   },
   {
     href: "/rulepulse",
     label: "Policy Updates",
     shortLabel: "Updates",
     step: "06",
+    stageKey: "rulepulse",
     group: "Monitor & Export",
     icon: BellRing,
   },
@@ -102,9 +106,9 @@ const NAV_ITEMS: NavItem[] = [
     label: "Approval & Export",
     shortLabel: "Export",
     step: "07",
+    stageKey: "passport",
     group: "Monitor & Export",
     icon: Award,
-    requiresHs: true,
   },
   {
     href: "/admin-policy",
@@ -133,8 +137,8 @@ const NAV_GROUPS: Array<NavItem["group"]> = [
 
 const GROUP_LABELS: Record<NavItem["group"], string> = {
   Control: "Overview",
-  "Intake & Gate": "1. Setup & HS Code",
-  "Specialist Engines": "2. Rules, Benefits & Docs",
+  "Intake & Gate": "1. Intake, Docs & HS Gate",
+  "Specialist Engines": "2. Rules & Incentives",
   "Monitor & Export": "3. Updates & Export",
 };
 
@@ -146,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     activeShipment,
     recentShipments,
+    workflowGate,
     authUser,
     authLoading,
     logout,
@@ -242,8 +247,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {items.map((item) => {
                     const Icon = item.icon;
                     const isActive = pathname.startsWith(item.href);
-                    const isGated =
-                      item.requiresHs && !activeShipment?.hs_confirmed;
+                    const stageInfo =
+                      item.stageKey && workflowGate?.stages
+                        ? workflowGate.stages[item.stageKey]
+                        : undefined;
+                    const isGated = Boolean(
+                      activeShipment &&
+                        item.stageKey &&
+                        item.stageKey !== "intake" &&
+                        item.stageKey !== "rulepulse" &&
+                        (stageInfo
+                          ? !stageInfo.unlocked
+                          : item.stageKey === "document_dna"
+                          ? (activeShipment.source_documents ?? []).filter((d) => d.is_active !== false).length < 8
+                          : item.stageKey === "hs_intelligence"
+                          ? !activeShipment.doc_dna_passed
+                          : !activeShipment.hs_confirmed || !activeShipment.doc_dna_passed)
+                    );
+                    const lockReason =
+                      stageInfo?.blocking_reasons?.[0] ??
+                      (item.stageKey === "document_dna"
+                        ? "Complete Shipment Intake and upload all 8 mandatory documents first"
+                        : item.stageKey === "hs_intelligence"
+                        ? "Pass Document Check first"
+                        : "Requires Document Check and HS confirmation");
                     const href =
                       item.href === "/cockpit" && !authUser
                         ? "/login"
@@ -253,12 +280,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={href}
+                        title={isGated ? lockReason : undefined}
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileNavOpen(false)}
                         className={cn(
                           "group relative flex h-9 items-center justify-between rounded-lg border px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150",
                           isActive
                             ? "border-border bg-[#091020] text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                            : isGated
+                            ? "border-transparent text-slate-500 hover:bg-[#050912] hover:text-slate-300"
                             : "border-transparent text-slate-400 hover:bg-[#050912] hover:text-slate-100"
                         )}
                       >
@@ -284,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Lock
                               strokeWidth={1.5}
                               className="h-3.5 w-3.5 text-amber-400/80"
-                              aria-label="Requires HS confirmation"
+                              aria-label={lockReason}
                             />
                           )}
                           {item.step && (

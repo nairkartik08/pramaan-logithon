@@ -10,6 +10,8 @@ pandas
 scikit-learn
 ortools
 PyMuPDF
+pdfplumber
+rapidocr-onnxruntime
 reportlab
 xgboost
 shap

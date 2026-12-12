@@ -16,6 +16,8 @@ from app.schemas import (
     RoDTEPReferenceAskResponse,
     ShipmentTwin,
 )
+from app.services.intake_hs import _hydrate_twin_documents
+from app.services.workflow_gate import WorkflowBlockedError, require_workflow_stage
 from app.services.rodtep_data import load_rodtep_dataset, select_schedule, validate_rodtep_eligibility
 from app.services.rodtep_schedule import load_consolidated_schedule, lookup_consolidated_entry
 from app.services.rodtep_rag import (
@@ -36,11 +38,20 @@ def check_rodtep_eligibility(req: RoDTEPCheckRequest):
         conn = get_connection()
         try:
             row = conn.execute(
-                "SELECT twin_json FROM shipments WHERE id = ?",
+                "SELECT owner_user_id, twin_json FROM shipments WHERE id = ?",
                 (req.shipment_id,),
             ).fetchone()
             if row:
-                twin = ShipmentTwin.model_validate_json(row["twin_json"])
+                twin = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(row["twin_json"]))
+                if row["owner_user_id"] is not None:
+                    try:
+                        require_workflow_stage(
+                            twin,
+                            required_stage="hs_intelligence",
+                            requested_operation="RoDTEP shipment eligibility check",
+                        )
+                    except WorkflowBlockedError as exc:
+                        raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
         finally:
             conn.close()
 

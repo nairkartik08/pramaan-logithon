@@ -106,8 +106,8 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilitySpec> = {
     ],
     primaryRoutes: [
       { href: "/intake", label: "Shipment Intake" },
+      { href: "/document-dna", label: "Document Check" },
       { href: "/hs-intelligence", label: "HS Code Gate" },
-      { href: "/benefitiq", label: "Incentive Calculator" },
     ],
   },
   "CHA / Freight Forwarder": {
@@ -180,16 +180,22 @@ export const BACKEND_CONTRACTS: BackendContractSpec[] = [
     purpose: "Extract shipment details & missing compliance fields from text or PDF",
   },
   {
-    module: "HS Code Finder",
+    module: "Document Check",
     method: "POST",
-    path: "/api/v1/hs/classify",
-    purpose: "Suggest 8-digit ITC-HS codes & flag restricted SCOMET items",
+    path: "/api/v1/documents/analyze/{shipment_id}",
+    purpose: "Run 3-way validation across Invoice, Packing List, and Shipment Twin",
   },
   {
     module: "HS Code Gate",
     method: "POST",
+    path: "/api/v1/hs/classify",
+    purpose: "Verify document-declared HS codes or classify pending items against ITC-HS",
+  },
+  {
+    module: "HS Confirmation",
+    method: "POST",
     path: "/api/v1/hs/confirm",
-    purpose: "Confirm or override the 8-digit ITC-HS code before filing",
+    purpose: "Confirm or override the 8-digit ITC-HS code after Document Check passes",
   },
   {
     module: "Market Comparison",

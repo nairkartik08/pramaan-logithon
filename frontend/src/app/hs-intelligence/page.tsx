@@ -2,12 +2,22 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, ScanSearch } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  FileCheck2,
+  Lock,
+  RefreshCw,
+  ScanSearch,
+} from "lucide-react";
 
 import { ConfirmHSDialog } from "@/components/hs/confirm-hs-dialog";
 import { DisambiguationQuestions } from "@/components/hs/disambiguation-questions";
 import { HSCandidateList } from "@/components/hs/hs-candidate-list";
 import { RoDTEPEligibilityPanel } from "@/components/hs/rodtep-eligibility-panel";
+import { WorkflowGateGuard } from "@/components/layout/workflow-gate-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,11 +38,19 @@ import type {
 export default function HSIntelligencePage() {
   const {
     activeShipment,
+    workflowGate,
     authUser,
     setHsCandidates,
     updateActiveShipmentFields,
     ingestShipmentRecord,
   } = useShipmentContext();
+  const [forceRegenerate, setForceRegenerate] = useState(false);
+
+  const stage3Unlocked = Boolean(
+    activeShipment &&
+      (workflowGate?.stages?.hs_intelligence?.unlocked ||
+        (activeShipment.doc_dna_passed && !activeShipment.doc_dna_stale))
+  );
 
   const [attributes, setAttributes] = useState<AttributeAnswers>(
     activeShipment?.classification_attributes ?? {}
@@ -136,11 +154,16 @@ export default function HSIntelligencePage() {
       return;
     }
 
+    if (!stage3Unlocked) {
+      return;
+    }
+
     setIsClassifying(true);
     setClassifyError(null);
     void api
       .classifyHs({
         shipment_id: activeShipment.shipment_id,
+        force_regenerate: forceRegenerate,
       })
       .then((res) => {
         if (cancelled) return;
@@ -181,10 +204,17 @@ export default function HSIntelligencePage() {
     };
   }, [
     activeShipment?.shipment_id,
+    activeShipment?.shipment_revision,
     activeShipment?.product_description,
+    stage3Unlocked,
+    forceRegenerate,
     JSON.stringify(activeShipment?.classification_attributes ?? {}),
     setHsCandidates,
   ]);
+
+  useEffect(() => {
+    setForceRegenerate(false);
+  }, [activeShipment?.shipment_id, activeShipment?.shipment_revision]);
 
   useEffect(() => {
     setRodtepResult(null);
@@ -238,31 +268,72 @@ export default function HSIntelligencePage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="blue" className="font-mono">
-              Step 02
-            </Badge>
+    <WorkflowGateGuard stage="hs_intelligence" allowNoShipment={false}>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="blue" className="font-mono">
+                Step 03
+              </Badge>
+              {classifyResult.hs_mode && (
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {classifyResult.hs_mode === "declared_verification"
+                    ? "Document-Declared Verification"
+                    : classifyResult.hs_mode === "multi_item"
+                    ? "Multi-Product Line Resolution"
+                    : "Catalogue-Backed Classification"}
+                </Badge>
+              )}
+            </div>
+            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+              HS Verification &amp; Classification
+            </h1>
+            <p className="max-w-3xl text-sm text-slate-400">
+              {classifyResult.hs_mode === "declared_verification"
+                ? "An HS code has already been identified in your uploaded documents. PRAMAAN verifies the declared code against the ITC-HS catalogue instead of generating a replacement."
+                : "Classify pending products against the ITC-HS master, resolve distinguishing attributes, and confirm your HS code to unlock downstream rules and incentives."}
+            </p>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-            HS Code Classification
-          </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
-            Review suggested 8-digit ITC-HS codes, resolve relevant product attributes,
-            and confirm your HS code to unlock rules
-            and incentive calculations.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/document-dna">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Document Check</span>
+              </Link>
+            </Button>
+            {activeShipment?.hs_confirmed ? (
+              <Button asChild variant="emerald" size="sm">
+                <Link href="/tradegraph">
+                  <span>Continue to Rules &amp; Markets</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" disabled>
+                <Lock className="h-3.5 w-3.5" />
+                <span>Continue to Rules &amp; Markets</span>
+              </Button>
+            )}
+          </div>
         </div>
 
-        <Button asChild variant="outline" size="sm">
-          <Link href="/intake">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Intake</span>
-          </Link>
-        </Button>
-      </div>
+        {activeShipment?.hs_revalidation_required && (
+          <Card className="border-amber-500/40 bg-[#091020]">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-amber-200">
+              <span>
+                Your confirmed HS code ({activeShipment.confirmed_hs8}) is not
+                yet declared in your active Commercial Invoice / Packing List.
+                Upload updated documents in Step 02 Document Check before final
+                approval.
+              </span>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/document-dna">Update &amp; Revalidate Docs</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
       <Card>
         <CardHeader>
@@ -322,25 +393,213 @@ export default function HSIntelligencePage() {
         </div>
       )}
 
+      {classifyResult.reassessment_warning && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-500/35 bg-[#091020] px-4 py-3 text-xs text-amber-200"
+        >
+          {classifyResult.reassessment_warning}
+        </div>
+      )}
+
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-6 xl:col-span-7">
-          <HSCandidateList
-            candidates={classifyResult.candidates}
-            selectedHs={selectedHs}
-            confirmedHs={activeShipment?.confirmed_hs8 ?? null}
-            explanation={classifyResult.explanation}
-            classificationStatus={classifyResult.classification_status}
-            whyThisHsCode={classifyResult.why_this_hs_code}
-            whyNotAlternatives={classifyResult.why_not_alternatives}
-            chapterLabel={classifyResult.chapter}
-            headingLabel={classifyResult.heading}
-            subheadingLabel={classifyResult.subheading}
-            relevantRules={classifyResult.relevant_classification_rules}
-            officialSources={classifyResult.official_source_references}
-            catalogueVersion={classifyResult.catalogue_version}
-            verificationResult={classifyResult.verification_result}
-            onSelect={setSelectedHs}
-          />
+          {classifyResult.hs_mode === "declared_verification" &&
+            classifyResult.declared_hs_info && (
+              <Card className="border-teal-500/35 bg-[#050912]">
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileCheck2 className="h-4 w-4 text-teal-400" />
+                      <CardTitle>
+                        {classifyResult.declared_hs_info.banner_label ??
+                          "HS Code Already Present in Documents"}
+                      </CardTitle>
+                    </div>
+                    <Badge
+                      variant={
+                        classifyResult.declared_hs_info.verification_status ===
+                        "VERIFIED"
+                          ? "emerald"
+                          : classifyResult.declared_hs_info.verification_status ===
+                            "REVIEW_REQUIRED"
+                          ? "amber"
+                          : "red"
+                      }
+                      className="font-mono"
+                    >
+                      {classifyResult.declared_hs_info.verification_status}
+                    </Badge>
+                  </div>
+                  <CardDescription>
+                    Verified against the Indian ITC-HS catalogue without running
+                    generative HS replacement.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 text-xs">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-border bg-[#020408] p-3">
+                      <p className="font-mono text-slate-500">Declared HS Code</p>
+                      <p className="mt-1 font-mono text-lg font-semibold text-[#60A5FA]">
+                        {classifyResult.declared_hs_info.hs_code}
+                      </p>
+                      <p className="mt-1 text-slate-300">
+                        {classifyResult.declared_hs_info.official_description ??
+                          "Not found in local ITC-HS master catalogue"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-[#020408] p-3 space-y-1">
+                      <p className="font-mono text-slate-500">Document Evidence</p>
+                      <p className="font-mono text-slate-200">
+                        Invoice:{" "}
+                        {classifyResult.declared_hs_info.invoice_hs_code ?? "Not stated"}
+                        {classifyResult.declared_hs_info.invoice_page
+                          ? ` (p.${classifyResult.declared_hs_info.invoice_page})`
+                          : ""}
+                      </p>
+                      <p className="font-mono text-slate-200">
+                        Packing List:{" "}
+                        {classifyResult.declared_hs_info.packing_list_hs_code ??
+                          "Not stated"}
+                        {classifyResult.declared_hs_info.packing_list_page
+                          ? ` (p.${classifyResult.declared_hs_info.packing_list_page})`
+                          : ""}
+                      </p>
+                      {classifyResult.declared_hs_info.source_document_names &&
+                        classifyResult.declared_hs_info.source_document_names.length >
+                          0 && (
+                          <p className="text-slate-400">
+                            Files:{" "}
+                            {classifyResult.declared_hs_info.source_document_names.join(
+                              ", "
+                            )}
+                          </p>
+                        )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Badge
+                      variant={
+                        classifyResult.declared_hs_info.catalogue_valid
+                          ? "emerald"
+                          : "red"
+                      }
+                      className="font-mono"
+                    >
+                      {classifyResult.declared_hs_info.catalogue_valid
+                        ? "Catalogue Valid"
+                        : "Invalid Catalogue Entry"}
+                    </Badge>
+                    <Badge
+                      variant={
+                        classifyResult.declared_hs_info.product_compatible
+                          ? "emerald"
+                          : "amber"
+                      }
+                      className="font-mono"
+                    >
+                      {classifyResult.declared_hs_info.product_compatible
+                        ? "Product Compatible"
+                        : "Compatibility Review Needed"}
+                    </Badge>
+                  </div>
+
+                  {classifyResult.declared_hs_info.compatibility_reasons &&
+                    classifyResult.declared_hs_info.compatibility_reasons.length > 0 && (
+                      <ul className="list-disc space-y-1 pl-5 text-slate-300">
+                        {classifyResult.declared_hs_info.compatibility_reasons.map(
+                          (reason, i) => (
+                            <li key={i}>{reason}</li>
+                          )
+                        )}
+                      </ul>
+                    )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                    <span className="text-slate-400">
+                      Confirm on the right if verified, or request reassessment if
+                      you suspect the declared HS is incorrect.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setForceRegenerate(true)}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Request AI Reassessment</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+          {classifyResult.hs_mode === "multi_item" &&
+            classifyResult.line_item_classifications &&
+            classifyResult.line_item_classifications.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Per-Product HS Resolution</CardTitle>
+                  <CardDescription>
+                    Each line item is evaluated independently without applying one
+                    HS code to unrelated products.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  {classifyResult.line_item_classifications.map((item, idx) => (
+                    <div
+                      key={`${item.item_no ?? idx}-${item.description}`}
+                      className="rounded-lg border border-border bg-[#020408] p-3 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-slate-100">
+                          Item {item.item_no ?? idx + 1}: {item.description}
+                        </span>
+                        <Badge
+                          variant={
+                            item.mode === "declared_verification"
+                              ? "emerald"
+                              : "blue"
+                          }
+                          className="font-mono text-[10px]"
+                        >
+                          {item.mode === "declared_verification"
+                            ? `Declared (${item.declared_hs?.hs_code ?? ""})`
+                            : "AI Classified"}
+                        </Badge>
+                      </div>
+                      <p className="text-slate-400">
+                        Status: {item.status} · Top match:{" "}
+                        {item.candidates[0]
+                          ? `${item.candidates[0].hs_code} — ${item.candidates[0].description}`
+                          : "Pending"}
+                      </p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+          {classifyResult.hs_mode !== "declared_verification" && (
+            <HSCandidateList
+              candidates={classifyResult.candidates}
+              selectedHs={selectedHs}
+              confirmedHs={activeShipment?.confirmed_hs8 ?? null}
+              explanation={classifyResult.explanation}
+              classificationStatus={classifyResult.classification_status}
+              whyThisHsCode={classifyResult.why_this_hs_code}
+              whyNotAlternatives={classifyResult.why_not_alternatives}
+              chapterLabel={classifyResult.chapter}
+              headingLabel={classifyResult.heading}
+              subheadingLabel={classifyResult.subheading}
+              relevantRules={classifyResult.relevant_classification_rules}
+              officialSources={classifyResult.official_source_references}
+              catalogueVersion={classifyResult.catalogue_version}
+              verificationResult={classifyResult.verification_result}
+              onSelect={setSelectedHs}
+            />
+          )}
         </div>
 
         <div className="space-y-6 xl:col-span-5">
@@ -374,6 +633,7 @@ export default function HSIntelligencePage() {
         error={rodtepError}
         result={rodtepResult}
       />
-    </div>
+      </div>
+    </WorkflowGateGuard>
   );
 }

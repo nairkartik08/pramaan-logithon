@@ -68,14 +68,24 @@ export function MissingFieldsForm({
     setSaveSuccess(false);
 
     const patch: ShipmentUpdate = {};
-    for (const field of requiredFields) {
+    for (const field of visibleFields) {
       const current = shipment[field.field as keyof ShipmentTwin];
       const currentValue = current == null ? "" : String(current);
       const nextValue = (values[field.field] ?? "").trim();
       if (nextValue === currentValue) continue;
-      Object.assign(patch, {
-        [field.field]: nextValue || null,
-      });
+      if (field.kind === "number") {
+        if (!nextValue) continue;
+        const num = Number(nextValue);
+        if (!Number.isFinite(num) || num < 0) {
+          setSaveError(`${field.label} must be a non-negative number.`);
+          return;
+        }
+        Object.assign(patch, { [field.field]: num });
+      } else {
+        Object.assign(patch, {
+          [field.field]: nextValue || null,
+        });
+      }
     }
     if ("iec_code" in patch && cleanedIec) patch.iec_code = cleanedIec;
     if (Object.keys(patch).length === 0) {
@@ -96,6 +106,16 @@ export function MissingFieldsForm({
     }
   }
 
+  const coreComplianceFields = new Set([
+    "exporter_name",
+    "iec_code",
+    "exporter_type",
+    "gst_route",
+    "input_sourcing",
+  ]);
+  const visibleFields = requiredFields.filter(
+    (f) => coreComplianceFields.has(f.field) || missingSet.has(f.field)
+  );
   const missingCount = missingFields.length;
 
   return (
@@ -126,8 +146,8 @@ export function MissingFieldsForm({
           )}
         </div>
         <CardDescription>
-          Provide any missing exporter details (category, IEC code, GST route,
-          and input sourcing) needed before final approval.
+          Complete all required exporter, compliance, and missing document
+          fields before proceeding to Document Check.
         </CardDescription>
       </CardHeader>
 
@@ -139,7 +159,7 @@ export function MissingFieldsForm({
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {requiredFields.map((slot) => (
+            {visibleFields.map((slot) => (
               <div
                 key={slot.field}
                 className="space-y-2 rounded-lg border border-border bg-[#020408] p-4"
@@ -188,7 +208,15 @@ export function MissingFieldsForm({
                 ) : (
                   <input
                     id={`slot-${slot.field}`}
-                    type="text"
+                    type={
+                      slot.kind === "number"
+                        ? "number"
+                        : slot.kind === "date"
+                        ? "date"
+                        : "text"
+                    }
+                    step={slot.kind === "number" ? "any" : undefined}
+                    min={slot.kind === "number" ? "0" : undefined}
                     maxLength={slot.field === "iec_code" ? 10 : 200}
                     value={values[slot.field] ?? ""}
                     onChange={(e) =>

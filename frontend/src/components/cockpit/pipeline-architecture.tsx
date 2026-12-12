@@ -25,18 +25,60 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import type { PassportResponse } from "@/types/pramaan";
+import type { PassportResponse, WorkflowStageInfo } from "@/types/pramaan";
 
 interface PipelineArchitectureProps {
   livePassport: PassportResponse | null;
 }
 
+function StageStatusBadge({
+  info,
+  fallback,
+}: {
+  info?: WorkflowStageInfo;
+  fallback: { label: string; variant: "emerald" | "amber" | "blue" | "red" | "outline" };
+}) {
+  if (!info) {
+    return (
+      <Badge variant={fallback.variant} className="font-mono">
+        {fallback.label}
+      </Badge>
+    );
+  }
+  const map: Record<
+    WorkflowStageInfo["status"],
+    { label: string; variant: "emerald" | "amber" | "blue" | "red" | "outline" }
+  > = {
+    not_started: { label: "Not Started", variant: "outline" },
+    in_progress: { label: "In Progress", variant: "blue" },
+    completed: { label: "Completed", variant: "emerald" },
+    locked: { label: "Locked", variant: "amber" },
+    correction_required: { label: "Correction Required", variant: "red" },
+    review_required: { label: "Review Required", variant: "amber" },
+    stale: { label: "Stale · Revalidate", variant: "amber" },
+  };
+  const cfg = map[info.status] ?? fallback;
+  return (
+    <Badge variant={cfg.variant} className="font-mono">
+      {info.status === "completed" && <CheckCircle2 className="h-3 w-3" />}
+      {info.status === "locked" && <Lock className="h-3 w-3" />}
+      <span>{cfg.label}</span>
+    </Badge>
+  );
+}
+
 export function PipelineArchitecture({
   livePassport,
 }: PipelineArchitectureProps) {
-  const { activeShipment, missingFields, sessionAlerts } = useShipmentContext();
+  const { activeShipment, missingFields, workflowGate, sessionAlerts } =
+    useShipmentContext();
+  const stages = workflowGate?.stages;
   const hsConfirmed = Boolean(
     activeShipment?.hs_confirmed && activeShipment?.confirmed_hs8
+  );
+  const docPassed = Boolean(
+    stages?.document_dna?.status === "completed" ||
+      (activeShipment?.doc_dna_passed && !activeShipment?.doc_dna_stale)
   );
 
   return (
@@ -44,23 +86,23 @@ export function PipelineArchitecture({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-xs text-[#60A5FA]">
-            7-Step Export Workflow
+            7-Step Document-First Export Workflow
           </p>
           <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[#F8FAFC]">
             Workspace Guide
           </h2>
         </div>
         <p className="text-xs text-slate-400">
-          Complete steps 1 and 2 first, then review rules, incentives, documents,
-          and final sign-off.
+          Complete Step 01 (Intake), Step 02 (Document Check), and Step 03 (HS
+          Code Gate) sequentially before downstream rules and export filing.
         </p>
       </div>
 
-      {/* Step 1 & 2: Setup & HS Code Confirmation */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Step 01, Step 02 & Step 03: Intake -> Document DNA -> HS Gate */}
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
                   <FileUp className="h-4 w-4" strokeWidth={1.5} />
@@ -72,26 +114,26 @@ export function PipelineArchitecture({
                   <CardTitle className="text-base">Shipment Intake</CardTitle>
                 </div>
               </div>
-              {activeShipment ? (
-                missingFields.length > 0 ? (
-                  <Badge variant="amber">
-                    {missingFields.length} detail(s) needed
-                  </Badge>
-                ) : (
-                  <Badge variant="emerald">Ready</Badge>
-                )
-              ) : (
-                <Badge variant="outline">Start Here</Badge>
-              )}
+              <StageStatusBadge
+                info={stages?.intake}
+                fallback={
+                  activeShipment
+                    ? missingFields.length > 0
+                      ? { label: `${missingFields.length} needed`, variant: "amber" }
+                      : { label: "In Progress", variant: "blue" }
+                    : { label: "Not Started", variant: "outline" }
+                }
+              />
             </div>
             <CardDescription>
-              Describe your shipment or upload your Commercial Invoice and
-              Packing List to extract exporter and product details.
+              Upload your Commercial Invoice &amp; Packing List (shipment text
+              optional), extract fields, and complete mandatory exporter
+              details.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
             <span className="text-xs text-slate-400">
-              Extracts quantities, values &amp; compliance details
+              Both mandatory docs + required fields
             </span>
             <Button asChild size="sm" variant="outline">
               <Link href="/intake">
@@ -102,48 +144,78 @@ export function PipelineArchitecture({
           </CardContent>
         </Card>
 
-        <Card
-          className={
-            hsConfirmed ? "border-teal-500/30" : "border-amber-500/30"
-          }
-        >
+        <Card className={docPassed ? "border-teal-500/30" : "border-amber-500/30"}>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                  <FileCheck2 className="h-4 w-4" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <p className="font-mono text-xs text-slate-500">
+                    Step 02 · Mandatory Validation
+                  </p>
+                  <CardTitle className="text-base">Document Check</CardTitle>
+                </div>
+              </div>
+              <StageStatusBadge
+                info={stages?.document_dna}
+                fallback={{ label: "Locked", variant: "amber" }}
+              />
+            </div>
+            <CardDescription>
+              3-way cross-check across Commercial Invoice, Packing List, and
+              Shipment Twin. Blocking mismatches halt progression.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between border-t border-border pt-4">
+            <span className="text-xs text-slate-400">
+              Unlocks Step 03 HS Intelligence
+            </span>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/document-dna">
+                <span>Open Check</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className={hsConfirmed ? "border-teal-500/30" : "border-amber-500/30"}>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
                   <ScanSearch className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
                   <p className="font-mono text-xs text-slate-500">
-                    Step 02 · Required Gate
+                    Step 03 · Tariff Gate
                   </p>
                   <CardTitle className="text-base">HS Code Gate</CardTitle>
                 </div>
               </div>
-              {hsConfirmed ? (
-                <Badge variant="emerald" className="font-mono">
-                  <CheckCircle2 className="h-3 w-3" />
-                  HS {activeShipment?.confirmed_hs8}
-                </Badge>
-              ) : (
-                <Badge variant="amber">
-                  <Lock className="h-3 w-3" />
-                  Needs Confirmation
-                </Badge>
-              )}
+              <StageStatusBadge
+                info={stages?.hs_intelligence}
+                fallback={
+                  hsConfirmed
+                    ? { label: `HS ${activeShipment?.confirmed_hs8}`, variant: "emerald" }
+                    : { label: "Locked", variant: "amber" }
+                }
+              />
             </div>
             <CardDescription>
-              Review the suggested ITC-HS codes, answer relevant product
-              questions, and confirm your code before running checks.
+              Verifies HS codes already declared on your documents or classifies
+              pending items against ITC-HS before confirming.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
             <span className="text-xs text-slate-400">
-              Unlocks rules, incentives &amp; export filing
+              Unlocks Rules, Benefits &amp; Export
             </span>
             <Button asChild size="sm" variant="outline">
               <Link href="/hs-intelligence">
-                <span>Confirm HS</span>
+                <span>Verify / Confirm HS</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -151,27 +223,32 @@ export function PipelineArchitecture({
         </Card>
       </div>
 
-      {/* Steps 3, 4 & 5: Rules, Incentives & Document Checks */}
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Steps 04 & 05: Rules & Incentives */}
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
                   <GitBranch className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
                   <p className="font-mono text-xs text-slate-500">
-                    Step 03 · Compliance
+                    Step 04 · Compliance
                   </p>
                   <CardTitle className="text-base">
                     Rules &amp; Markets
                   </CardTitle>
                 </div>
               </div>
-              <Badge variant={hsConfirmed ? "blue" : "amber"}>
-                {hsConfirmed ? "Ready" : "Needs HS"}
-              </Badge>
+              <StageStatusBadge
+                info={stages?.tradegraph}
+                fallback={
+                  hsConfirmed
+                    ? { label: "Ready", variant: "blue" }
+                    : { label: "Locked", variant: "amber" }
+                }
+              />
             </div>
             <CardDescription>
               Check active export policies for your shipment date and compare
@@ -193,23 +270,28 @@ export function PipelineArchitecture({
 
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
                   <Calculator className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
                   <p className="font-mono text-xs text-slate-500">
-                    Step 04 · Incentives
+                    Step 05 · Incentives
                   </p>
                   <CardTitle className="text-base">
                     Incentive Calculator
                   </CardTitle>
                 </div>
               </div>
-              <Badge variant={hsConfirmed ? "blue" : "amber"}>
-                {hsConfirmed ? "Ready" : "Needs HS"}
-              </Badge>
+              <StageStatusBadge
+                info={stages?.benefitiq}
+                fallback={
+                  hsConfirmed
+                    ? { label: "Ready", variant: "blue" }
+                    : { label: "Locked", variant: "amber" }
+                }
+              />
             </div>
             <CardDescription>
               Calculate eligible RoSCTL, RoDTEP, and Duty Drawback payouts with
@@ -228,45 +310,9 @@ export function PipelineArchitecture({
             </Button>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
-                  <FileCheck2 className="h-4 w-4" strokeWidth={1.5} />
-                </div>
-                <div>
-                  <p className="font-mono text-xs text-slate-500">
-                    Step 05 · Verification
-                  </p>
-                  <CardTitle className="text-base">
-                    Document Check
-                  </CardTitle>
-                </div>
-              </div>
-              <Badge variant="emerald">Ready</Badge>
-            </div>
-            <CardDescription>
-              Cross-check your Commercial Invoice against your Packing List,
-              fix mismatches in a safe draft, and review hold risk.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
-              8 pairwise checks &amp; draft fixes
-            </span>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/document-dna">
-                <span>Open</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
       </div>
 
-      {/* Steps 6 & 7: Policy Updates & Final Approval */}
+      {/* Steps 06 & 07: Policy Updates & Final Approval */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
@@ -334,9 +380,14 @@ export function PipelineArchitecture({
                   {livePassport.approval_status}
                 </Badge>
               ) : (
-                <Badge variant={hsConfirmed ? "blue" : "amber"}>
-                  {hsConfirmed ? "Ready for Review" : "Needs HS"}
-                </Badge>
+                <StageStatusBadge
+                  info={stages?.passport}
+                  fallback={
+                    hsConfirmed
+                      ? { label: "Ready for Review", variant: "blue" }
+                      : { label: "Locked", variant: "amber" }
+                  }
+                />
               )}
             </div>
             <CardDescription>

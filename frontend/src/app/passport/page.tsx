@@ -7,6 +7,7 @@ import { ArrowLeft, RefreshCw } from "lucide-react";
 import { ApprovalGatePanel } from "@/components/passport/approval-gate-panel";
 import { LiveImpexExportPanel } from "@/components/passport/live-impex-export-panel";
 import { PassportSummaryCards } from "@/components/passport/passport-summary-cards";
+import { WorkflowGateGuard } from "@/components/layout/workflow-gate-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -216,8 +217,9 @@ export default function PassportPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <WorkflowGateGuard stage="benefitiq">
+      <div className="space-y-6">
+        {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -327,6 +329,7 @@ export default function PassportPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+      </div>
+    </WorkflowGateGuard>
   );
 }

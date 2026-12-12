@@ -17,9 +17,11 @@ import {
 import { formatInr } from "@/lib/utils";
 import type {
   ExtractionConflict,
+  FieldResolutionEntry,
   HSCandidate,
   RequiredFieldDefinition,
   ShipmentTwin,
+  WorkflowStatusReport,
 } from "@/types/pramaan";
 
 interface ShipmentSummaryProps {
@@ -31,6 +33,8 @@ interface ShipmentSummaryProps {
   missingFields: string[];
   requiredFields: RequiredFieldDefinition[];
   mandatoryDocsReady?: boolean;
+  workflowGate?: WorkflowStatusReport | null;
+  multiSourceFields?: Record<string, FieldResolutionEntry>;
   onConfirmInferredOriginCountry?: () => Promise<void>;
 }
 
@@ -43,6 +47,8 @@ export function ShipmentSummary({
   missingFields,
   requiredFields,
   mandatoryDocsReady = false,
+  workflowGate = null,
+  multiSourceFields = {},
   onConfirmInferredOriginCountry,
 }: ShipmentSummaryProps) {
   const router = useRouter();
@@ -67,8 +73,11 @@ export function ShipmentSummary({
       )
   );
 
-  const intakeComplete =
-    missingComplianceFields.length === 0 && mandatoryDocsReady;
+  const intakeComplete = workflowGate
+    ? Boolean(workflowGate.stages?.document_dna?.unlocked)
+    : missingComplianceFields.length === 0 && mandatoryDocsReady;
+  const intakeBlockingReasons =
+    workflowGate?.stages?.intake?.blocking_reasons ?? [];
 
   function handleContinueToDocumentDna() {
     if (!intakeComplete) return;
@@ -397,55 +406,62 @@ export function ShipmentSummary({
           </div>
         )}
 
-        {/* Initial HS Candidates Preview */}
+        {/* Document-Declared vs Pending HS Notice (Step 03 Gate) */}
         <div className="rounded-lg border border-border bg-[#020408] p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Lock className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.5} />
               <p className="font-mono text-xs font-medium text-slate-200">
-                Suggested HS Codes (Confirmation Required)
+                Tariff Classification (Resolved in Step 03 · HS Code Gate)
               </p>
             </div>
-            <Badge variant="amber" className="font-mono">
-              {shipment.confirmed_hs8 ? `Confirmed: ${shipment.confirmed_hs8}` : "Pending Confirmation"}
+            <Badge
+              variant={
+                shipment.hs_confirmed
+                  ? "emerald"
+                  : shipment.hs_code
+                  ? "blue"
+                  : "amber"
+              }
+              className="font-mono"
+            >
+              {shipment.confirmed_hs8
+                ? `Confirmed: ${shipment.confirmed_hs8}`
+                : shipment.hs_code
+                ? `Document HS: ${shipment.hs_code}`
+                : "Pending Step 03"}
             </Badge>
           </div>
-
-          {hsCandidates.length > 0 ? (
-            <div className="space-y-2">
-              {hsCandidates.map((cand) => (
-                <div
-                  key={cand.hs_code}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#050912] px-3 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-mono text-xs font-semibold text-[#60A5FA] tabular-nums">
-                      {cand.hs_code}
-                    </span>
-                    <span className="ml-2 text-xs text-slate-300">
-                      {cand.description}
-                    </span>
-                  </div>
-                  <Badge variant="outline" className="font-mono">
-                    Catalog candidate
+          <p className="text-xs text-slate-400">
+            {shipment.hs_code
+              ? `HS code ${shipment.hs_code} was found in your shipment input/documents. It will be verified against ITC-HS in Step 03 after Document Check passes.`
+              : "HS classification is unlocked in Step 03 once both documents are uploaded and pass Document Check."}
+          </p>
+          {Object.keys(multiSourceFields).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {Object.values(multiSourceFields)
+                .filter((entry) => entry.resolution_status === "CONFLICT" || entry.resolution_status === "EXTRACTION_REVIEW_REQUIRED")
+                .map((entry) => (
+                  <Badge key={entry.field} variant="amber" className="font-mono text-[10px]">
+                    {entry.field.replace(/_/g, " ")}: {entry.resolution_status}
                   </Badge>
-                </div>
-              ))}
+                ))}
             </div>
-          ) : (
-            <p className="text-xs text-slate-400">
-              Open HS Code Gate next to classify and confirm your product&apos;s
-              HS code.
-            </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="text-xs text-slate-400">
-            {intakeComplete
-              ? "Shipment Intake is complete. Proceed to Document DNA for invoice and packing list reconciliation."
-              : "Complete all missing compliance details and upload both mandatory PDFs (Commercial Invoice & Packing List) to unlock Document DNA."}
-          </p>
+          <div className="space-y-1 text-xs text-slate-400">
+            <p>
+              {intakeComplete
+                ? "All required fields and mandatory documents are ready. Continue to Document Check."
+                : intakeBlockingReasons.length > 0
+                ? intakeBlockingReasons.join(" ")
+                : !mandatoryDocsReady
+                ? "Upload all 8 mandatory documents to continue."
+                : "Complete all required shipment fields before continuing to Document Check."}
+            </p>
+          </div>
           <Button
             type="button"
             variant={intakeComplete ? "emerald" : "outline"}
@@ -453,7 +469,7 @@ export function ShipmentSummary({
             onClick={handleContinueToDocumentDna}
           >
             {!intakeComplete && <Lock className="h-3.5 w-3.5" />}
-            <span>Continue to Document DNA</span>
+            <span>Continue to Document Check</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>

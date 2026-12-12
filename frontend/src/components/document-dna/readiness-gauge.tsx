@@ -27,21 +27,19 @@ export function ReadinessGauge({
   onApplyFixes,
   onResetDraft,
 }: ReadinessGaugeProps) {
-  const isReady = result.status === "READY FOR APPROVAL";
+  const isReady =
+    result.review_status === "DOCUMENT_CONSISTENCY_PASSED" ||
+    (!result.review_status && result.status === "READY FOR APPROVAL");
   const pct = Math.min(100, Math.max(0, result.readiness_score));
+  const displayStatus = result.review_status ?? result.status;
+  const counts = result.summary_counts;
 
   return (
-    <Card
-      className={
-        isReady
-          ? "border-teal-500/30"
-          : "border-amber-500/30"
-      }
-    >
+    <Card className={isReady ? "border-teal-500/30" : "border-amber-500/30"}>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Document Readiness Score</CardTitle>
+            <CardTitle>Document Readiness &amp; Consistency</CardTitle>
             <Badge
               variant={isReady ? "emerald" : "amber"}
               className="font-mono"
@@ -51,12 +49,11 @@ export function ReadinessGauge({
               ) : (
                 <AlertTriangle className="h-3 w-3" strokeWidth={1.5} />
               )}
-              {result.status}
+              {displayStatus}
             </Badge>
           </div>
           <CardDescription>
-            Weighted score across compliance, document completeness, data
-            consistency, and claim accuracy.
+            Independent Commercial Invoice, Packing List, and Shipment Digital Twin verification. Document consistency is distinct from final approval.
           </CardDescription>
         </div>
 
@@ -64,7 +61,7 @@ export function ReadinessGauge({
           {!result.passed && (
             <Button type="button" variant="cobalt" onClick={onApplyFixes}>
               <Wand2 className="h-4 w-4" strokeWidth={1.5} />
-              <span>Apply One-Click Fixes</span>
+              <span>Preview Safe Draft Fixes</span>
             </Button>
           )}
           {reconciled && (
@@ -87,12 +84,23 @@ export function ReadinessGauge({
           </div>
           <div className="flex flex-wrap gap-2 font-mono text-xs">
             <Badge variant="red">
-              {result.high_severity_count} HIGH Severity
+              {result.high_severity_count} CRITICAL / HIGH
             </Badge>
             <Badge variant="amber">
-              {result.med_severity_count} MED Severity
+              {result.med_severity_count} MEDIUM
             </Badge>
-            <Badge variant="outline">{result.checks_run} Checks Run</Badge>
+            {counts && (
+              <>
+                <Badge variant="emerald">{counts.matched} MATCH</Badge>
+                {counts.sanity_fail > 0 && (
+                  <Badge variant="red">{counts.sanity_fail} SANITY FAIL</Badge>
+                )}
+                {counts.missing_required > 0 && (
+                  <Badge variant="amber">{counts.missing_required} MISSING</Badge>
+                )}
+              </>
+            )}
+            <Badge variant="outline">{result.checks_run} Rules Run</Badge>
           </div>
         </div>
 
@@ -109,33 +117,25 @@ export function ReadinessGauge({
         {/* 35 / 25 / 25 / 15 Sub-Scores */}
         <div className="grid gap-3 pt-1 sm:grid-cols-4">
           <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-400">
-              Compliance (35%)
-            </p>
+            <p className="font-mono text-xs text-slate-400">Compliance (35%)</p>
             <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.compliance} / 100
             </p>
           </div>
           <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-400">
-              Documents (25%)
-            </p>
+            <p className="font-mono text-xs text-slate-400">Documents (25%)</p>
             <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.documents} / 100
             </p>
           </div>
           <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-400">
-              Consistency (25%)
-            </p>
+            <p className="font-mono text-xs text-slate-400">Consistency (25%)</p>
             <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.consistency} / 100
             </p>
           </div>
           <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-400">
-              Claims (15%)
-            </p>
+            <p className="font-mono text-xs text-slate-400">Claims (15%)</p>
             <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
               {result.subScores.claims} / 100
             </p>

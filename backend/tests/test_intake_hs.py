@@ -707,7 +707,7 @@ def test_scanned_pdf_is_not_misreported_as_ocr_supported():
     )
     assert response.status_code == 200
     assert any(
-        "OCR is not enabled" in warning
+        "no readable text" in warning.lower() or "ocr" in warning.lower()
         for warning in response.json()["shipment"]["extraction_warnings"]
     )
 

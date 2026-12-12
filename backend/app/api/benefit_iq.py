@@ -8,7 +8,8 @@ from app.auth import AuthUser, get_current_user
 from app.database import get_connection
 from app.schemas import BenefitIQResult, ShipmentTwin
 from app.services.benefit_iq import evaluate_benefits, run_what_if
-from app.services.intake_hs import authorize_shipment_access
+from app.services.intake_hs import _hydrate_twin_documents, authorize_shipment_access
+from app.services.workflow_gate import WorkflowBlockedError, require_workflow_stage
 
 router = APIRouter()
 
@@ -55,12 +56,18 @@ def evaluate_shipment_endpoint(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Shipment not found")
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(row["twin_json"]))
     finally:
         conn.close()
 
-    if not twin.hs_confirmed or not twin.confirmed_hs8:
-        raise HTTPException(status_code=400, detail="HS code must be confirmed before BenefitIQ evaluation")
+    try:
+        require_workflow_stage(
+            twin,
+            required_stage="benefitiq",
+            requested_operation="BenefitIQ incentive calculation",
+        )
+    except WorkflowBlockedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
 
     exporter_category: Optional[str] = None
     if twin.input_sourcing == "Imported / AA":

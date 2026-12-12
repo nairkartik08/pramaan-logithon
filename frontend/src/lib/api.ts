@@ -32,20 +32,27 @@ import type {
   ShipmentUpdate,
   TradeGraphResponse,
   WhatIfRequest,
+  WorkflowStatusReport,
 } from "@/types/pramaan";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class ApiError extends Error {
   status: number;
   detail: string;
+  structuredDetail?: Record<string, unknown>;
 
-  constructor(status: number, detail: string) {
+  constructor(
+    status: number,
+    detail: string,
+    structuredDetail?: Record<string, unknown>
+  ) {
     super(`API Error ${status}: ${detail}`);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.structuredDetail = structuredDetail;
   }
 }
 
@@ -105,6 +112,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
     if (!response.ok) {
       let detail = response.statusText || "Request failed";
+      let structuredDetail: Record<string, unknown> | undefined;
       try {
         const errBody = (await response.json()) as { detail?: unknown };
         if (typeof errBody.detail === "string") {
@@ -130,6 +138,14 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
             })
             .filter(Boolean);
           if (messages.length > 0) detail = messages.join("; ");
+        } else if (errBody.detail && typeof errBody.detail === "object") {
+          structuredDetail = errBody.detail as Record<string, unknown>;
+          const rec = structuredDetail;
+          detail =
+            (typeof rec.recommended_next_action === "string" &&
+              rec.recommended_next_action) ||
+            (typeof rec.message === "string" && rec.message) ||
+            JSON.stringify(errBody.detail);
         } else if (errBody.detail !== undefined) {
           detail = JSON.stringify(errBody.detail);
         }
@@ -141,7 +157,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
           );
         }
       }
-      throw new ApiError(response.status, detail);
+      throw new ApiError(response.status, detail, structuredDetail);
     }
 
     try {
@@ -158,6 +174,18 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   } finally {
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener("abort", abortFromCaller);
+  }
+}
+
+function appendFilesToFormData(
+  formData: FormData,
+  field: string,
+  value?: File | File[]
+) {
+  if (!value) return;
+  const list = Array.isArray(value) ? value : [value];
+  for (const file of list) {
+    formData.append(field, file);
   }
 }
 
@@ -193,38 +221,54 @@ export const api = {
   parseIntake(params: {
     prompt?: string;
     shipmentDate?: string;
+    allowEmptyDraft?: boolean;
     commercialInvoice?: File;
     packingList?: File;
-    buyerPo?: File;
-    certificateOfOrigin?: File;
-    supplierInvoice?: File;
+    buyerPo?: File | File[];
+    supplierInvoice?: File | File[];
+    productionTechnicalSpecification?: File | File[];
+    manufacturerDeclaration?: File | File[];
+    billOfLading?: File | File[];
+    countryOfOriginMarkingEvidence?: File | File[];
+    certificateOfOrigin?: File | File[];
     file?: File;
   }): Promise<IntakeResponse> {
     const formData = new FormData();
-    if (params.prompt) {
-      formData.append("prompt", params.prompt);
+    if (params.prompt?.trim()) {
+      formData.append("prompt", params.prompt.trim());
     }
     if (params.shipmentDate) {
       formData.append("shipment_date", params.shipmentDate);
     }
-    if (params.commercialInvoice) {
-      formData.append("commercial_invoice", params.commercialInvoice);
+    if (params.allowEmptyDraft) {
+      formData.append("allow_empty_draft", "true");
     }
-    if (params.packingList) {
-      formData.append("packing_list", params.packingList);
-    }
-    if (params.buyerPo) {
-      formData.append("buyer_po", params.buyerPo);
-    }
-    if (params.certificateOfOrigin) {
-      formData.append("certificate_of_origin", params.certificateOfOrigin);
-    }
-    if (params.supplierInvoice) {
-      formData.append("supplier_invoice", params.supplierInvoice);
-    }
-    if (params.file) {
-      formData.append("file", params.file);
-    }
+    appendFilesToFormData(formData, "commercial_invoice", params.commercialInvoice);
+    appendFilesToFormData(formData, "packing_list", params.packingList);
+    appendFilesToFormData(formData, "buyer_po", params.buyerPo);
+    appendFilesToFormData(formData, "supplier_invoice", params.supplierInvoice);
+    appendFilesToFormData(
+      formData,
+      "production_technical_specification",
+      params.productionTechnicalSpecification
+    );
+    appendFilesToFormData(
+      formData,
+      "manufacturer_declaration",
+      params.manufacturerDeclaration
+    );
+    appendFilesToFormData(formData, "bill_of_lading", params.billOfLading);
+    appendFilesToFormData(
+      formData,
+      "country_of_origin_marking_evidence",
+      params.countryOfOriginMarkingEvidence
+    );
+    appendFilesToFormData(
+      formData,
+      "certificate_of_origin",
+      params.certificateOfOrigin
+    );
+    appendFilesToFormData(formData, "file", params.file);
     const token =
       typeof window === "undefined"
         ? null
@@ -242,30 +286,52 @@ export const api = {
     shipmentId: string,
     params: {
       prompt?: string;
+      replaceExisting?: boolean;
+      replaceDocumentId?: string;
       commercialInvoice?: File;
       packingList?: File;
-      buyerPo?: File;
-      certificateOfOrigin?: File;
-      supplierInvoice?: File;
+      buyerPo?: File | File[];
+      supplierInvoice?: File | File[];
+      productionTechnicalSpecification?: File | File[];
+      manufacturerDeclaration?: File | File[];
+      billOfLading?: File | File[];
+      countryOfOriginMarkingEvidence?: File | File[];
+      certificateOfOrigin?: File | File[];
     }
   ): Promise<ShipmentRecordResponse> {
     const formData = new FormData();
     if (params.prompt?.trim()) formData.append("prompt", params.prompt.trim());
-    if (params.commercialInvoice) {
-      formData.append("commercial_invoice", params.commercialInvoice);
+    if (params.replaceExisting) {
+      formData.append("replace_existing", "true");
     }
-    if (params.packingList) {
-      formData.append("packing_list", params.packingList);
+    if (params.replaceDocumentId) {
+      formData.append("replace_document_id", params.replaceDocumentId);
     }
-    if (params.buyerPo) {
-      formData.append("buyer_po", params.buyerPo);
-    }
-    if (params.certificateOfOrigin) {
-      formData.append("certificate_of_origin", params.certificateOfOrigin);
-    }
-    if (params.supplierInvoice) {
-      formData.append("supplier_invoice", params.supplierInvoice);
-    }
+    appendFilesToFormData(formData, "commercial_invoice", params.commercialInvoice);
+    appendFilesToFormData(formData, "packing_list", params.packingList);
+    appendFilesToFormData(formData, "buyer_po", params.buyerPo);
+    appendFilesToFormData(formData, "supplier_invoice", params.supplierInvoice);
+    appendFilesToFormData(
+      formData,
+      "production_technical_specification",
+      params.productionTechnicalSpecification
+    );
+    appendFilesToFormData(
+      formData,
+      "manufacturer_declaration",
+      params.manufacturerDeclaration
+    );
+    appendFilesToFormData(formData, "bill_of_lading", params.billOfLading);
+    appendFilesToFormData(
+      formData,
+      "country_of_origin_marking_evidence",
+      params.countryOfOriginMarkingEvidence
+    );
+    appendFilesToFormData(
+      formData,
+      "certificate_of_origin",
+      params.certificateOfOrigin
+    );
     return requestJson<ShipmentRecordResponse>(
       `/api/v1/intake/${encodeURIComponent(shipmentId)}/documents`,
       {
@@ -273,6 +339,26 @@ export const api = {
         headers: requiredAuthHeaders(),
         body: formData,
       }
+    );
+  },
+
+  async downloadShipmentDocument(
+    shipmentId: string,
+    documentId: string
+  ): Promise<{ blob: Blob; contentType: string }> {
+    const url = `${getApiBaseUrl()}/api/v1/intake/${encodeURIComponent(shipmentId)}/documents/${encodeURIComponent(documentId)}/download`;
+    const response = await fetch(url, { headers: requiredAuthHeaders() });
+    if (!response.ok) {
+      throw new ApiError(response.status, response.statusText || "Download failed");
+    }
+    const contentType = response.headers.get("content-type") || "application/octet-stream";
+    return { blob: await response.blob(), contentType };
+  },
+
+  getShipmentWorkflow(shipmentId: string): Promise<WorkflowStatusReport> {
+    return requestJson<WorkflowStatusReport>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}/workflow`,
+      { headers: requiredAuthHeaders() }
     );
   },
 
@@ -420,26 +506,63 @@ export const api = {
     });
   },
 
+  analyzeShipmentDocuments(shipmentId: string): Promise<DocDnaCheckResponse> {
+    return requestJson<DocDnaCheckResponse>(
+      `/api/v1/documents/analyze/${encodeURIComponent(shipmentId)}`,
+      {
+        method: "POST",
+        headers: requiredAuthHeaders(),
+      }
+    );
+  },
+
   checkDocuments(
     invoice: DocumentPayload,
-    packingList: DocumentPayload
+    packingList: DocumentPayload,
+    shipmentId?: string | null
   ): Promise<DocDnaCheckResponse> {
+    const token =
+      typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem("pramaan.auth.token");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
     return requestJson<DocDnaCheckResponse>("/api/v1/documents/check", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invoice, packing_list: packingList }),
+      headers,
+      body: JSON.stringify({
+        invoice,
+        packing_list: packingList,
+        ...(shipmentId ? { shipment_id: shipmentId } : {}),
+      }),
     });
   },
 
   reconcileDocuments(
     invoice: DocumentPayload,
     packingList: DocumentPayload,
-    fixes: DocReconcileFixes
+    fixes: DocReconcileFixes,
+    shipmentId?: string | null
   ): Promise<DocReconcileResponse> {
+    const token =
+      typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem("pramaan.auth.token");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
     return requestJson<DocReconcileResponse>("/api/v1/documents/reconcile", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invoice, packing_list: packingList, fixes }),
+      headers,
+      body: JSON.stringify({
+        invoice,
+        packing_list: packingList,
+        fixes,
+        ...(shipmentId ? { shipment_id: shipmentId } : {}),
+      }),
     });
   },
 

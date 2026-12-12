@@ -71,6 +71,40 @@ export interface HSAttributeQuestion {
 export interface HSClassifyRequest {
   shipment_id: string;
   product_description?: string | null;
+  force_regenerate?: boolean;
+}
+
+export interface DeclaredHSVerification {
+  hs_code: string;
+  official_description?: string | null;
+  chapter?: string | null;
+  heading?: string | null;
+  subheading?: string | null;
+  invoice_hs_code?: string | null;
+  packing_list_hs_code?: string | null;
+  invoice_page?: number | null;
+  packing_list_page?: number | null;
+  source_document_names?: string[];
+  catalogue_valid: boolean;
+  product_compatible: boolean;
+  verification_status:
+    | "VERIFIED"
+    | "REVIEW_REQUIRED"
+    | "INVALID_OR_INCOMPATIBLE"
+    | "CONFLICT";
+  compatibility_reasons?: string[];
+  banner_label?: string;
+  human_confirmation_required?: boolean;
+}
+
+export interface LineItemHSClassification {
+  item_no?: string | null;
+  description: string;
+  mode: "declared_verification" | "ai_generation";
+  declared_hs?: DeclaredHSVerification | null;
+  candidates: HSCandidate[];
+  status: string;
+  confirmed_hs8?: string | null;
 }
 
 export interface HSClassifyResponse {
@@ -100,6 +134,11 @@ export interface HSClassifyResponse {
   verification_result?: string | null;
   human_confirmation_required?: boolean;
   retrieval_mode?: string | null;
+  hs_mode?: "declared_verification" | "ai_generation" | "multi_item";
+  banner_label?: string | null;
+  declared_hs_info?: DeclaredHSVerification | null;
+  line_item_classifications?: LineItemHSClassification[];
+  reassessment_warning?: string | null;
 }
 
 export interface HSConfirmationRequest {
@@ -111,11 +150,72 @@ export interface HSConfirmationRequest {
 
 export type AttributeAnswers = Partial<Record<HSAttributeQuestion["field"], string>>;
 
+export interface FieldSourceValue {
+  source_type: string;
+  source_label: string;
+  document_id?: string | null;
+  page_number?: number | null;
+  raw_value?: string | null;
+  normalized_value?: unknown;
+  extraction_status: string;
+}
+
+export interface FieldResolutionEntry {
+  field: string;
+  resolution_status:
+    | "CONSISTENT"
+    | "SINGLE_SOURCE"
+    | "CONFLICT"
+    | "MISSING"
+    | "EXTRACTION_REVIEW_REQUIRED"
+    | "USER_EDITED"
+    | "NOT_APPLICABLE";
+  resolved_value?: unknown;
+  user_confirmed: boolean;
+  conflict_status: boolean;
+  sources: FieldSourceValue[];
+}
+
+export interface WorkflowStageInfo {
+  stage: string;
+  step: string;
+  label: string;
+  status:
+    | "not_started"
+    | "in_progress"
+    | "completed"
+    | "locked"
+    | "correction_required"
+    | "review_required"
+    | "stale";
+  unlocked: boolean;
+  blocking_reasons: string[];
+}
+
+export interface WorkflowStatusReport {
+  workflow_state: string;
+  shipment_revision: number;
+  doc_dna_validated_rev?: number | null;
+  doc_dna_passed: boolean;
+  doc_dna_stale: boolean;
+  hs_revalidation_required: boolean;
+  hs_mode?: "declared_verification" | "ai_generation" | "multi_item" | "pending" | null;
+  missing_intake_fields: string[];
+  missing_mandatory_documents: string[];
+  mandatory_documents_total?: number;
+  mandatory_documents_uploaded?: number;
+  uploaded_document_categories?: string[];
+  blocking_discrepancies: string[];
+  stages: Record<string, WorkflowStageInfo>;
+}
+
 export interface ShipmentTwin {
   shipment_id: string;
   exporter_name: string;
   exporter_type: string | null;
+  exporter_regime?: string | null;
   iec_code: string | null;
+  gstin?: string | null;
   gst_route: string | null;
   input_sourcing: string | null;
   product_description: string;
@@ -123,6 +223,7 @@ export interface ShipmentTwin {
   invoice_number?: string | null;
   invoice_date?: string | null;
   importer_name?: string | null;
+  importer_address?: string | null;
   importer_country?: string | null;
   hs_code: string | null;
   confirmed_hs8: string | null;
@@ -132,6 +233,7 @@ export interface ShipmentTwin {
   origin_country: string;
   origin_country_inferred?: boolean;
   origin_country_verified?: boolean;
+  destination_city?: string | null;
   destination_country: string;
   incoterm: string;
   payment_terms?: string | null;
@@ -139,14 +241,27 @@ export interface ShipmentTwin {
   fob_value?: number;
   fob_currency?: string | null;
   fob_value_inr: number;
+  invoice_value?: number | null;
+  unit_price?: number | null;
   quantity: number;
   unit: string;
   gross_weight_kg: number;
   net_weight_kg: number;
   shipment_date: string | null;
   status: string;
+  workflow_state?: string;
+  shipment_revision?: number;
+  doc_dna_passed?: boolean;
+  doc_dna_validated_rev?: number | null;
+  doc_dna_stale?: boolean;
+  hs_revalidation_required?: boolean;
+  line_item_hs_confirmations?: Record<string, string>;
+  multi_source_fields?: Record<string, FieldResolutionEntry>;
   package_count?: number | null;
+  package_type?: string | null;
   transport_mode?: string | null;
+  port_of_loading?: string | null;
+  port_of_discharge?: string | null;
   input_language?: string | null;
   original_input_text?: string | null;
   field_sources?: Record<string, string>;
@@ -155,31 +270,81 @@ export interface ShipmentTwin {
   source_documents?: ShipmentDocumentSource[];
 }
 
+export interface DocumentFieldEvidence {
+  document_id?: string | null;
+  field_name: string;
+  raw_value?: string | null;
+  normalized_value?: unknown;
+  page_number?: number | null;
+  source_text?: string | null;
+  bbox?: number[] | null;
+  extraction_method: string;
+  ocr_confidence?: number | null;
+  extraction_status:
+    | "EXTRACTED"
+    | "LOW_CONFIDENCE"
+    | "UNREADABLE"
+    | "MISSING"
+    | "AMBIGUOUS"
+    | "USER_CONFIRMED";
+}
+
+export interface DocumentLineItem {
+  item_no?: string | null;
+  sku?: string | null;
+  po_line_ref?: string | null;
+  description: string;
+  hs_code?: string | null;
+  hs_code_raw?: string | null;
+  quantity?: number | null;
+  uqc?: string | null;
+  uqc_raw?: string | null;
+  unit_price?: number | null;
+  line_total?: number | null;
+  currency?: string | null;
+  net_weight_kg?: number | null;
+  gross_weight_kg?: number | null;
+  package_count?: number | null;
+  package_type?: string | null;
+  country_of_origin?: string | null;
+  attributes?: Record<string, string>;
+  source_evidence?: DocumentFieldEvidence | null;
+}
+
 export interface ShipmentDocumentSource {
   document_id?: string | null;
   doc_type:
     | "commercial_invoice"
     | "packing_list"
     | "buyer_po"
-    | "certificate_of_origin"
-    | "supplier_invoice";
+    | "supplier_invoice"
+    | "production_technical_specification"
+    | "manufacturer_declaration"
+    | "bill_of_lading"
+    | "country_of_origin_marking_evidence"
+    | "certificate_of_origin";
   original_filename: string;
   mime_type?: string | null;
   file_size?: number | null;
   sha256_hash?: string | null;
   extraction_status?: string;
   uploaded_at: string;
+  is_active?: boolean;
+  superseded_by?: string | null;
   extracted_fields: Record<string, unknown>;
+  extracted_record?: Record<string, unknown> | null;
 }
 
 export interface RequiredFieldDefinition {
   field: string;
   label: string;
   question: string;
-  kind: "text" | "select";
+  kind: "text" | "select" | "number" | "date";
   options: string[];
   placeholder?: string | null;
   helper: string;
+  required?: boolean;
+  conditional_note?: string | null;
 }
 
 export type ShipmentUpdate = Partial<
@@ -187,7 +352,9 @@ export type ShipmentUpdate = Partial<
     ShipmentTwin,
     | "exporter_name"
     | "exporter_type"
+    | "exporter_regime"
     | "iec_code"
+    | "gstin"
     | "gst_route"
     | "input_sourcing"
     | "product_description"
@@ -195,19 +362,28 @@ export type ShipmentUpdate = Partial<
     | "invoice_number"
     | "invoice_date"
     | "importer_name"
+    | "importer_address"
     | "importer_country"
     | "origin_city"
     | "origin_country"
+    | "destination_city"
     | "destination_country"
     | "incoterm"
     | "payment_terms"
     | "trade_agreement"
     | "fob_value"
     | "fob_currency"
+    | "invoice_value"
+    | "unit_price"
     | "quantity"
     | "unit"
+    | "package_count"
+    | "package_type"
     | "gross_weight_kg"
     | "net_weight_kg"
+    | "port_of_loading"
+    | "port_of_discharge"
+    | "transport_mode"
     | "shipment_date"
   >
 >;
@@ -217,6 +393,8 @@ export interface ShipmentRecordResponse {
   missing_fields: string[];
   slot_questions: string[];
   required_fields: RequiredFieldDefinition[];
+  workflow_gate?: WorkflowStatusReport | null;
+  multi_source_fields?: Record<string, FieldResolutionEntry>;
 }
 
 export interface IntakeResponse {
@@ -229,6 +407,8 @@ export interface IntakeResponse {
   extraction_conflicts?: ExtractionConflict[];
   extraction_warnings?: string[];
   input_language?: string | null;
+  workflow_gate?: WorkflowStatusReport | null;
+  multi_source_fields?: Record<string, FieldResolutionEntry>;
 }
 
 export interface ExtractionConflict {
@@ -357,27 +537,135 @@ export interface DocumentPayload {
   [key: string]: unknown;
 }
 
+export type DocumentDnaReviewStatus =
+  | "VALIDATION_PENDING"
+  | "EXTRACTION_REVIEW_REQUIRED"
+  | "CORRECTION_REQUIRED"
+  | "DOCUMENT_REVIEW_REQUIRED"
+  | "DOCUMENT_CONSISTENCY_PASSED";
+
+export type DocDnaRuleStatus =
+  | "MATCH"
+  | "MISMATCH"
+  | "SANITY_FAIL"
+  | "WARNING"
+  | "MISSING_REQUIRED"
+  | "NOT_APPLICABLE"
+  | "UNVERIFIED"
+  | "REVIEW_REQUIRED"
+  | "NOT_CHECKED";
+
+export interface DocDnaRuleFinding {
+  rule_id: string;
+  check: string;
+  rule_name: string;
+  category: string;
+  documents_compared: string[];
+  fields: string[];
+  comparison_method: string;
+  status: DocDnaRuleStatus;
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFORMATIONAL";
+  legacy_severity: "HIGH" | "MED" | "INFO";
+  invoice_val: unknown;
+  packing_list_val: unknown;
+  shipment_twin_val?: unknown;
+  difference?: string | null;
+  tolerance_applied?: string | null;
+  message: string;
+  explanation?: string;
+  suggested_action?: string;
+  source_reference?: string;
+  blocks_approval: boolean;
+  invoice_evidence?: DocumentFieldEvidence | null;
+  packing_list_evidence?: DocumentFieldEvidence | null;
+  discrepancy_type?:
+    | "NONE"
+    | "TYPE_A_SHIPMENT_DISCREPANCY"
+    | "TYPE_B_DOCUMENT_DISCREPANCY"
+    | "TYPE_C_INTERNAL_INCONSISTENCY"
+    | "TYPE_D_MISSING_REQUIRED_DOC_INFO"
+    | "TYPE_E_EXTRACTION_UNCERTAINTY"
+    | "TYPE_F_OPTIONAL_OMISSION";
+  affected_document?: string | null;
+}
+
+export interface DocDnaLineMatch {
+  match_status:
+    | "MATCHED"
+    | "MISMATCHED"
+    | "UNMATCHED_INVOICE"
+    | "UNMATCHED_PACKING_LIST"
+    | "AMBIGUOUS";
+  match_method: string;
+  invoice_item?: DocumentLineItem | null;
+  packing_list_item?: DocumentLineItem | null;
+  discrepancies: string[];
+}
+
+export interface DocDnaSummaryCounts {
+  total_rules: number;
+  matched: number;
+  mismatched: number;
+  sanity_fail: number;
+  missing_required: number;
+  warnings: number;
+  not_applicable: number;
+  blocking_issues: number;
+}
+
 export interface DocDnaFinding {
   check: string;
   severity: "HIGH" | "MED";
+  rule_severity?: string;
+  rule_id?: string;
+  rule_name?: string;
+  status?: DocDnaRuleStatus;
   invoice_val: unknown;
   packing_list_val: unknown;
+  shipment_twin_val?: unknown;
+  difference?: string | null;
   message: string;
+  explanation?: string;
+  suggested_action?: string;
+  source_reference?: string;
+  invoice_evidence?: DocumentFieldEvidence | null;
+  packing_list_evidence?: DocumentFieldEvidence | null;
 }
 
 export interface DocDnaCheckResponse {
+  shipment_id?: string | null;
+  invoice_document_id?: string | null;
+  packing_list_document_id?: string | null;
+  rule_engine_version?: string;
   checks_run: number;
+  rules?: DocDnaRuleFinding[];
   findings: DocDnaFinding[];
+  line_matches?: DocDnaLineMatch[];
+  invoice_extracted?: Record<string, unknown>;
+  packing_list_extracted?: Record<string, unknown>;
+  summary_counts?: DocDnaSummaryCounts;
   high_severity_count: number;
   med_severity_count: number;
   readiness_score: number;
+  review_status?: DocumentDnaReviewStatus;
   status: "ACTION REQUIRED" | "READY FOR APPROVAL";
   passed: boolean;
+  document_stage_passed?: boolean;
+  hs_classification_pending?: boolean;
+  missing_mandatory_documents?: string[];
+  workflow_gate?: WorkflowStatusReport | null;
+  hold_risk?: HoldRiskResponse;
 }
 
 export interface DocReconcileFixes {
   quantity?: number;
   net_weight_kg?: number;
+  gross_weight_kg?: number;
+  hs_code?: string;
+  exporter_name?: string;
+  uqc?: string;
+  package_count?: number;
+  incoterm?: string;
   insurance_ref?: string;
   generate_origin_declaration?: boolean;
 }
@@ -395,6 +683,7 @@ export interface HoldRiskRequest {
   weight_mismatch_ratio?: number;
   missing_origin_decl?: number;
   missing_cif_insurance?: number;
+  findings?: Array<Record<string, unknown>>;
 }
 
 export interface HoldRiskDriver {
@@ -404,9 +693,17 @@ export interface HoldRiskDriver {
 
 export interface HoldRiskResponse {
   experimental_synthetic: boolean;
+  indicator_type?: string;
   disclaimer: string;
   hold_probability: number;
   shap_drivers: HoldRiskDriver[];
+  risk_breakdown?: {
+    discrepancy_count: number;
+    missing_mandatory_count: number;
+    ocr_uncertainty_count: number;
+    regulatory_concern_count: number;
+    optional_omission_count: number;
+  };
 }
 
 export interface RuleSimulateRequest {

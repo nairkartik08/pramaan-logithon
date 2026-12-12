@@ -83,6 +83,8 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 sha256_hash TEXT NOT NULL,
                 extraction_status TEXT NOT NULL DEFAULT 'extracted',
                 extracted_json TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                superseded_by TEXT,
                 uploaded_at TEXT NOT NULL,
                 updated_at TEXT,
                 FOREIGN KEY (shipment_id) REFERENCES shipments(id) ON DELETE CASCADE
@@ -203,6 +205,11 @@ def init_db(db_path: Optional[Path] = None) -> None:
             ("payment_terms", "TEXT"),
             ("trade_agreement", "TEXT"),
             ("fob_value", "REAL"),
+            ("workflow_state", "TEXT NOT NULL DEFAULT 'DRAFT'"),
+            ("shipment_revision", "INTEGER NOT NULL DEFAULT 1"),
+            ("doc_dna_passed", "INTEGER NOT NULL DEFAULT 0"),
+            ("doc_dna_validated_rev", "INTEGER"),
+            ("doc_dna_report_json", "TEXT"),
         ):
             if column not in shipment_columns:
                 conn.execute(f"ALTER TABLE shipments ADD COLUMN {column} {column_type}")
@@ -214,6 +221,8 @@ def init_db(db_path: Optional[Path] = None) -> None:
             ("mime_type", "TEXT"),
             ("file_size", "INTEGER NOT NULL DEFAULT 0"),
             ("extraction_status", "TEXT NOT NULL DEFAULT 'extracted'"),
+            ("is_active", "INTEGER NOT NULL DEFAULT 1"),
+            ("superseded_by", "TEXT"),
             ("updated_at", "TEXT"),
         ):
             if column not in doc_columns:

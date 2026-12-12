@@ -29,6 +29,7 @@ const fields: Array<{
   type: "text" | "number" | "date";
 }> = [
   { key: "product_description", label: "Product Description", type: "text" },
+  { key: "gstin", label: "GSTIN (Optional)", type: "text" },
   { key: "invoice_number", label: "Invoice Number", type: "text" },
   { key: "invoice_date", label: "Invoice Date", type: "date" },
   { key: "importer_name", label: "Importer Name", type: "text" },
@@ -38,13 +39,17 @@ const fields: Array<{
   { key: "destination_country", label: "Destination Country", type: "text" },
   { key: "quantity", label: "Quantity", type: "number" },
   { key: "unit", label: "Quantity Unit", type: "text" },
+  { key: "package_count", label: "Package Count", type: "number" },
+  { key: "package_type", label: "Package Type", type: "text" },
   { key: "net_weight_kg", label: "Net Weight (kg)", type: "number" },
   { key: "gross_weight_kg", label: "Gross Weight (kg)", type: "number" },
   { key: "fob_value", label: "FOB Value", type: "number" },
   { key: "fob_currency", label: "Currency", type: "text" },
   { key: "incoterm", label: "Incoterm", type: "text" },
   { key: "payment_terms", label: "Payment Terms", type: "text" },
-  { key: "trade_agreement", label: "Trade Agreement", type: "text" },
+  { key: "port_of_loading", label: "Port of Loading (Optional)", type: "text" },
+  { key: "port_of_discharge", label: "Port of Discharge (Optional)", type: "text" },
+  { key: "trade_agreement", label: "Trade Agreement (Optional)", type: "text" },
   { key: "shipment_date", label: "Shipment Date", type: "date" },
 ];
 

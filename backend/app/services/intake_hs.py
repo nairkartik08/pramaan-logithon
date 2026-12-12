@@ -16,6 +16,7 @@ from rank_bm25 import BM25Okapi
 
 from app.config import settings
 from app.database import get_connection
+from app.services.doc_extractor import extract_document_record, record_to_flat_fields
 from app.services.hs_classifier import classify_hs_product, known_hs_codes
 from app.services.multilingual_intake import (
     detect_input_language,
@@ -26,12 +27,26 @@ from app.schemas import (
     HSClassifyResponse,
     HSAttributeQuestion,
     ExtractionConflict,
+    FieldResolutionEntry,
+    FieldSourceValue,
     IntakeResponse,
     RequiredFieldDefinition,
     ShipmentDocumentSource,
     ShipmentRecordResponse,
     ShipmentTwin,
     ShipmentUpdateRequest,
+    WorkflowStatusReport,
+    normalize_document_type,
+)
+from app.services.workflow_gate import (
+    INTAKE_REQUIRED_FIELD_DEFINITIONS,
+    WorkflowBlockedError,
+    build_workflow_status_report,
+    compute_missing_mandatory_documents,
+    detect_missing_intake_fields,
+    is_placeholder_or_empty,
+    load_doc_dna_report,
+    require_workflow_stage,
 )
 
 SCOMET_KEYWORDS = {
@@ -47,60 +62,7 @@ SCOMET_KEYWORDS = {
     "restricted",
 }
 
-REQUIRED_FIELD_DEFINITIONS = [
-    RequiredFieldDefinition(
-        field="exporter_name",
-        label="Exporter Legal Name",
-        question="What is the exporter's legal name?",
-        kind="text",
-        placeholder="e.g. Acme Exports Pvt Ltd",
-        helper="Use the legal name that will appear on export documents.",
-    ),
-    RequiredFieldDefinition(
-        field="exporter_type",
-        label="Exporter Category",
-        question=(
-            "What is your exporter category (e.g., Manufacturer Exporter, "
-            "Merchant Exporter, Status Holder)?"
-        ),
-        kind="select",
-        options=["Manufacturer Exporter", "Merchant Exporter", "Status Holder"],
-        helper="Determines eligibility under RoSCTL, Drawback, and Status Holder norms.",
-    ),
-    RequiredFieldDefinition(
-        field="iec_code",
-        label="Importer-Exporter Code (IEC)",
-        question="Please provide your 10-digit Importer-Exporter Code (IEC).",
-        kind="text",
-        placeholder="e.g. AAACK1234F",
-        helper="10-character alphanumeric DGFT IEC required for Shipping Bill filing.",
-    ),
-    RequiredFieldDefinition(
-        field="gst_route",
-        label="GST Export Route",
-        question=(
-            "Which GST export route applies (LUT without payment of IGST, "
-            "or IGST-paid)?"
-        ),
-        kind="select",
-        options=["LUT", "IGST"],
-        helper="LUT exports zero-rate IGST upfront; IGST-paid claims refund post-EGM.",
-    ),
-    RequiredFieldDefinition(
-        field="input_sourcing",
-        label="Input Sourcing Mode",
-        question=(
-            "Are inputs domestically sourced, imported under Advance "
-            "Authorisation, or mixed?"
-        ),
-        kind="select",
-        options=["Domestic", "Imported / AA", "Mixed"],
-        helper=(
-            "Advance Authorisation (AA) triggers mutual exclusion with "
-            "standard RoSCTL/DBK rules."
-        ),
-    ),
-]
+REQUIRED_FIELD_DEFINITIONS = INTAKE_REQUIRED_FIELD_DEFINITIONS
 MANDATORY_SLOTS = {
     definition.field: definition.question
     for definition in REQUIRED_FIELD_DEFINITIONS
@@ -593,7 +555,7 @@ def _extract_quantity(text: str, product_text: str) -> Tuple[Optional[float], Op
     if not match:
         fallback_package_match = None
         for candidate in re.finditer(
-            rf"(?P<value>{NUMBER_PATTERN})\s*(?P<unit>(?<![A-Za-z]){UNIT_PATTERN})\b",
+            rf"(?<![A-Za-z0-9])(?P<value>{NUMBER_PATTERN})\s*(?P<unit>(?<![A-Za-z]){UNIT_PATTERN})\b",
             text,
             re.IGNORECASE,
         ):
@@ -848,14 +810,21 @@ def _extract_fields(text: str, source: str) -> Dict[str, Any]:
     amount, currency = _extract_amount(text)
     fields["fob_value"] = amount
     fields["fob_currency"] = currency
-    fields["incoterm"] = next(
-        (
-            code
-            for code in ("EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP")
-            if re.search(rf"\b{code}\b", text, re.IGNORECASE)
-        ),
-        None,
+    inc_labeled = re.search(
+        r"\b(?:incoterm(?:s)?(?:\s*\d{4})?|terms\s+of\s+delivery(?:\s+and\s+payment)?|delivery)\s*[:=-]?\s*"
+        r"(?:\n\s*)?(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b",
+        text,
+        re.IGNORECASE,
     )
+    if inc_labeled:
+        fields["incoterm"] = inc_labeled.group(1).upper()
+    else:
+        inc_any = re.search(
+            r"\b(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b",
+            text,
+            re.IGNORECASE,
+        )
+        fields["incoterm"] = inc_any.group(1).upper() if inc_any else None
     agreement_suffix = (
         r"(?:comprehensive\s+economic\s+partnership\s+agreement|"
         r"comprehensive\s+economic\s+cooperation\s+agreement|"
@@ -1029,7 +998,31 @@ def _reconcile_fields(
     conflicts: List[ExtractionConflict] = []
     field_sources: Dict[str, str] = {}
 
-    field_names = set(manual_fields) | set(invoice_fields) | set(packing_fields)
+    ignored_metadata = {
+        "document_id",
+        "doc_type",
+        "original_filename",
+        "document_kind",
+        "page_count",
+        "overall_ocr_confidence",
+        "packing_list_number",
+        "packing_list_date",
+        "related_invoice_number",
+        "related_invoice_date",
+        "hs_code_raw",
+        "uqc_raw",
+        "input_language",
+        "original_input_text",
+        "origin_country_inferred",
+        "origin_country_verified",
+    }
+
+    field_names = (set(manual_fields) | set(invoice_fields) | set(packing_fields)) - ignored_metadata
+    # Preserve original language metadata from manual prompt without conflict comparison
+    for meta_key in ("input_language", "original_input_text"):
+        if meta_key in manual_fields:
+            fields[meta_key] = manual_fields[meta_key]
+            field_sources[meta_key] = "Manual description"
     for key in field_names:
         manual_value = manual_fields.get(key)
         document_order = (
@@ -1142,13 +1135,76 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     return _read_pdf(file_bytes, "PDF")[0]
 
 
+PROCESSABLE_DOC_TYPES = {"commercial_invoice", "packing_list"}
+
 _DOC_TYPE_LABELS: Dict[str, str] = {
     "commercial_invoice": "Commercial Invoice",
     "packing_list": "Packing List",
     "buyer_po": "Buyer Purchase Order",
-    "certificate_of_origin": "Certificate of Origin",
     "supplier_invoice": "Supplier Invoice",
+    "production_technical_specification": "Production Technical Specification",
+    "manufacturer_declaration": "Manufacturer Declaration",
+    "bill_of_lading": "Bill of Lading",
+    "country_of_origin_marking_evidence": "Country of Origin Marking Evidence",
+    "certificate_of_origin": "Certificate of Origin",
 }
+
+
+def is_document_processing_eligible(doc_type: str) -> bool:
+    """Explicit guard: only Commercial Invoice and Packing List trigger OCR/extraction."""
+    return normalize_document_type(doc_type) in PROCESSABLE_DOC_TYPES
+
+
+def _validate_supporting_upload(
+    content: bytes, display_name: str, source_label: str
+) -> str:
+    """Perform basic technical validation ONLY (size, non-empty, format, magic bytes)."""
+    if not content:
+        raise ValueError(f"{source_label} ({display_name}) is empty and cannot be uploaded.")
+    if len(content) > MAX_PDF_BYTES:
+        raise ValueError(f"{source_label} ({display_name}) exceeds the 12 MB file size limit.")
+
+    ext = (
+        display_name.lower().rsplit(".", 1)[-1]
+        if display_name and "." in display_name
+        else ""
+    )
+    if ext not in {"pdf", "png", "jpg", "jpeg"}:
+        raise ValueError(
+            f"{source_label} ({display_name}) has an unsupported format. Upload PDF, JPG, JPEG, or PNG."
+        )
+
+    if content.startswith(b"%PDF-"):
+        if ext != "pdf":
+            raise ValueError(f"{source_label} ({display_name}) extension does not match its PDF content.")
+        return "application/pdf"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        if ext != "png":
+            raise ValueError(f"{source_label} ({display_name}) extension does not match its PNG content.")
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        if ext not in {"jpg", "jpeg"}:
+            raise ValueError(f"{source_label} ({display_name}) extension does not match its JPEG content.")
+        return "image/jpeg"
+
+    raise ValueError(
+        f"{source_label} ({display_name}) is corrupted or not a valid PDF, JPG, JPEG, or PNG file."
+    )
+
+
+def _detect_mime_type(content: bytes, filename: Optional[str]) -> str:
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    ext = (filename or "").lower().rsplit(".", 1)[-1] if filename and "." in filename else ""
+    return {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+    }.get(ext, "application/pdf")
 
 
 def _extract_uploaded_documents(
@@ -1157,8 +1213,8 @@ def _extract_uploaded_documents(
     packing_list_file_bytes: Optional[bytes],
     packing_list_filename: Optional[str],
     extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
-) -> Tuple[List[Tuple[str, str, bytes, str, Dict[str, Any], str]], List[str]]:
-    documents: List[Tuple[str, str, bytes, str, Dict[str, Any], str]] = []
+) -> Tuple[List[Tuple[str, str, bytes, str, Dict[str, Any], str, Optional[Dict[str, Any]], str, str]], List[str]]:
+    documents: List[Tuple[str, str, bytes, str, Dict[str, Any], str, Optional[Dict[str, Any]], str, str]] = []
     warnings: List[str] = []
     candidates: List[Tuple[str, Optional[str], Optional[bytes]]] = [
         ("commercial_invoice", invoice_filename, invoice_file_bytes),
@@ -1167,22 +1223,62 @@ def _extract_uploaded_documents(
     if extra_documents:
         candidates.extend(extra_documents)
 
-    for doc_type, original_filename, content in candidates:
+    for raw_doc_type, original_filename, content in candidates:
         if content is None:
             continue
+        doc_type = normalize_document_type(raw_doc_type)
         source_label = _DOC_TYPE_LABELS.get(
             doc_type, doc_type.replace("_", " ").title()
         )
         display_name = original_filename or f"{doc_type}.pdf"
         source = f"{source_label} ({display_name})"
-        extracted_text, warning = _read_pdf(content, source_label)
-        if warning:
-            warnings.append(warning)
-        doc_fields = (
-            _extract_fields(extracted_text, doc_type)
-            if doc_type in {"commercial_invoice", "packing_list"}
-            else {}
+
+        if not is_document_processing_eligible(doc_type):
+            mime_type = _validate_supporting_upload(content, display_name, source_label)
+            documents.append(
+                (
+                    doc_type,
+                    display_name,
+                    content,
+                    "",
+                    {},
+                    source,
+                    None,
+                    mime_type,
+                    "uploaded_not_analyzed",
+                )
+            )
+            continue
+
+        mime_type = _detect_mime_type(content, display_name)
+        record, content_info = extract_document_record(
+            doc_type=doc_type,  # type: ignore[arg-type]
+            content_bytes=content,
+            filename=display_name,
         )
+        extracted_text = content_info.full_text or ""
+        if content_info.document_kind in {"scanned_pdf", "mixed_pdf", "image_png", "image_jpeg"}:
+            warnings.append(
+                f"{source_label} ({display_name}) was processed using OCR "
+                f"(confidence: {(content_info.quality_report.overall_confidence or 0.0):.0%}). "
+                "Please review extracted values before approval."
+            )
+        for qwarn in record.quality_warnings:
+            if qwarn not in warnings:
+                warnings.append(f"{source_label}: {qwarn}")
+
+        doc_fields = record_to_flat_fields(record)
+        record_dict = record.model_dump(mode="json")
+        if not extracted_text.strip():
+            ext_status = "unreadable"
+        elif record.quality_warnings or (
+            content_info.quality_report.overall_confidence is not None
+            and content_info.quality_report.overall_confidence < 0.72
+        ):
+            ext_status = "needs_review"
+        else:
+            ext_status = "extracted"
+
         documents.append(
             (
                 doc_type,
@@ -1191,6 +1287,9 @@ def _extract_uploaded_documents(
                 extracted_text,
                 doc_fields,
                 source,
+                record_dict,
+                mime_type,
+                ext_status,
             )
         )
     return documents, warnings
@@ -1205,40 +1304,219 @@ def _known_hs_codes() -> set:
 
 
 def detect_missing_slots(twin: ShipmentTwin) -> Tuple[List[str], List[str]]:
-    missing: List[str] = []
-    questions: List[str] = []
-    for field, question in MANDATORY_SLOTS.items():
-        val = getattr(twin, field, None)
-        if not val or (isinstance(val, str) and not val.strip()):
-            missing.append(field)
-            questions.append(question)
-    return missing, questions
+    return detect_missing_intake_fields(twin)
 
 
-def validate_shipment_for_approval(twin: ShipmentTwin) -> List[str]:
+def compute_multi_source_resolution(
+    twin: ShipmentTwin,
+    manual_fields: Optional[Dict[str, Any]] = None,
+) -> Dict[str, FieldResolutionEntry]:
+    """Maintain independent provenance & Scenarios A-F status across all intake sources."""
+    active_docs = [d for d in (twin.source_documents or []) if getattr(d, "is_active", True)]
+    inv_doc = next((d for d in reversed(active_docs) if d.doc_type == "commercial_invoice"), None)
+    pkl_doc = next((d for d in reversed(active_docs) if d.doc_type == "packing_list"), None)
+
+    inv_rec = (inv_doc.extracted_record or inv_doc.extracted_fields) if inv_doc else {}
+    pkl_rec = (pkl_doc.extracted_record or pkl_doc.extracted_fields) if pkl_doc else {}
+    inv_ev = inv_rec.get("field_evidence") if isinstance(inv_rec, dict) else {}
+    pkl_ev = pkl_rec.get("field_evidence") if isinstance(pkl_rec, dict) else {}
+
+    tracked_fields = [
+        "exporter_name",
+        "iec_code",
+        "gstin",
+        "exporter_type",
+        "gst_route",
+        "input_sourcing",
+        "product_description",
+        "hs_code",
+        "quantity",
+        "unit",
+        "fob_value",
+        "fob_currency",
+        "net_weight_kg",
+        "gross_weight_kg",
+        "package_count",
+        "origin_country",
+        "destination_country",
+        "incoterm",
+        "payment_terms",
+        "shipment_date",
+        "invoice_number",
+        "invoice_date",
+        "importer_name",
+        "importer_country",
+    ]
+    conflict_fields = {c.field for c in (twin.extraction_conflicts or [])}
+    out: Dict[str, FieldResolutionEntry] = {}
+
+    for field in tracked_fields:
+        sources: List[FieldSourceValue] = []
+        twin_val = getattr(twin, field, None)
+        if isinstance(twin_val, date):
+            twin_val_norm: Any = twin_val.isoformat()
+        else:
+            twin_val_norm = twin_val
+
+        # Source 1: Natural-language prompt
+        if manual_fields and field in manual_fields and not is_placeholder_or_empty(manual_fields[field]):
+            sources.append(
+                FieldSourceValue(
+                    source_type="manual_description",
+                    source_label="Natural-Language Description",
+                    raw_value=str(manual_fields[field]),
+                    normalized_value=manual_fields[field],
+                    extraction_status="EXTRACTED",
+                )
+            )
+        elif twin.original_input_text and twin.field_sources.get(field) == "Manual description" and not is_placeholder_or_empty(twin_val_norm):
+            sources.append(
+                FieldSourceValue(
+                    source_type="manual_description",
+                    source_label="Natural-Language Description",
+                    raw_value=str(twin_val_norm),
+                    normalized_value=twin_val_norm,
+                    extraction_status="EXTRACTED",
+                )
+            )
+
+        # Source 2 & 3: Commercial Invoice & Packing List
+        for doc_obj, rec_dict, ev_dict, s_type, s_label in (
+            (inv_doc, inv_rec, inv_ev, "commercial_invoice", "Commercial Invoice"),
+            (pkl_doc, pkl_rec, pkl_ev, "packing_list", "Packing List"),
+        ):
+            if not doc_obj or not isinstance(rec_dict, dict):
+                continue
+            lookup_keys = [field]
+            if field == "unit":
+                lookup_keys.append("uqc")
+            elif field == "fob_currency":
+                lookup_keys.append("currency")
+            elif field == "origin_country":
+                lookup_keys.append("country_of_origin")
+            elif field == "invoice_number" and s_type == "packing_list":
+                lookup_keys.append("related_invoice_number")
+
+            val = None
+            for lk in lookup_keys:
+                if lk in rec_dict and rec_dict[lk] is not None and not is_placeholder_or_empty(rec_dict[lk]):
+                    val = rec_dict[lk]
+                    break
+            ev_meta = {}
+            if isinstance(ev_dict, dict):
+                for lk in lookup_keys:
+                    if lk in ev_dict and isinstance(ev_dict[lk], dict):
+                        ev_meta = ev_dict[lk]
+                        break
+            if val is not None or ev_meta.get("extraction_status") in {"LOW_CONFIDENCE", "UNREADABLE", "AMBIGUOUS"}:
+                sources.append(
+                    FieldSourceValue(
+                        source_type=s_type,
+                        source_label=f"{s_label} ({doc_obj.original_filename})",
+                        document_id=doc_obj.document_id,
+                        page_number=ev_meta.get("page_number"),
+                        raw_value=ev_meta.get("raw_value") or (str(val) if val is not None else None),
+                        normalized_value=val,
+                        extraction_status=str(ev_meta.get("extraction_status") or "EXTRACTED"),
+                    )
+                )
+
+        # Source 4: Manual user edit
+        user_edited = twin.field_sources.get(field) == "User correction"
+        if user_edited and not is_placeholder_or_empty(twin_val_norm):
+            sources.append(
+                FieldSourceValue(
+                    source_type="manual_input",
+                    source_label="User Correction",
+                    raw_value=str(twin_val_norm),
+                    normalized_value=twin_val_norm,
+                    extraction_status="USER_CONFIRMED",
+                )
+            )
+
+        has_uncertain_ocr = any(
+            s.extraction_status in {"LOW_CONFIDENCE", "UNREADABLE", "AMBIGUOUS"}
+            for s in sources
+        )
+        non_null_norm = [s.normalized_value for s in sources if not is_placeholder_or_empty(s.normalized_value)]
+        distinct_norm = {
+            str(v).strip().casefold() if not isinstance(v, (int, float)) else f"{float(v):g}"
+            for v in non_null_norm
+        }
+
+        if has_uncertain_ocr:
+            res_status = "EXTRACTION_REVIEW_REQUIRED"
+        elif field in conflict_fields or len(distinct_norm) > 1:
+            res_status = "CONFLICT"
+        elif user_edited:
+            res_status = "USER_EDITED"
+        elif len(non_null_norm) >= 2:
+            res_status = "CONSISTENT"
+        elif len(non_null_norm) == 1:
+            res_status = "SINGLE_SOURCE"
+        elif not is_placeholder_or_empty(twin_val_norm) and not (
+            isinstance(twin_val_norm, (int, float)) and float(twin_val_norm) == 0.0
+        ):
+            res_status = "SINGLE_SOURCE"
+        else:
+            res_status = "MISSING"
+
+        out[field] = FieldResolutionEntry(
+            field=field,
+            resolution_status=res_status,  # type: ignore[arg-type]
+            resolved_value=twin_val_norm,
+            user_confirmed=bool(user_edited or (field == "origin_country" and twin.origin_country_verified)),
+            conflict_status=(res_status == "CONFLICT"),
+            sources=sources,
+        )
+    return out
+
+
+def validate_shipment_for_approval(
+    twin: ShipmentTwin,
+    db_path: Optional[Path] = None,
+) -> List[str]:
     requirements: List[str] = []
-    missing, _ = detect_missing_slots(twin)
+    missing, _ = detect_missing_intake_fields(twin)
     definitions = {definition.field: definition for definition in REQUIRED_FIELD_DEFINITIONS}
     for field in missing:
-        definition = definitions[field]
-        requirements.append(f"Missing {definition.label} ({field})")
+        definition = definitions.get(field)
+        label = definition.label if definition else field.replace("_", " ").title()
+        requirements.append(f"Missing or invalid {label} ({field})")
+
+    missing_docs = compute_missing_mandatory_documents(twin)
+    if missing_docs:
+        requirements.append(
+            f"Upload mandatory documents: {', '.join(missing_docs)}"
+        )
+    if not twin.doc_dna_passed or twin.doc_dna_stale or twin.doc_dna_validated_rev != twin.shipment_revision:
+        requirements.append("Complete and pass Document DNA cross-validation on current revision")
+    if twin.hs_revalidation_required:
+        requirements.append("Upload updated documents matching the confirmed HS code and revalidate Document DNA")
 
     if not twin.hs_confirmed or not twin.confirmed_hs8:
         requirements.append("Confirm the HS code")
     elif twin.confirmed_hs8 not in _known_hs_codes():
         requirements.append("Confirmed HS code is not present in the ITC-HS master")
     elif not twin.hs_override:
-        validation = classify_hs_bm25(
-            twin.shipment_id,
-            twin.product_description,
-            top_k=max(25, len(_load_hs_master())),
-            classification_attributes=twin.classification_attributes,
-            printed_hs_code=twin.hs_code,
+        active_docs = [d for d in (twin.source_documents or []) if getattr(d, "is_active", True)]
+        doc_declared_matches = any(
+            isinstance((d.extracted_record or d.extracted_fields), dict)
+            and (d.extracted_record or d.extracted_fields).get("hs_code") == twin.confirmed_hs8
+            for d in active_docs
         )
-        if twin.confirmed_hs8 not in {candidate.hs_code for candidate in validation.candidates}:
-            requirements.append("Confirmed HS code is incompatible with the shipment description")
-        if validation.attribute_questions:
-            requirements.append("Resolve product-specific HS classification attributes")
+        if not doc_declared_matches:
+            validation = classify_hs_bm25(
+                twin.shipment_id,
+                twin.product_description,
+                top_k=max(25, len(_load_hs_master())),
+                classification_attributes=twin.classification_attributes,
+                printed_hs_code=twin.hs_code,
+            )
+            if twin.confirmed_hs8 not in {candidate.hs_code for candidate in validation.candidates}:
+                requirements.append("Confirmed HS code is incompatible with the shipment description")
+            if validation.attribute_questions:
+                requirements.append("Resolve product-specific HS classification attributes")
     if not twin.product_description.strip():
         requirements.append("Provide a product description")
     if not twin.shipment_date:
@@ -1285,24 +1563,40 @@ def validate_shipment_for_approval(twin: ShipmentTwin) -> List[str]:
     return list(dict.fromkeys(requirements))
 
 
-def _shipment_record_response(twin: ShipmentTwin) -> ShipmentRecordResponse:
-    missing, questions = detect_missing_slots(twin)
+def _shipment_record_response(
+    twin: ShipmentTwin,
+    db_path: Optional[Path] = None,
+    doc_dna_report: Optional[Dict[str, Any]] = None,
+) -> ShipmentRecordResponse:
+    if doc_dna_report is None:
+        doc_dna_report = load_doc_dna_report(twin.shipment_id, db_path=db_path)
+    gate = build_workflow_status_report(twin, doc_dna_report=doc_dna_report)
+    resolution = compute_multi_source_resolution(twin)
+    enriched_twin = twin.model_copy(
+        update={
+            "workflow_state": gate.workflow_state,
+            "multi_source_fields": resolution,
+        }
+    )
+    missing, questions = detect_missing_intake_fields(enriched_twin)
     return ShipmentRecordResponse(
-        shipment=twin,
+        shipment=enriched_twin,
         missing_fields=missing,
         slot_questions=questions,
         required_fields=REQUIRED_FIELD_DEFINITIONS,
+        workflow_gate=gate,
+        multi_source_fields=resolution,
     )
 
 
 def _hydrate_twin_documents(conn, twin: ShipmentTwin) -> ShipmentTwin:
-    """Ensure twin.source_documents carries authoritative document_id/metadata from SQLite."""
+    """Ensure twin.source_documents carries authoritative active document_id/metadata from SQLite."""
     rows = conn.execute(
         """
         SELECT id, doc_type, original_filename, mime_type, file_size, sha256_hash,
-               extraction_status, extracted_json, uploaded_at
+               extraction_status, extracted_json, uploaded_at, is_active, superseded_by
         FROM shipment_documents
-        WHERE shipment_id = ?
+        WHERE shipment_id = ? AND COALESCE(is_active, 1) = 1
         ORDER BY uploaded_at ASC, id ASC
         """,
         (twin.shipment_id,),
@@ -1354,11 +1648,14 @@ def _hydrate_twin_documents(conn, twin: ShipmentTwin) -> ShipmentTwin:
         if row["id"] in matched_ids:
             continue
         extracted_fields: Dict[str, Any] = {}
+        extracted_record: Optional[Dict[str, Any]] = None
         if row["extracted_json"]:
             try:
                 payload = json.loads(row["extracted_json"])
                 if isinstance(payload, dict) and isinstance(payload.get("fields"), dict):
                     extracted_fields = payload["fields"]
+                if isinstance(payload, dict) and isinstance(payload.get("record"), dict):
+                    extracted_record = payload["record"]
             except ValueError:
                 extracted_fields = {}
         hydrated.append(
@@ -1372,6 +1669,7 @@ def _hydrate_twin_documents(conn, twin: ShipmentTwin) -> ShipmentTwin:
                 extraction_status=row["extraction_status"] or "extracted",
                 uploaded_at=row["uploaded_at"],
                 extracted_fields=extracted_fields,
+                extracted_record=extracted_record,
             )
         )
 
@@ -1397,7 +1695,8 @@ def list_owned_shipments(
             _shipment_record_response(
                 _hydrate_twin_documents(
                     conn, ShipmentTwin.model_validate_json(row["twin_json"])
-                )
+                ),
+                db_path=db_path,
             )
             for row in rows
         ]
@@ -1422,7 +1721,8 @@ def get_owned_shipment(
         return _shipment_record_response(
             _hydrate_twin_documents(
                 conn, ShipmentTwin.model_validate_json(row["twin_json"])
-            )
+            ),
+            db_path=db_path,
         )
     finally:
         conn.close()
@@ -1476,7 +1776,9 @@ def update_owned_shipment(
         if row["status"] == "approved":
             raise ValueError("Approved shipments cannot be edited.")
 
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(
+            conn, ShipmentTwin.model_validate_json(row["twin_json"])
+        )
         previous_product = twin.product_description
 
         for field in (
@@ -1541,6 +1843,10 @@ def update_owned_shipment(
         updated_twin = twin.model_copy(update=changes)
         updated_twin.field_sources = field_sources
         updated_twin.extraction_conflicts = conflicts
+        updated_twin.shipment_revision = int(twin.shipment_revision or 1) + 1
+        updated_twin.doc_dna_passed = False
+        updated_twin.doc_dna_stale = True
+        updated_twin.workflow_state = build_workflow_status_report(updated_twin).workflow_state
         now = _now_iso()
         conn.execute(
             """
@@ -1550,7 +1856,9 @@ def update_owned_shipment(
                 origin_country_verified = ?, destination_country = ?, incoterm = ?,
                 payment_terms = ?, trade_agreement = ?, fob_value = ?,
                 fob_value_inr = ?, fob_currency = ?, gross_weight_kg = ?,
-                net_weight_kg = ?, shipment_date = ?, status = ?, twin_json = ?,
+                net_weight_kg = ?, shipment_date = ?, status = ?,
+                workflow_state = ?, shipment_revision = ?, doc_dna_passed = 0,
+                doc_dna_report_json = NULL, twin_json = ?,
                 updated_at = ?
             WHERE id = ? AND owner_user_id = ?
             """,
@@ -1574,6 +1882,8 @@ def update_owned_shipment(
                 updated_twin.net_weight_kg,
                 updated_twin.shipment_date.isoformat() if updated_twin.shipment_date else None,
                 updated_twin.status,
+                updated_twin.workflow_state,
+                updated_twin.shipment_revision,
                 updated_twin.model_dump_json(),
                 now,
                 shipment_id,
@@ -1596,12 +1906,12 @@ def update_owned_shipment(
                 shipment_id,
                 actor,
                 "SHIPMENT_UPDATED",
-                json.dumps({"fields": sorted(update.model_fields_set)}),
+                json.dumps({"fields": sorted(update.model_fields_set), "revision": updated_twin.shipment_revision}),
                 now,
             ),
         )
         conn.commit()
-        return _shipment_record_response(updated_twin)
+        return _shipment_record_response(updated_twin, db_path=db_path)
     finally:
         conn.close()
 
@@ -1616,6 +1926,8 @@ def add_documents_to_owned_shipment(
     packing_list_filename: Optional[str] = None,
     extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
     prompt_text: Optional[str] = None,
+    replace_existing: bool = False,
+    replace_document_id: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> ShipmentRecordResponse:
     documents, warnings = _extract_uploaded_documents(
@@ -1824,6 +2136,7 @@ def add_documents_to_owned_shipment(
         source_documents = list(twin.source_documents)
         now = _now_iso()
         seen_hashes: set[str] = set()
+        replaced_doc_types: set[str] = set()
         for (
             doc_type,
             original_filename,
@@ -1831,6 +2144,9 @@ def add_documents_to_owned_shipment(
             extracted_text,
             extracted_fields,
             _source,
+            record_dict,
+            mime_type,
+            extraction_status,
         ) in documents:
             sha256 = hashlib.sha256(content).hexdigest()
             if sha256 in seen_hashes:
@@ -1841,7 +2157,7 @@ def add_documents_to_owned_shipment(
             duplicate = conn.execute(
                 """
                 SELECT 1 FROM shipment_documents
-                WHERE shipment_id = ? AND sha256_hash = ?
+                WHERE shipment_id = ? AND sha256_hash = ? AND COALESCE(is_active, 1) = 1
                 """,
                 (shipment_id, sha256),
             ).fetchone()
@@ -1850,7 +2166,64 @@ def add_documents_to_owned_shipment(
                     f"{original_filename} is already attached to this shipment."
                 )
             doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
-            extraction_status = "extracted" if extracted_text.strip() else "needs_review"
+            if replace_existing:
+                replaced_doc_types.add(doc_type)
+                use_category_replace = not bool(replace_document_id)
+                if replace_document_id:
+                    target_row = conn.execute(
+                        """
+                        SELECT id, original_filename FROM shipment_documents
+                        WHERE id = ? AND shipment_id = ? AND doc_type = ? AND COALESCE(is_active, 1) = 1
+                        """,
+                        (replace_document_id, shipment_id, doc_type),
+                    ).fetchone()
+                    if target_row:
+                        conn.execute(
+                            """
+                            UPDATE shipment_documents
+                            SET is_active = 0, superseded_by = ?, updated_at = ?
+                            WHERE id = ? AND shipment_id = ?
+                            """,
+                            (doc_id, now, replace_document_id, shipment_id),
+                        )
+                        superseded_sources = {
+                            f"{_DOC_TYPE_LABELS.get(doc_type, doc_type.replace('_', ' ').title())} ({target_row['original_filename']})"
+                        }
+                        source_documents = [
+                            d for d in source_documents if d.document_id != replace_document_id
+                        ]
+                        conflicts = [
+                            c
+                            for c in conflicts
+                            if c.source_a not in superseded_sources
+                            and c.source_b not in superseded_sources
+                        ]
+                    else:
+                        use_category_replace = True
+                if use_category_replace:
+                    conn.execute(
+                        """
+                        UPDATE shipment_documents
+                        SET is_active = 0, superseded_by = ?, updated_at = ?
+                        WHERE shipment_id = ? AND doc_type = ? AND COALESCE(is_active, 1) = 1
+                        """,
+                        (doc_id, now, shipment_id, doc_type),
+                    )
+                    superseded_sources = {
+                        f"{_DOC_TYPE_LABELS.get(d.doc_type, d.doc_type.replace('_', ' ').title())} ({d.original_filename})"
+                        for d in source_documents
+                        if d.doc_type == doc_type
+                    }
+                    source_documents = [d for d in source_documents if d.doc_type != doc_type]
+                    conflicts = [
+                        c for c in conflicts
+                        if c.source_a not in superseded_sources and c.source_b not in superseded_sources
+                    ]
+            record_with_id = (
+                {**record_dict, "document_id": doc_id}
+                if record_dict is not None
+                else None
+            )
             safe_filename = original_filename.replace("\\", "/").split("/")[-1]
             safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", safe_filename) or "upload.pdf"
             stored_path = settings.UPLOADS_DIR / (
@@ -1863,15 +2236,15 @@ def add_documents_to_owned_shipment(
                 INSERT INTO shipment_documents (
                     id, shipment_id, doc_type, original_filename,
                     mime_type, file_size, stored_path, sha256_hash,
-                    extraction_status, extracted_json, uploaded_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    extraction_status, extracted_json, is_active, uploaded_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                 """,
                 (
                     doc_id,
                     shipment_id,
                     doc_type,
                     original_filename,
-                    "application/pdf",
+                    mime_type,
                     len(content),
                     str(stored_path),
                     sha256,
@@ -1880,6 +2253,8 @@ def add_documents_to_owned_shipment(
                         {
                             "text_length": len(extracted_text),
                             "fields": extracted_fields,
+                            "record": record_with_id,
+                            "analysis_skipped": not is_document_processing_eligible(doc_type),
                         }
                     ),
                     now,
@@ -1891,15 +2266,40 @@ def add_documents_to_owned_shipment(
                     document_id=doc_id,
                     doc_type=doc_type,
                     original_filename=original_filename,
-                    mime_type="application/pdf",
+                    mime_type=mime_type,
                     file_size=len(content),
                     sha256_hash=sha256,
                     extraction_status=extraction_status,
                     uploaded_at=now,
+                    is_active=True,
                     extracted_fields=extracted_fields,
+                    extracted_record=record_with_id,
                 )
             )
 
+        if replace_existing and replaced_doc_types & PROCESSABLE_DOC_TYPES:
+            # Refresh twin fields from active replacement docs if previously conflicting/stale
+            for f_key in ("hs_code", "exporter_name", "product_description", "quantity", "unit", "net_weight_kg", "gross_weight_kg", "package_count", "fob_value", "fob_currency", "incoterm", "country_of_origin", "destination_country", "importer_name", "invoice_number"):
+                if f_key in fields and fields[f_key] is not None and f_key in ShipmentTwin.model_fields:
+                    merged_updates[f_key] = fields[f_key]
+                    field_sources[f_key] = incoming_sources.get(f_key, "Uploaded documents")
+
+        touched_processable = any(
+            is_document_processing_eligible(item[0]) for item in documents
+        )
+        invalidate_doc_dna = bool(
+            touched_processable or merged_updates or prompt_updated
+        )
+        next_rev = (
+            int(twin.shipment_revision or 1) + 1
+            if invalidate_doc_dna
+            else int(twin.shipment_revision or 1)
+        )
+        existing_dna_report = (
+            None
+            if invalidate_doc_dna
+            else load_doc_dna_report(shipment_id, db_path=db_path)
+        )
         updated_twin = twin.model_copy(
             update={
                 **merged_updates,
@@ -1907,17 +2307,37 @@ def add_documents_to_owned_shipment(
                 "extraction_conflicts": conflicts,
                 "extraction_warnings": all_warnings,
                 "source_documents": source_documents,
+                "shipment_revision": next_rev,
+                "doc_dna_passed": False if invalidate_doc_dna else twin.doc_dna_passed,
+                "doc_dna_stale": True if invalidate_doc_dna else twin.doc_dna_stale,
             }
         )
+        # Clear HS revalidation flag if active documents now match confirmed HS code
+        if updated_twin.hs_confirmed and updated_twin.confirmed_hs8:
+            doc_hs_vals = [
+                str((d.extracted_record or d.extracted_fields).get("hs_code") or "")
+                for d in source_documents
+                if d.doc_type in {"commercial_invoice", "packing_list"}
+            ]
+            if any(h == updated_twin.confirmed_hs8 for h in doc_hs_vals) and all(
+                not h or h == updated_twin.confirmed_hs8 for h in doc_hs_vals
+            ):
+                updated_twin.hs_revalidation_required = False
+        updated_twin.workflow_state = build_workflow_status_report(
+            updated_twin, doc_dna_report=existing_dna_report
+        ).workflow_state
         conn.execute(
-            """
+            f"""
             UPDATE shipments SET
                 exporter_name = ?, iec_code = ?, hs_code = ?, hs_confirmed = ?,
                 origin_city = ?, origin_country = ?, origin_country_inferred = ?,
                 origin_country_verified = ?, destination_country = ?, incoterm = ?,
                 payment_terms = ?, trade_agreement = ?, fob_value = ?,
                 fob_value_inr = ?, fob_currency = ?, gross_weight_kg = ?,
-                net_weight_kg = ?, shipment_date = ?, status = ?, twin_json = ?,
+                net_weight_kg = ?, shipment_date = ?, status = ?,
+                workflow_state = ?, shipment_revision = ?,
+                {"doc_dna_passed = 0, doc_dna_report_json = NULL," if invalidate_doc_dna else ""}
+                twin_json = ?,
                 updated_at = ?
             WHERE id = ? AND owner_user_id = ?
             """,
@@ -1941,19 +2361,22 @@ def add_documents_to_owned_shipment(
                 updated_twin.net_weight_kg,
                 updated_twin.shipment_date.isoformat() if updated_twin.shipment_date else None,
                 updated_twin.status,
+                updated_twin.workflow_state,
+                updated_twin.shipment_revision,
                 updated_twin.model_dump_json(),
                 now,
                 shipment_id,
                 owner_user_id,
             ),
         )
-        conn.execute(
-            """
-            UPDATE assessments SET approval_status = 'stale'
-            WHERE shipment_id = ? AND approval_status = 'pending'
-            """,
-            (shipment_id,),
-        )
+        if invalidate_doc_dna:
+            conn.execute(
+                """
+                UPDATE assessments SET approval_status = 'stale'
+                WHERE shipment_id = ? AND approval_status = 'pending'
+                """,
+                (shipment_id,),
+            )
         conn.execute(
             """
             INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
@@ -1962,10 +2385,12 @@ def add_documents_to_owned_shipment(
             (
                 shipment_id,
                 actor,
-                "SHIPMENT_DOCUMENTS_ADDED",
+                "SHIPMENT_DOCUMENTS_REPLACED" if replace_existing else "SHIPMENT_DOCUMENTS_ADDED",
                 json.dumps(
                     {
                         "documents": [item[1] for item in documents],
+                        "replace_existing": replace_existing,
+                        "revision": updated_twin.shipment_revision,
                         "fields": sorted(merged_updates),
                         "conflicts": sorted({item.field for item in conflicts}),
                     }
@@ -1975,7 +2400,7 @@ def add_documents_to_owned_shipment(
         )
         conn.commit()
         committed = True
-        return _shipment_record_response(updated_twin)
+        return _shipment_record_response(updated_twin, db_path=db_path)
     finally:
         if not committed:
             conn.rollback()
@@ -2045,14 +2470,35 @@ def remove_owned_shipment_document(
             if conflict.source_a != removed_source_name
             and conflict.source_b != removed_source_name
         ]
-        next_status = "draft" if twin.status == "reconciled" else twin.status
+        removed_processable = is_document_processing_eligible(doc_row["doc_type"])
+        next_status = (
+            "draft"
+            if (removed_processable and twin.status == "reconciled")
+            else twin.status
+        )
+        next_rev = (
+            int(twin.shipment_revision or 1) + 1
+            if removed_processable
+            else int(twin.shipment_revision or 1)
+        )
+        existing_dna_report = (
+            None
+            if removed_processable
+            else load_doc_dna_report(shipment_id, db_path=db_path)
+        )
         updated_twin = twin.model_copy(
             update={
                 "source_documents": remaining_docs,
                 "extraction_conflicts": remaining_conflicts,
                 "status": next_status,
+                "shipment_revision": next_rev,
+                "doc_dna_passed": False if removed_processable else twin.doc_dna_passed,
+                "doc_dna_stale": True if removed_processable else twin.doc_dna_stale,
             }
         )
+        updated_twin.workflow_state = build_workflow_status_report(
+            updated_twin, doc_dna_report=existing_dna_report
+        ).workflow_state
 
         other_refs = conn.execute(
             """
@@ -2067,25 +2513,30 @@ def remove_owned_shipment_document(
         )
         now = _now_iso()
         conn.execute(
-            """
-            UPDATE shipments SET status = ?, twin_json = ?, updated_at = ?
+            f"""
+            UPDATE shipments SET status = ?, workflow_state = ?, shipment_revision = ?,
+                {"doc_dna_passed = 0, doc_dna_report_json = NULL," if removed_processable else ""}
+                twin_json = ?, updated_at = ?
             WHERE id = ? AND owner_user_id = ?
             """,
             (
                 updated_twin.status,
+                updated_twin.workflow_state,
+                updated_twin.shipment_revision,
                 updated_twin.model_dump_json(),
                 now,
                 shipment_id,
                 owner_user_id,
             ),
         )
-        conn.execute(
-            """
-            UPDATE assessments SET approval_status = 'stale'
-            WHERE shipment_id = ? AND approval_status = 'pending'
-            """,
-            (shipment_id,),
-        )
+        if removed_processable:
+            conn.execute(
+                """
+                UPDATE assessments SET approval_status = 'stale'
+                WHERE shipment_id = ? AND approval_status = 'pending'
+                """,
+                (shipment_id,),
+            )
         conn.execute(
             """
             INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
@@ -2109,7 +2560,7 @@ def remove_owned_shipment_document(
         committed = True
         if not other_refs and doc_row["stored_path"]:
             path_to_delete = Path(doc_row["stored_path"])
-        return _shipment_record_response(updated_twin)
+        return _shipment_record_response(updated_twin, db_path=db_path)
     finally:
         if not committed:
             conn.rollback()
@@ -2141,21 +2592,28 @@ def confirm_owned_origin_country(
             raise KeyError(f"Shipment {shipment_id} not found.")
         if row["status"] == "approved":
             raise ValueError("Approved shipments cannot be edited.")
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(
+            conn, ShipmentTwin.model_validate_json(row["twin_json"])
+        )
         if not twin.origin_country_inferred:
             raise ValueError("This shipment has no inferred origin country to confirm.")
         if twin.origin_country_verified:
-            return _shipment_record_response(twin)
+            return _shipment_record_response(twin, db_path=db_path)
 
         twin.origin_country_verified = True
+        twin.shipment_revision = int(twin.shipment_revision or 1) + 1
+        twin.doc_dna_passed = False
+        twin.doc_dna_stale = True
+        twin.workflow_state = build_workflow_status_report(twin).workflow_state
         now = _now_iso()
         conn.execute(
             """
             UPDATE shipments
-            SET origin_country_verified = 1, twin_json = ?, updated_at = ?
+            SET origin_country_verified = 1, workflow_state = ?, shipment_revision = ?,
+                doc_dna_passed = 0, doc_dna_report_json = NULL, twin_json = ?, updated_at = ?
             WHERE id = ? AND owner_user_id = ?
             """,
-            (twin.model_dump_json(), now, shipment_id, owner_user_id),
+            (twin.workflow_state, twin.shipment_revision, twin.model_dump_json(), now, shipment_id, owner_user_id),
         )
         conn.execute(
             """
@@ -2178,7 +2636,7 @@ def confirm_owned_origin_country(
             ),
         )
         conn.commit()
-        return _shipment_record_response(twin)
+        return _shipment_record_response(twin, db_path=db_path)
     finally:
         conn.close()
 
@@ -2217,6 +2675,7 @@ def parse_intake(
     packing_list_filename: Optional[str] = None,
     extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
     owner_user_id: Optional[str] = None,
+    allow_empty_draft: bool = False,
 ) -> IntakeResponse:
     """Parse manual and document sources, report disagreements, then persist one shipment."""
     if file_bytes and filename and not invoice_file_bytes:
@@ -2327,28 +2786,41 @@ def parse_intake(
     parsed_shipment_date = None
     if shipment_date:
         try:
-            parsed_shipment_date = date.fromisoformat(shipment_date)
+            parsed_shipment_date = date.fromisoformat(str(shipment_date))
         except ValueError as exc:
             raise ValueError(f"Invalid shipment date: {shipment_date}") from exc
+
+    raw_invoice_date = fields.get("invoice_date")
+    parsed_invoice_date = None
+    if raw_invoice_date:
+        try:
+            parsed_invoice_date = date.fromisoformat(str(raw_invoice_date))
+        except ValueError:
+            parsed_invoice_date = None
 
     product_description = (
         manual_fields.get("product_description")
         or fields.get("product_description")
         or prompt
-        or next((item[3][:1000] for item in documents if item[3]), "")
+        or ""
     )
     if "product_description" not in field_sources and product_description:
         field_sources["product_description"] = (
             "Manual description" if prompt else invoice_source
         )
-    if not product_description:
+    if not product_description and not documents and not manual_fields and not allow_empty_draft:
         detail = (
             "No shipment details could be extracted. Enter a product description "
-            "or upload a readable Commercial Invoice."
+            "or attach shipment documents to create a draft."
         )
         if warnings:
             detail = f"{detail} {' '.join(warnings)}"
         raise ValueError(detail)
+    if not product_description and documents:
+        warnings.append(
+            "Product description could not be extracted from the uploaded documents; "
+            "complete it manually in Missing Required Fields or Shipment Details."
+        )
     if "product_description" not in field_sources and product_description:
         field_sources["product_description"] = next(
             (item[5] for item in documents if item[3]),
@@ -2383,7 +2855,7 @@ def parse_intake(
     now = _now_iso()
 
     prepared_docs: List[
-        Tuple[str, str, str, bytes, str, str, Dict[str, Any], str]
+        Tuple[str, str, str, bytes, str, str, Dict[str, Any], str, Optional[Dict[str, Any]], str]
     ] = []
     seen_hashes: set[str] = set()
     for (
@@ -2393,6 +2865,9 @@ def parse_intake(
         extracted_text,
         extracted_fields,
         _source,
+        record_dict,
+        mime_type,
+        extraction_status,
     ) in documents:
         sha256 = hashlib.sha256(content).hexdigest()
         if sha256 in seen_hashes:
@@ -2401,7 +2876,11 @@ def parse_intake(
             )
         seen_hashes.add(sha256)
         doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
-        extraction_status = "extracted" if extracted_text.strip() else "needs_review"
+        record_with_id = (
+            {**record_dict, "document_id": doc_id}
+            if record_dict is not None
+            else None
+        )
         prepared_docs.append(
             (
                 doc_id,
@@ -2412,6 +2891,8 @@ def parse_intake(
                 extracted_text,
                 extracted_fields,
                 extraction_status,
+                record_with_id,
+                mime_type,
             )
         )
 
@@ -2419,14 +2900,16 @@ def parse_intake(
         shipment_id=shipment_id,
         exporter_name=fields.get("exporter_name") or "",
         exporter_type=fields.get("exporter_type"),
+        exporter_regime=fields.get("exporter_regime"),
         iec_code=fields.get("iec_code"),
         gstin=fields.get("gstin"),
         gst_route=fields.get("gst_route"),
         input_sourcing=fields.get("input_sourcing"),
         product_description=product_description[:1000],
         invoice_number=fields.get("invoice_number"),
-        invoice_date=fields.get("invoice_date"),
+        invoice_date=parsed_invoice_date,
         importer_name=fields.get("importer_name"),
+        importer_address=fields.get("importer_address"),
         importer_country=fields.get("importer_country"),
         hs_code=fields.get("hs_code"),
         origin_city=fields.get("origin_city"),
@@ -2446,6 +2929,7 @@ def parse_intake(
         quantity=float(fields.get("quantity") or 0.0),
         unit=fields.get("unit") or "",
         package_count=fields.get("package_count"),
+        package_type=fields.get("package_type"),
         gross_weight_kg=float(fields.get("gross_weight_kg") or 0.0),
         net_weight_kg=float(fields.get("net_weight_kg") or 0.0),
         transport_mode=fields.get("transport_mode"),
@@ -2453,6 +2937,9 @@ def parse_intake(
         port_of_discharge=fields.get("port_of_discharge"),
         shipment_date=parsed_shipment_date,
         status="draft",
+        shipment_revision=1,
+        doc_dna_passed=False,
+        doc_dna_stale=False,
         input_language=fields.get("input_language"),
         original_input_text=fields.get("original_input_text"),
         field_sources=field_sources,
@@ -2463,12 +2950,14 @@ def parse_intake(
                 document_id=doc_id,
                 doc_type=doc_type,
                 original_filename=original_filename,
-                mime_type="application/pdf",
+                mime_type=mime_type,
                 file_size=len(content),
                 sha256_hash=sha256,
                 extraction_status=extraction_status,
                 uploaded_at=now,
+                is_active=True,
                 extracted_fields=extracted_fields,
+                extracted_record=record_with_id,
             )
             for (
                 doc_id,
@@ -2479,9 +2968,15 @@ def parse_intake(
                 _extracted_text,
                 extracted_fields,
                 extraction_status,
+                record_with_id,
+                mime_type,
             ) in prepared_docs
         ],
     )
+    multi_source = compute_multi_source_resolution(twin, manual_fields=manual_fields)
+    gate = build_workflow_status_report(twin)
+    twin.multi_source_fields = multi_source
+    twin.workflow_state = gate.workflow_state
 
     conn = get_connection(db_path)
     written_paths: List[Path] = []
@@ -2496,8 +2991,9 @@ def parse_intake(
                 origin_country_verified, destination_country, incoterm,
                 payment_terms, trade_agreement, fob_value, fob_value_inr, fob_currency,
                 gross_weight_kg, net_weight_kg,
-                shipment_date, status, twin_json, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                shipment_date, status, workflow_state, shipment_revision, doc_dna_passed,
+                twin_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
             """,
             (
                 twin.shipment_id,
@@ -2521,6 +3017,8 @@ def parse_intake(
                 twin.net_weight_kg,
                 twin.shipment_date.isoformat() if twin.shipment_date else None,
                 twin.status,
+                twin.workflow_state,
+                twin.shipment_revision,
                 twin.model_dump_json(),
                 now,
                 now,
@@ -2536,6 +3034,8 @@ def parse_intake(
             extracted_text,
             extracted_fields,
             extraction_status,
+            record_with_id,
+            mime_type,
         ) in prepared_docs:
             safe_filename = original_filename.replace("\\", "/").split("/")[-1]
             safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", safe_filename) or "upload.pdf"
@@ -2549,15 +3049,15 @@ def parse_intake(
                 INSERT INTO shipment_documents (
                     id, shipment_id, doc_type, original_filename,
                     mime_type, file_size, stored_path, sha256_hash,
-                    extraction_status, extracted_json, uploaded_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    extraction_status, extracted_json, is_active, uploaded_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                 """,
                 (
                     doc_id,
                     shipment_id,
                     doc_type,
                     original_filename,
-                    "application/pdf",
+                    mime_type,
                     len(content),
                     str(stored_path),
                     sha256,
@@ -2566,6 +3066,8 @@ def parse_intake(
                         {
                             "text_length": len(extracted_text),
                             "fields": extracted_fields,
+                            "record": record_with_id,
+                            "analysis_skipped": not is_document_processing_eligible(doc_type),
                         }
                     ),
                     now,
@@ -2584,16 +3086,21 @@ def parse_intake(
         conn.close()
 
     missing, questions = detect_missing_slots(twin)
-    hs_resp = classify_hs_bm25(
-        shipment_id,
-        twin.product_description,
-        classification_attributes=twin.classification_attributes,
-        printed_hs_code=twin.hs_code,
-    )
+    docs_declare_hs = bool(invoice_fields.get("hs_code") or packing_fields.get("hs_code"))
+    if docs_declare_hs or not (twin.product_description or "").strip():
+        hs_candidates = []
+    else:
+        hs_resp = classify_hs_bm25(
+            shipment_id,
+            twin.product_description,
+            classification_attributes=twin.classification_attributes,
+            printed_hs_code=twin.hs_code,
+        )
+        hs_candidates = hs_resp.candidates
 
     return IntakeResponse(
         shipment=twin,
-        hs_candidates=hs_resp.candidates,
+        hs_candidates=hs_candidates,
         missing_fields=missing,
         slot_questions=questions,
         extraction_source=extraction_source_label,
@@ -2601,6 +3108,8 @@ def parse_intake(
         extraction_warnings=warnings,
         input_language=twin.input_language,
         required_fields=REQUIRED_FIELD_DEFINITIONS,
+        workflow_gate=gate,
+        multi_source_fields=multi_source,
     )
 
 
@@ -2613,7 +3122,7 @@ def confirm_hs(
     authenticated_role: Optional[str] = None,
     authenticated_user_id: Optional[str] = None,
 ) -> ShipmentTwin:
-    """Validate HS code against ITC-HS master (or explicit override), lock confirmed_hs8, and log audit."""
+    """Validate Document DNA prerequisite & ITC-HS master (or explicit override), lock confirmed_hs8, and log audit."""
     if override and authenticated_role != "Compliance Reviewer":
         raise PermissionError("Compliance Reviewer role required for HS override.")
 
@@ -2638,8 +3147,25 @@ def confirm_hs(
         if row["status"] == "approved":
             raise ValueError("Approved shipments cannot be changed.")
 
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
-        if not override:
+        twin = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(row["twin_json"]))
+        require_workflow_stage(
+            twin,
+            required_stage="hs_intelligence",
+            requested_operation="HS code confirmation",
+            db_path=db_path,
+        )
+
+        active_docs = [d for d in (twin.source_documents or []) if getattr(d, "is_active", True)]
+        inv_doc = next((d for d in reversed(active_docs) if d.doc_type == "commercial_invoice"), None)
+        pkl_doc = next((d for d in reversed(active_docs) if d.doc_type == "packing_list"), None)
+        inv_hs = str((inv_doc.extracted_record or inv_doc.extracted_fields).get("hs_code") or "") if inv_doc else ""
+        pkl_hs = str((pkl_doc.extracted_record or pkl_doc.extracted_fields).get("hs_code") or "") if pkl_doc else ""
+        declared_match = bool(
+            (inv_hs == hs_code and (not pkl_hs or pkl_hs == hs_code))
+            or (pkl_hs == hs_code and not inv_hs)
+        )
+
+        if not override and not declared_match:
             classification = classify_hs_bm25(
                 shipment_id,
                 twin.product_description,
@@ -2651,20 +3177,25 @@ def confirm_hs(
                 raise ValueError("Selected HS code is not compatible with the persisted shipment description and attributes.")
             if classification.attribute_questions:
                 raise ValueError("Resolve the product-specific classification attributes before confirming this HS code.")
+
         twin.hs_code = hs_code
         twin.confirmed_hs8 = hs_code
         twin.hs_confirmed = True
         twin.hs_override = override
+        twin.hs_revalidation_required = not declared_match
         twin.status = "hs_confirmed"
+        twin.workflow_state = build_workflow_status_report(
+            twin, doc_dna_report=load_doc_dna_report(shipment_id, db_path=db_path)
+        ).workflow_state
 
         now = _now_iso()
         conn.execute(
             """
             UPDATE shipments
-            SET hs_code = ?, hs_confirmed = 1, status = ?, twin_json = ?, updated_at = ?
+            SET hs_code = ?, hs_confirmed = 1, status = ?, workflow_state = ?, twin_json = ?, updated_at = ?
             WHERE id = ?
             """,
-            (hs_code, twin.status, twin.model_dump_json(), now, shipment_id),
+            (hs_code, twin.status, twin.workflow_state, twin.model_dump_json(), now, shipment_id),
         )
         conn.execute(
             """
@@ -2682,7 +3213,13 @@ def confirm_hs(
                 shipment_id,
                 confirmed_by,
                 "HS_CONFIRMED",
-                json.dumps({"confirmed_hs8": hs_code, "override": override}),
+                json.dumps(
+                    {
+                        "confirmed_hs8": hs_code,
+                        "override": override,
+                        "hs_revalidation_required": twin.hs_revalidation_required,
+                    }
+                ),
                 now,
             ),
         )

@@ -12,6 +12,7 @@ from app.services.impex_export import (
     export_passport_pdf,
 )
 from app.services.intake_hs import authorize_shipment_access
+from app.services.workflow_gate import WorkflowBlockedError
 
 router = APIRouter()
 
@@ -30,6 +31,8 @@ def get_passport_endpoint(
     try:
         authorize_shipment_access(shipment_id, user.id, user.role)
         return assemble_passport(shipment_id)
+    except WorkflowBlockedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

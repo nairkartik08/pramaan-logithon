@@ -123,7 +123,7 @@ export default function CockpitPage() {
                           {s.shipment_id}
                         </span>
                         <Badge variant="outline" className="font-mono text-[10px]">
-                          {s.status}
+                          {s.workflow_state ?? s.status}
                         </Badge>
                       </div>
                       <p className="line-clamp-2 text-sm font-medium text-white">

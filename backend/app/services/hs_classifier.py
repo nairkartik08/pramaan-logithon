@@ -14,10 +14,13 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from app.config import settings
 from app.schemas import (
+    DeclaredHSVerification,
     HSAttributeQuestion,
     HSCandidate,
     HSClassifyResponse,
     HSRejectedAlternative,
+    LineItemHSClassification,
+    ShipmentTwin,
 )
 
 SCOMET_KEYWORDS = {
@@ -1307,4 +1310,415 @@ def classify_hs_product(
         verification_result=verification_result,
         human_confirmation_required=True,
         retrieval_mode="Hierarchical BM25 + Word/Char TF-IDF + RRF (offline)",
+        hs_mode="ai_generation",
     )
+
+
+def _verify_single_declared_hs(
+    declared_hs: str,
+    product_description: str,
+    *,
+    classification_attributes: Optional[Dict[str, str]] = None,
+    inv_hs: Optional[str] = None,
+    pkl_hs: Optional[str] = None,
+    inv_page: Optional[int] = None,
+    pkl_page: Optional[int] = None,
+    source_document_names: Optional[List[str]] = None,
+) -> Tuple[DeclaredHSVerification, Optional[_HSCatalogEntry], List[str], List[str]]:
+    """Verify a document-declared 8-digit HS code strictly against ITC-HS catalogue & product attributes (NO candidate generation)."""
+    index = get_retrieval_index()
+    entry = index.by_code.get(declared_hs)
+    profile = extract_product_attributes(
+        product_description,
+        classification_attributes=classification_attributes,
+    )
+    reasons: List[str] = []
+
+    if inv_hs and pkl_hs and inv_hs != pkl_hs:
+        return (
+            DeclaredHSVerification(
+                hs_code=declared_hs,
+                invoice_hs_code=inv_hs,
+                packing_list_hs_code=pkl_hs,
+                invoice_page=inv_page,
+                packing_list_page=pkl_page,
+                source_document_names=source_document_names or [],
+                catalogue_valid=bool(entry),
+                product_compatible=False,
+                verification_status="CONFLICT",
+                compatibility_reasons=[
+                    f"Commercial Invoice declares '{inv_hs}' while Packing List declares '{pkl_hs}'."
+                ],
+            ),
+            entry,
+            [],
+            [],
+        )
+
+    if entry is None:
+        return (
+            DeclaredHSVerification(
+                hs_code=declared_hs,
+                official_description=None,
+                invoice_hs_code=inv_hs,
+                packing_list_hs_code=pkl_hs,
+                invoice_page=inv_page,
+                packing_list_page=pkl_page,
+                source_document_names=source_document_names or [],
+                catalogue_valid=False,
+                product_compatible=False,
+                verification_status="INVALID_OR_INCOMPATIBLE",
+                compatibility_reasons=[
+                    f"HS code '{declared_hs}' was not found in the loaded Indian ITC-HS export catalogue."
+                ],
+            ),
+            None,
+            [],
+            ["GRI 1 — ITC-HS Master Existence"],
+        )
+
+    compatible, contra_reason, violated_rule, matched_attrs, missing_attrs, gri_rules = (
+        _evaluate_compatibility(profile, entry)
+    )
+    if not compatible:
+        reasons.append(contra_reason or f"Product attributes contradict HS {declared_hs}.")
+        if violated_rule:
+            reasons.append(violated_rule)
+        return (
+            DeclaredHSVerification(
+                hs_code=declared_hs,
+                official_description=entry.description,
+                chapter=f"{entry.chapter} — {entry.chapter_title}",
+                heading=f"{entry.heading} — {entry.heading_desc}" if entry.heading_desc else entry.heading,
+                subheading=f"{entry.subheading} — {entry.subheading_desc}" if entry.subheading_desc else entry.subheading,
+                invoice_hs_code=inv_hs,
+                packing_list_hs_code=pkl_hs,
+                invoice_page=inv_page,
+                packing_list_page=pkl_page,
+                source_document_names=source_document_names or [],
+                catalogue_valid=True,
+                product_compatible=False,
+                verification_status="INVALID_OR_INCOMPATIBLE",
+                compatibility_reasons=reasons,
+            ),
+            entry,
+            matched_attrs,
+            gri_rules,
+        )
+
+    # Check lexical/chapter correspondence so obviously mismatched codes (e.g. cotton T-shirts 61091000 on steel sinks) fail cleanly
+    q_tokens = set(_stem_tokens(profile.clean_query or product_description))
+    stop = {"with", "from", "indian", "export", "goods", "pure", "grade", "other", "articles"}
+    q_meaningful = {t for t in q_tokens if len(t) > 2 and t not in stop}
+    e_tokens = set(_stem_tokens(f"{entry.description} {entry.heading_desc} {entry.subheading_desc} {entry.chapter_title}"))
+    overlap = sorted(q_meaningful & e_tokens)
+
+    # Explicit expected chapter/category cross-check
+    category_expected_chapters: Dict[str, Set[str]] = {
+        "ceramic_or_tableware": {"69", "70"},
+        "apparel_garment": {"61", "62", "63"},
+        "water_heater": {"84", "85"},
+        "cookware_utensils": {"73", "76"},
+        "sanitary_ware": {"73", "69"},
+        "spices_chilli": {"09"},
+    }
+    expected_chapters = category_expected_chapters.get(profile.product_category)
+    if expected_chapters and entry.chapter not in expected_chapters:
+        reasons.append(
+            f"Product category '{profile.product_category}' normally belongs to Chapter(s) {', '.join(sorted(expected_chapters))}, contradicting Chapter {entry.chapter}."
+        )
+        return (
+            DeclaredHSVerification(
+                hs_code=declared_hs,
+                official_description=entry.description,
+                chapter=f"{entry.chapter} — {entry.chapter_title}",
+                heading=f"{entry.heading} — {entry.heading_desc}" if entry.heading_desc else entry.heading,
+                subheading=f"{entry.subheading} — {entry.subheading_desc}" if entry.subheading_desc else entry.subheading,
+                invoice_hs_code=inv_hs,
+                packing_list_hs_code=pkl_hs,
+                invoice_page=inv_page,
+                packing_list_page=pkl_page,
+                source_document_names=source_document_names or [],
+                catalogue_valid=True,
+                product_compatible=False,
+                verification_status="INVALID_OR_INCOMPATIBLE",
+                compatibility_reasons=reasons,
+            ),
+            entry,
+            matched_attrs,
+            gri_rules,
+        )
+
+    if profile.scomet_hit:
+        ver_status = "REVIEW_REQUIRED"
+        reasons.append("Potential SCOMET / dual-use restriction keyword detected; Compliance Reviewer verification required.")
+        is_compat = False
+    elif not overlap and not matched_attrs:
+        ver_status = "REVIEW_REQUIRED"
+        reasons.append(
+            f"Insufficient overlapping terminology between '{product_description[:80]}' and tariff description '{entry.description[:80]}'; human review required."
+        )
+        is_compat = False
+    else:
+        ver_status = "VERIFIED"
+        reasons.append(
+            f"Declared HS {declared_hs} exists in ITC-HS catalogue and aligns with product description ({', '.join((overlap or matched_attrs)[:5])})."
+        )
+        is_compat = True
+
+    return (
+        DeclaredHSVerification(
+            hs_code=declared_hs,
+            official_description=entry.description,
+            chapter=f"{entry.chapter} — {entry.chapter_title}",
+            heading=f"{entry.heading} — {entry.heading_desc}" if entry.heading_desc else entry.heading,
+            subheading=f"{entry.subheading} — {entry.subheading_desc}" if entry.subheading_desc else entry.subheading,
+            invoice_hs_code=inv_hs,
+            packing_list_hs_code=pkl_hs,
+            invoice_page=inv_page,
+            packing_list_page=pkl_page,
+            source_document_names=source_document_names or [],
+            catalogue_valid=True,
+            product_compatible=is_compat,
+            verification_status=ver_status,  # type: ignore[arg-type]
+            compatibility_reasons=reasons,
+        ),
+        entry,
+        matched_attrs or overlap,
+        gri_rules,
+    )
+
+
+def verify_declared_hs_or_classify(
+    twin: ShipmentTwin,
+    *,
+    force_regenerate: bool = False,
+) -> HSClassifyResponse:
+    """
+    Two-mode + multi-product HS resolution:
+    - Mode 1 ('declared_verification'): Verify document-declared HS via exact catalogue + compatibility lookup WITHOUT running AI generation.
+    - Mode 2 ('ai_generation'): Generate hierarchical ITC-HS candidates when no reliable declared HS exists (or force_regenerate=True).
+    - Multi-product ('multi_item'): Evaluate each distinct line item independently.
+    """
+    active_docs = [d for d in (twin.source_documents or []) if getattr(d, "is_active", True)]
+    inv_doc = next((d for d in reversed(active_docs) if d.doc_type == "commercial_invoice"), None)
+    pkl_doc = next((d for d in reversed(active_docs) if d.doc_type == "packing_list"), None)
+
+    inv_rec = (inv_doc.extracted_record or inv_doc.extracted_fields) if inv_doc else {}
+    pkl_rec = (pkl_doc.extracted_record or pkl_doc.extracted_fields) if pkl_doc else {}
+    inv_rec = inv_rec if isinstance(inv_rec, dict) else {}
+    pkl_rec = pkl_rec if isinstance(pkl_rec, dict) else {}
+
+    source_doc_names = [
+        d.original_filename for d in active_docs if d.doc_type in {"commercial_invoice", "packing_list"}
+    ]
+    inv_hs = str(inv_rec.get("hs_code") or "").strip() or None
+    pkl_hs = str(pkl_rec.get("hs_code") or "").strip() or None
+    inv_ev = (inv_rec.get("field_evidence") or {}).get("hs_code") if isinstance(inv_rec.get("field_evidence"), dict) else {}
+    pkl_ev = (pkl_rec.get("field_evidence") or {}).get("hs_code") if isinstance(pkl_rec.get("field_evidence"), dict) else {}
+    inv_page = inv_ev.get("page_number") if isinstance(inv_ev, dict) else 1
+    pkl_page = pkl_ev.get("page_number") if isinstance(pkl_ev, dict) else 1
+
+    # Multi-product check across invoice / packing list line_items
+    raw_items = list(inv_rec.get("line_items") or pkl_rec.get("line_items") or [])
+    distinct_items: List[Dict[str, Any]] = []
+    seen_item_descs: set[str] = set()
+    for li in raw_items:
+        if not isinstance(li, dict):
+            continue
+        desc = str(li.get("description") or "").strip()
+        if not desc:
+            continue
+        norm_d = desc.lower()
+        if norm_d not in seen_item_descs:
+            seen_item_descs.add(norm_d)
+            distinct_items.append(li)
+
+    if len(distinct_items) > 1:
+        item_results: List[LineItemHSClassification] = []
+        combined_candidates: List[HSCandidate] = []
+        index = get_retrieval_index()
+        for idx_i, li in enumerate(distinct_items, start=1):
+            desc = str(li.get("description") or "").strip()
+            item_no = str(li.get("item_no") or idx_i)
+            item_hs = str(li.get("hs_code") or "").strip() or None
+            if item_hs and not force_regenerate:
+                ver, entry, matched_attrs, gri_rules = _verify_single_declared_hs(
+                    item_hs,
+                    desc,
+                    classification_attributes=twin.classification_attributes,
+                    inv_hs=item_hs,
+                    pkl_hs=None,
+                    inv_page=inv_page,
+                    pkl_page=None,
+                    source_document_names=source_doc_names,
+                )
+                cands: List[HSCandidate] = []
+                if entry is not None:
+                    cand = HSCandidate(
+                        hs_code=entry.hs_code,
+                        description=entry.description,
+                        score=100.0 if ver.verification_status == "VERIFIED" else 50.0,
+                        confidence=0.95 if ver.verification_status == "VERIFIED" else 0.45,
+                        matched_keywords=[f"Document Item {item_no} HS: {item_hs}"],
+                        chapter=entry.chapter,
+                        heading=entry.heading,
+                        subheading=entry.subheading,
+                        hierarchical_description=entry.hierarchical_description,
+                        classification_state=f"Document Declared ({ver.verification_status})",
+                        matched_attributes=matched_attrs,
+                        applied_gri_rules=gri_rules,
+                        verification_status=ver.verification_status,
+                        source_reference=entry.source_reference,
+                    )
+                    cands = [cand]
+                    if not any(c.hs_code == cand.hs_code for c in combined_candidates):
+                        combined_candidates.append(cand)
+                item_results.append(
+                    LineItemHSClassification(
+                        item_no=item_no,
+                        description=desc,
+                        mode="declared_verification",
+                        declared_hs=ver,
+                        candidates=cands,
+                        status="verified_declared" if ver.verification_status == "VERIFIED" else "review_required",
+                        confirmed_hs8=twin.line_item_hs_confirmations.get(item_no) or (item_hs if ver.verification_status == "VERIFIED" else None),
+                    )
+                )
+            else:
+                gen = classify_hs_product(
+                    twin.shipment_id,
+                    desc,
+                    classification_attributes=twin.classification_attributes,
+                )
+                for c in gen.candidates[:1]:
+                    if not any(existing.hs_code == c.hs_code for existing in combined_candidates):
+                        combined_candidates.append(c)
+                item_results.append(
+                    LineItemHSClassification(
+                        item_no=item_no,
+                        description=desc,
+                        mode="ai_generation",
+                        candidates=gen.candidates,
+                        status="confirmed" if twin.line_item_hs_confirmations.get(item_no) else "pending_classification",
+                        confirmed_hs8=twin.line_item_hs_confirmations.get(item_no),
+                    )
+                )
+
+        return HSClassifyResponse(
+            shipment_id=twin.shipment_id,
+            candidates=combined_candidates,
+            explanation="Evaluated each shipment line item independently: verified document-declared HS codes and generated candidates only for unclassified items.",
+            escalate_to_expert=any(
+                ir.declared_hs and ir.declared_hs.verification_status in {"INVALID_OR_INCOMPATIBLE", "CONFLICT"}
+                for ir in item_results
+            ),
+            original_product_description=twin.product_description,
+            classification_status="Multi-product HS verification",
+            recommended_hs_code=combined_candidates[0].hs_code if combined_candidates else None,
+            official_source_references=CATALOGUE_SOURCES,
+            catalogue_version=index.catalogue_version,
+            verification_result="MULTI_ITEM_PENDING",
+            human_confirmation_required=True,
+            retrieval_mode="Per-Line-Item Declared Verification & Selective Generation",
+            hs_mode="multi_item",
+            banner_label="Multi-Product HS Resolution",
+            line_item_classifications=item_results,
+        )
+
+    declared_hs = inv_hs or pkl_hs
+    if declared_hs and not force_regenerate:
+        ver, entry, matched_attrs, gri_rules = _verify_single_declared_hs(
+            declared_hs,
+            twin.product_description,
+            classification_attributes=twin.classification_attributes,
+            inv_hs=inv_hs,
+            pkl_hs=pkl_hs,
+            inv_page=inv_page,
+            pkl_page=pkl_page,
+            source_document_names=source_doc_names,
+        )
+        index = get_retrieval_index()
+        declared_candidates: List[HSCandidate] = []
+        if entry is not None and ver.verification_status in {"VERIFIED", "REVIEW_REQUIRED"}:
+            declared_candidates.append(
+                HSCandidate(
+                    hs_code=entry.hs_code,
+                    description=entry.description,
+                    score=100.0 if ver.verification_status == "VERIFIED" else 55.0,
+                    confidence=0.95 if ver.verification_status == "VERIFIED" else 0.50,
+                    matched_keywords=[f"Document Declared HS: {entry.hs_code}"],
+                    chapter=entry.chapter,
+                    heading=entry.heading,
+                    subheading=entry.subheading,
+                    hierarchical_description=entry.hierarchical_description,
+                    classification_state=(
+                        "Declared & Verified" if ver.verification_status == "VERIFIED" else "Review Required"
+                    ),
+                    matched_attributes=matched_attrs,
+                    applied_gri_rules=gri_rules,
+                    verification_status=ver.verification_status,
+                    source_reference=entry.source_reference,
+                )
+            )
+        escalate = ver.verification_status in {"INVALID_OR_INCOMPATIBLE", "CONFLICT", "REVIEW_REQUIRED"}
+        esc_reason = "; ".join(ver.compatibility_reasons) if escalate else None
+        return HSClassifyResponse(
+            shipment_id=twin.shipment_id,
+            candidates=declared_candidates,
+            explanation=(
+                "HS code already declared in uploaded shipment documents. "
+                "Verified directly against the ITC-HS catalogue and product compatibility without running generative replacement."
+            ),
+            escalate_to_expert=escalate,
+            escalation_reason=esc_reason,
+            original_product_description=twin.product_description,
+            classification_status=(
+                "Declared HS Verified"
+                if ver.verification_status == "VERIFIED"
+                else ("Review Required" if ver.verification_status == "REVIEW_REQUIRED" else "Invalid Declared HS")
+            ),
+            recommended_hs_code=entry.hs_code if (entry and ver.verification_status == "VERIFIED") else None,
+            official_description=entry.description if entry else None,
+            chapter=ver.chapter,
+            heading=ver.heading,
+            subheading=ver.subheading,
+            why_this_hs_code="; ".join(ver.compatibility_reasons),
+            matched_attributes=matched_attrs,
+            relevant_classification_rules=gri_rules + (entry.legal_notes[:2] if entry else []),
+            official_source_references=[entry.source_reference, *CATALOGUE_SOURCES] if entry else CATALOGUE_SOURCES,
+            catalogue_version=index.catalogue_version,
+            verification_result=ver.verification_status,
+            human_confirmation_required=True,
+            retrieval_mode="Exact ITC-HS Catalogue Verification (Document-Declared Mode)",
+            hs_mode="declared_verification",
+            banner_label="HS Code Already Present in Documents",
+            declared_hs_info=ver,
+        )
+
+    # Mode 2: AI Classification Generation (no reliable declared HS OR explicit reassessment requested)
+    generated = classify_hs_product(
+        shipment_id=twin.shipment_id,
+        product_description=twin.product_description,
+        classification_attributes=twin.classification_attributes,
+        printed_hs_code=twin.hs_code if force_regenerate else None,
+    )
+    if force_regenerate and declared_hs:
+        ver, _, _, _ = _verify_single_declared_hs(
+            declared_hs,
+            twin.product_description,
+            classification_attributes=twin.classification_attributes,
+            inv_hs=inv_hs,
+            pkl_hs=pkl_hs,
+            inv_page=inv_page,
+            pkl_page=pkl_page,
+            source_document_names=source_doc_names,
+        )
+        generated.declared_hs_info = ver
+        generated.reassessment_warning = (
+            f"Documents currently declare HS {declared_hs}. Confirming a replacement code will keep the original "
+            f"evidence and require uploading updated documents plus Document DNA revalidation."
+        )
+    generated.hs_mode = "ai_generation"
+    return generated
+

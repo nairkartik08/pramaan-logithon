@@ -7,6 +7,7 @@ import { AlertCircle, ArrowRight, Building2, Calendar, Lock, Network } from "luc
 import { MarketRouteTable } from "@/components/tradegraph/market-route-table";
 import { RuleCitationCard } from "@/components/tradegraph/rule-citation-card";
 import { TradeGraphCanvas } from "@/components/tradegraph/trade-graph-canvas";
+import { WorkflowGateGuard } from "@/components/layout/workflow-gate-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -168,13 +169,14 @@ export default function TradeGraphPage() {
   const hsNotConfirmed = !activeShipment?.hs_confirmed;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="blue" className="font-mono">
-              Step 03
-            </Badge>
+    <WorkflowGateGuard stage="tradegraph">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="blue" className="font-mono">
+                Step 04
+              </Badge>
             {liveGraph ? (
               <Badge variant="emerald" className="font-mono">
                 <Network className="h-3 w-3" />
@@ -443,6 +445,7 @@ export default function TradeGraphPage() {
           />
         </>
       )}
-    </div>
+      </div>
+    </WorkflowGateGuard>
   );
 }

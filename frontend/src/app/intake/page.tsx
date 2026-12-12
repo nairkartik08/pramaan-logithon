@@ -2,9 +2,17 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, FileUp, Lock } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardEdit,
+  FileUp,
+  Lock,
+} from "lucide-react";
 
 import {
+  ALL_MANDATORY_SLOTS,
   DocumentUploader,
   type AttachedDocumentItem,
   type IntakeDocType,
@@ -18,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { api, ApiError } from "@/lib/api";
+import type { ShipmentRecordResponse } from "@/types/pramaan";
 
 async function computeFileSha256(file: File): Promise<string | null> {
   try {
@@ -41,6 +50,56 @@ function pickDocFile(
   return docs.find((doc) => doc.docType === docType && doc.file)?.file;
 }
 
+function pickDocFiles(
+  docs: AttachedDocumentItem[],
+  docType: IntakeDocType
+): File[] | undefined {
+  const list = docs
+    .filter((doc) => doc.docType === docType && doc.file)
+    .map((doc) => doc.file as File);
+  return list.length > 0 ? list : undefined;
+}
+
+function buildDocumentParams(docs: AttachedDocumentItem[]) {
+  return {
+    commercialInvoice: pickDocFile(docs, "Commercial Invoice"),
+    packingList: pickDocFile(docs, "Packing List"),
+    buyerPo: pickDocFiles(docs, "Buyer Purchase Order"),
+    supplierInvoice: pickDocFiles(docs, "Supplier Invoice"),
+    productionTechnicalSpecification: pickDocFiles(
+      docs,
+      "Production Technical Specification"
+    ),
+    manufacturerDeclaration: pickDocFiles(docs, "Manufacturer Declaration"),
+    billOfLading: pickDocFiles(docs, "Bill of Lading"),
+    countryOfOriginMarkingEvidence: pickDocFiles(
+      docs,
+      "Country of Origin Marking Evidence"
+    ),
+  };
+}
+
+function singleFileParam(docType: IntakeDocType, file: File) {
+  switch (docType) {
+    case "Commercial Invoice":
+      return { commercialInvoice: file };
+    case "Packing List":
+      return { packingList: file };
+    case "Buyer Purchase Order":
+      return { buyerPo: file };
+    case "Supplier Invoice":
+      return { supplierInvoice: file };
+    case "Production Technical Specification":
+      return { productionTechnicalSpecification: file };
+    case "Manufacturer Declaration":
+      return { manufacturerDeclaration: file };
+    case "Bill of Lading":
+      return { billOfLading: file };
+    case "Country of Origin Marking Evidence":
+      return { countryOfOriginMarkingEvidence: file };
+  }
+}
+
 function formatUserFriendlyIntakeError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
     const cleaned = err.detail.replace(/^API\s+\d+:\s*/i, "").trim();
@@ -52,9 +111,12 @@ function formatUserFriendlyIntakeError(err: unknown, fallback: string): string {
 export default function SmartIntakePage() {
   const {
     activeShipment,
+    authUser,
     hsCandidates,
     missingFields,
     requiredFields,
+    workflowGate,
+    multiSourceFields,
     extractionSource,
     extractionConflicts,
     extractionWarnings,
@@ -65,6 +127,8 @@ export default function SmartIntakePage() {
     setShipmentDateDraft,
     clearPromptDraft,
     removeActiveShipmentDocument,
+    replaceActiveShipmentDocument,
+    refreshActiveShipment,
     ingestIntakeResult,
     ingestShipmentRecord,
     updateActiveShipmentFields,
@@ -74,10 +138,7 @@ export default function SmartIntakePage() {
 
   const draftKey = activeShipment?.shipment_id ?? "__new__";
   const prompt =
-    draftPrompts[draftKey] ??
-    activeShipment?.original_input_text ??
-    activeShipment?.product_description ??
-    "";
+    draftPrompts[draftKey] ?? activeShipment?.original_input_text ?? "";
   const shipmentDate =
     draftShipmentDates[draftKey] ?? activeShipment?.shipment_date ?? "";
 
@@ -85,8 +146,12 @@ export default function SmartIntakePage() {
   const [stagedHashes, setStagedHashes] = useState<Record<string, string>>({});
   const [isParsing, setIsParsing] = useState(false);
   const [isReconcilingDocuments, setIsReconcilingDocuments] = useState(false);
+  const [replacingDocId, setReplacingDocId] = useState<string | null>(null);
   const [removingDocId, setRemovingDocId] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(
+    null
+  );
   const [lastSubmissionFailed, setLastSubmissionFailed] = useState(false);
   const requestSeqRef = useRef(0);
 
@@ -94,51 +159,77 @@ export default function SmartIntakePage() {
     setDocuments([]);
     setStagedHashes({});
     setParseError(null);
+    setSaveSuccessMessage(null);
     setLastSubmissionFailed(false);
   }, [activeShipment?.shipment_id]);
 
+  const persistedDocuments = (activeShipment?.source_documents ?? []).filter(
+    (doc) => doc.is_active !== false
+  );
+
   async function handleAddFiles(files: File[], docType: IntakeDocType) {
     setParseError(null);
-    const persisted = activeShipment?.source_documents ?? [];
+    setSaveSuccessMessage(null);
     const additions: AttachedDocumentItem[] = [];
     const nextHashes: Record<string, string> = {};
+    const slotMeta = ALL_MANDATORY_SLOTS.find((s) => s.docType === docType);
+    const allowMultiple = Boolean(slotMeta?.allowMultiple);
 
     for (const file of files) {
       if (file.size === 0) {
         setParseError(`${file.name} is empty and cannot be attached.`);
         continue;
       }
-      const isPdf =
+      if (file.size > 12 * 1024 * 1024) {
+        setParseError(`${file.name} exceeds the 12 MB file size limit.`);
+        continue;
+      }
+      const lowerName = file.name.toLowerCase();
+      const isSupportedDoc =
         file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf");
-      if (!isPdf) {
-        setParseError(`${file.name} must be a PDF document (.pdf).`);
+        file.type === "image/png" ||
+        file.type === "image/jpeg" ||
+        lowerName.endsWith(".pdf") ||
+        lowerName.endsWith(".png") ||
+        lowerName.endsWith(".jpg") ||
+        lowerName.endsWith(".jpeg");
+      if (!isSupportedDoc) {
+        setParseError(
+          `${file.name} must be a PDF, JPG, JPEG, or PNG document.`
+        );
         continue;
       }
 
       const fileHash = await computeFileSha256(file);
       const isPersistedDuplicate = fileHash
-        ? persisted.some((doc) => doc.sha256_hash === fileHash)
+        ? persistedDocuments.some((doc) => doc.sha256_hash === fileHash)
         : false;
       if (isPersistedDuplicate) {
         setParseError(`${file.name} is already attached to this shipment.`);
         continue;
       }
 
-      const isStagedDuplicate = documents.some(
-        (existing) =>
-          existing.docType !== docType &&
-          ((fileHash && stagedHashes[existing.id] === fileHash) ||
-            (!fileHash &&
-              existing.name === file.name &&
-              existing.file?.size === file.size))
-      );
+      const batchDuplicate = fileHash
+        ? Object.values(nextHashes).includes(fileHash)
+        : false;
+      const isStagedDuplicate =
+        batchDuplicate ||
+        documents.some(
+          (existing) =>
+            (allowMultiple || existing.docType !== docType) &&
+            ((fileHash && stagedHashes[existing.id] === fileHash) ||
+              (!fileHash &&
+                existing.name === file.name &&
+                existing.file?.size === file.size))
+        );
       if (isStagedDuplicate) {
-        setParseError(`${file.name} is already staged for another slot.`);
+        setParseError(`${file.name} is already selected.`);
         continue;
       }
 
-      const id = `${docType}-${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const id = `${docType}-${file.name}-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
       if (fileHash) {
         nextHashes[id] = fileHash;
       }
@@ -153,8 +244,9 @@ export default function SmartIntakePage() {
 
     if (additions.length === 0) return;
 
+    // Stage all selected files cleanly so the user can attach across all 8 cards and click "Save All Documents"
     setDocuments((prev) => [
-      ...prev.filter((item) => item.docType !== docType),
+      ...(allowMultiple ? prev : prev.filter((item) => item.docType !== docType)),
       ...additions,
     ]);
     setStagedHashes((prev) => ({ ...prev, ...nextHashes }));
@@ -187,63 +279,115 @@ export default function SmartIntakePage() {
     }
   }
 
-  async function handleParse() {
+  async function handleReplacePersistedDocument(
+    documentId: string,
+    docType: IntakeDocType,
+    file: File
+  ) {
+    if (!activeShipment) return;
+    if (file.size === 0) {
+      setParseError(`${file.name} is empty and cannot replace an attachment.`);
+      return;
+    }
+    setReplacingDocId(documentId);
+    setParseError(null);
+    try {
+      await replaceActiveShipmentDocument({
+        replaceDocumentId: documentId,
+        ...singleFileParam(docType, file),
+      });
+    } catch (err) {
+      setParseError(
+        formatUserFriendlyIntakeError(
+          err,
+          `Could not replace ${docType}.`
+        )
+      );
+    } finally {
+      setReplacingDocId(null);
+    }
+  }
+
+  async function handlePreviewPersistedDocument(
+    documentId: string,
+    filename: string
+  ) {
+    if (!activeShipment) return;
+    setParseError(null);
+    try {
+      const { blob } = await api.downloadShipmentDocument(
+        activeShipment.shipment_id,
+        documentId
+      );
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      setParseError(
+        formatUserFriendlyIntakeError(
+          err,
+          `Could not preview or download ${filename}.`
+        )
+      );
+    }
+  }
+
+  async function handleParse(allowEmptyDraft = false) {
     if (isParsing || isReconcilingDocuments) return;
     const reqId = ++requestSeqRef.current;
     setIsParsing(true);
     setParseError(null);
 
-    const commercialInvoice = pickDocFile(documents, "Commercial Invoice");
-    const packingList = pickDocFile(documents, "Packing List");
-    const buyerPo = pickDocFile(documents, "Buyer Purchase Order");
-    const certificateOfOrigin = pickDocFile(documents, "Certificate of Origin");
-    const supplierInvoice = pickDocFile(documents, "Supplier Invoice");
+    const docParams = buildDocumentParams(documents);
+    const hasPendingFiles = Object.values(docParams).some(Boolean);
 
     try {
       if (activeShipment) {
         const baselinePrompt = (
-          activeShipment.original_input_text ??
-          activeShipment.product_description ??
-          ""
+          activeShipment.original_input_text ?? ""
         ).trim();
-        const promptChanged = prompt.trim() !== baselinePrompt;
+        const promptChanged = Boolean(
+          prompt.trim() && prompt.trim() !== baselinePrompt
+        );
         const dateChanged =
           (shipmentDate || null) !== (activeShipment.shipment_date ?? null);
-        const hasPendingFiles = Boolean(
-          commercialInvoice ||
-            packingList ||
-            buyerPo ||
-            certificateOfOrigin ||
-            supplierInvoice
-        );
 
         if (promptChanged || hasPendingFiles) {
-          const record = await api.addShipmentDocuments(
-            activeShipment.shipment_id,
-            {
-              prompt: prompt.trim() || undefined,
-              commercialInvoice,
-              packingList,
-              buyerPo,
-              certificateOfOrigin,
-              supplierInvoice,
-            }
-          );
+          const record = hasPendingFiles
+            ? await saveAllDocumentsToShipment(
+                activeShipment.shipment_id,
+                documents,
+                promptChanged ? prompt.trim() : undefined
+              )
+            : await api.addShipmentDocuments(activeShipment.shipment_id, {
+                prompt: prompt.trim() || undefined,
+              });
           if (reqId !== requestSeqRef.current) return;
           ingestShipmentRecord(record);
           if (hasPendingFiles) {
+            setSaveSuccessMessage(
+              `Saved ${documents.length} document${documents.length === 1 ? "" : "s"} to shipment ${record.shipment.shipment_id}.`
+            );
             setDocuments([]);
             setStagedHashes({});
           }
         }
-        if (dateChanged) {
+        if (dateChanged && shipmentDate) {
           await updateActiveShipmentFields({
-            shipment_date: shipmentDate || null,
+            shipment_date: shipmentDate,
           });
-        } else if (!promptChanged && !hasPendingFiles) {
+        } else if (!promptChanged && !hasPendingFiles && activeShipment.product_description) {
           await updateActiveShipmentFields({
             product_description: activeShipment.product_description,
-            shipment_date: shipmentDate || null,
+            ...(shipmentDate ? { shipment_date: shipmentDate } : {}),
           });
         }
         if (reqId !== requestSeqRef.current) return;
@@ -254,11 +398,8 @@ export default function SmartIntakePage() {
       const res = await api.parseIntake({
         prompt,
         shipmentDate: shipmentDate || undefined,
-        commercialInvoice,
-        packingList,
-        buyerPo,
-        certificateOfOrigin,
-        supplierInvoice,
+        allowEmptyDraft,
+        ...docParams,
       });
       if (reqId !== requestSeqRef.current) return;
       ingestIntakeResult(res);
@@ -273,7 +414,7 @@ export default function SmartIntakePage() {
       setParseError(
         formatUserFriendlyIntakeError(
           err,
-          "Could not process your shipment description. Please check the details and try again."
+          "Could not save shipment details or documents. Check your attached files and try again."
         )
       );
     } finally {
@@ -283,46 +424,130 @@ export default function SmartIntakePage() {
     }
   }
 
-  async function handleAddDocumentsToShipment() {
-    if (!activeShipment || isReconcilingDocuments || isParsing) return;
-    const commercialInvoice = pickDocFile(documents, "Commercial Invoice");
-    const packingList = pickDocFile(documents, "Packing List");
-    const buyerPo = pickDocFile(documents, "Buyer Purchase Order");
-    const certificateOfOrigin = pickDocFile(documents, "Certificate of Origin");
-    const supplierInvoice = pickDocFile(documents, "Supplier Invoice");
+  async function saveAllDocumentsToShipment(
+    targetShipmentId: string,
+    stagedDocs: AttachedDocumentItem[],
+    promptOverride?: string
+  ): Promise<ShipmentRecordResponse> {
+    const replaceDocs: AttachedDocumentItem[] = [];
+    const appendDocs: AttachedDocumentItem[] = [];
+    for (const item of stagedDocs) {
+      const slotMeta = ALL_MANDATORY_SLOTS.find(
+        (s) => s.docType === item.docType
+      );
+      const hasExisting =
+        slotMeta &&
+        persistedDocuments.some((d) => d.doc_type === slotMeta.backendType);
+      if (slotMeta && !slotMeta.allowMultiple && hasExisting) {
+        replaceDocs.push(item);
+      } else {
+        appendDocs.push(item);
+      }
+    }
 
-    if (
-      !commercialInvoice &&
-      !packingList &&
-      !buyerPo &&
-      !certificateOfOrigin &&
-      !supplierInvoice
-    ) {
-      setParseError("Attach at least one PDF document to upload.");
+    let latestRecord: ShipmentRecordResponse | null = null;
+    if (replaceDocs.length > 0) {
+      latestRecord = await api.addShipmentDocuments(targetShipmentId, {
+        prompt: promptOverride,
+        replaceExisting: true,
+        ...buildDocumentParams(replaceDocs),
+      });
+    }
+    if (appendDocs.length > 0) {
+      latestRecord = await api.addShipmentDocuments(targetShipmentId, {
+        prompt: replaceDocs.length === 0 ? promptOverride : undefined,
+        replaceExisting: false,
+        ...buildDocumentParams(appendDocs),
+      });
+    }
+    if (!latestRecord) {
+      const refreshed = await refreshActiveShipment();
+      if (!refreshed) {
+        throw new Error("Could not verify saved shipment documents.");
+      }
+      return refreshed;
+    }
+    return latestRecord;
+  }
+
+  async function handleSaveAllDocuments() {
+    if (isReconcilingDocuments || isParsing) return;
+    setParseError(null);
+    setSaveSuccessMessage(null);
+
+    if (documents.length === 0) {
+      if (!activeShipment) {
+        setParseError("Attach at least one document to save.");
+        return;
+      }
+      setIsReconcilingDocuments(true);
+      try {
+        const refreshed = await refreshActiveShipment();
+        if (refreshed) {
+          const count = refreshed.shipment.source_documents?.length ?? 0;
+          setSaveSuccessMessage(
+            `All ${count} document${count === 1 ? "" : "s"} verified and saved on ${refreshed.shipment.shipment_id}.`
+          );
+        }
+      } catch (err) {
+        setParseError(
+          formatUserFriendlyIntakeError(
+            err,
+            "Could not verify saved documents from backend."
+          )
+        );
+      } finally {
+        setIsReconcilingDocuments(false);
+      }
       return;
     }
 
     const reqId = ++requestSeqRef.current;
     setIsReconcilingDocuments(true);
-    setParseError(null);
+    const savedCount = documents.length;
     try {
-      const record = await api.addShipmentDocuments(activeShipment.shipment_id, {
-        commercialInvoice,
-        packingList,
-        buyerPo,
-        certificateOfOrigin,
-        supplierInvoice,
+      if (activeShipment && authUser) {
+        try {
+          const record = await saveAllDocumentsToShipment(
+            activeShipment.shipment_id,
+            documents
+          );
+          if (reqId !== requestSeqRef.current) return;
+          ingestShipmentRecord(record);
+          setDocuments([]);
+          setStagedHashes({});
+          setLastSubmissionFailed(false);
+          setSaveSuccessMessage(
+            `Saved ${savedCount} document${savedCount === 1 ? "" : "s"} to shipment ${record.shipment.shipment_id}.`
+          );
+          return;
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) {
+            throw err;
+          }
+          // Stale shipment ID in client cache -> fall through and create a fresh shipment with all staged files
+        }
+      }
+
+      const res = await api.parseIntake({
+        prompt,
+        shipmentDate: shipmentDate || undefined,
+        ...buildDocumentParams(documents),
       });
       if (reqId !== requestSeqRef.current) return;
-      ingestShipmentRecord(record);
+      ingestIntakeResult(res);
+      setLastSubmissionFailed(false);
       setDocuments([]);
       setStagedHashes({});
+      setSaveSuccessMessage(
+        `Created shipment ${res.shipment.shipment_id} and saved ${savedCount} document${savedCount === 1 ? "" : "s"}.`
+      );
     } catch (error) {
       if (reqId !== requestSeqRef.current) return;
       setParseError(
         formatUserFriendlyIntakeError(
           error,
-          "Could not process the uploaded documents. Please check the PDF files and retry."
+          "Could not save the uploaded documents. Please check the files and retry."
         )
       );
     } finally {
@@ -332,14 +557,18 @@ export default function SmartIntakePage() {
     }
   }
 
-  const persistedDocuments = activeShipment?.source_documents ?? [];
-  const hasCommercialInvoice = persistedDocuments.some(
-    (doc) => doc.doc_type === "commercial_invoice"
-  );
-  const hasPackingList = persistedDocuments.some(
-    (doc) => doc.doc_type === "packing_list"
-  );
-  const mandatoryDocsReady = hasCommercialInvoice && hasPackingList;
+  const uploadedCategoriesCount = ALL_MANDATORY_SLOTS.filter((slot) =>
+    persistedDocuments.some((doc) => doc.doc_type === slot.backendType)
+  ).length;
+  const missingCategoriesFallback = ALL_MANDATORY_SLOTS.filter(
+    (slot) => !persistedDocuments.some((doc) => doc.doc_type === slot.backendType)
+  ).map((slot) => slot.docType);
+  const mandatoryDocsReady = uploadedCategoriesCount === ALL_MANDATORY_SLOTS.length;
+  const stage2Unlocked = workflowGate
+    ? Boolean(workflowGate.stages?.document_dna?.unlocked)
+    : mandatoryDocsReady && missingFields.length === 0;
+  const intakeBlockingReasons =
+    workflowGate?.stages?.intake?.blocking_reasons ?? [];
 
   return (
     <div className="space-y-6">
@@ -349,14 +578,21 @@ export default function SmartIntakePage() {
             <Badge variant="blue" className="font-mono">
               Step 01
             </Badge>
+            <Badge
+              variant={mandatoryDocsReady ? "emerald" : "amber"}
+              className="font-mono text-[10px]"
+            >
+              Mandatory Documents: {uploadedCategoriesCount}/8 Uploaded
+            </Badge>
           </div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Shipment Intake
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Enter your shipment details or attach a Commercial Invoice and
-            Packing List to create your shipment summary and fill any missing
-            compliance fields.
+            Describe your shipment in English, Hindi or Marathi, or upload your
+            Commercial Invoice, Packing List, and six supporting documents to
+            create and validate your shipment draft. Shipment description is
+            optional.
           </p>
         </div>
         {activeShipment && (
@@ -393,7 +629,7 @@ export default function SmartIntakePage() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Left Column: Prompt Composer & Document Uploader */}
+        {/* Left Column: Optional Prompt Composer & 8-Category Document Uploader */}
         <div className="space-y-6 xl:col-span-6">
           <ShipmentPrompt
             prompt={prompt}
@@ -401,7 +637,7 @@ export default function SmartIntakePage() {
             isResuming={Boolean(activeShipment)}
             onPromptChange={(value) => setPromptDraft(draftKey, value)}
             onDateChange={(value) => setShipmentDateDraft(draftKey, value)}
-            onParse={handleParse}
+            onParse={() => void handleParse(false)}
             onClear={() => clearPromptDraft(draftKey)}
             canSubmit={Boolean(
               prompt.trim() || documents.some((document) => document.file)
@@ -412,71 +648,74 @@ export default function SmartIntakePage() {
             documents={documents}
             persistedDocuments={persistedDocuments}
             removingDocId={removingDocId}
+            replacingDocId={replacingDocId}
             disabled={isParsing || isReconcilingDocuments}
+            canSaveStaged={documents.some((doc) => Boolean(doc.file))}
+            isSavingStaged={isParsing || isReconcilingDocuments}
+            hasActiveShipment={Boolean(activeShipment)}
+            saveSuccessMessage={saveSuccessMessage}
             onAddFiles={(files, docType) => void handleAddFiles(files, docType)}
             onRemoveDocument={handleRemoveDocument}
             onRemovePersistedDocument={(docId) =>
               void handleRemovePersistedDocument(docId)
             }
+            onReplacePersistedDocument={(docId, docType, file) =>
+              void handleReplacePersistedDocument(docId, docType, file)
+            }
+            onPreviewPersistedDocument={(docId, filename) =>
+              void handlePreviewPersistedDocument(docId, filename)
+            }
+            onSaveStagedDocuments={() => void handleSaveAllDocuments()}
           />
-          {activeShipment &&
-            documents.some((document) => document.file) && (
-              <Button
-                type="button"
-                variant="cobalt"
-                disabled={isReconcilingDocuments || isParsing}
-                onClick={() => void handleAddDocumentsToShipment()}
-              >
-                {isReconcilingDocuments
-                  ? "Reconciling Documents..."
-                  : `Add Documents to ${activeShipment.shipment_id}`}
-              </Button>
-            )}
         </div>
 
         {/* Right Column: Shipment Twin Summary & Slot-Filling */}
         <div className="space-y-6 xl:col-span-6">
           {activeShipment && !lastSubmissionFailed ? (
             <>
-              {/* Document DNA Handoff Gate */}
+              {/* Document Check (Step 02) Handoff Gate */}
               <Card
                 className={
-                  mandatoryDocsReady
+                  stage2Unlocked
                     ? "border-teal-500/40 bg-[#051217]"
                     : "border-amber-500/35 bg-[#091020]"
                 }
               >
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div className="flex items-start gap-2.5">
-                    {mandatoryDocsReady ? (
+                    {stage2Unlocked ? (
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
                     ) : (
                       <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                     )}
-                    <div className="space-y-0.5 text-xs">
+                    <div className="space-y-1 text-xs">
                       <p className="font-semibold text-white">
-                        {mandatoryDocsReady
-                          ? "Mandatory Documents Uploaded"
-                          : "Document DNA Gate: Mandatory Documents Required"}
+                        {stage2Unlocked
+                          ? "Step 01 Complete · Ready for Document Check"
+                          : "Step 02 Locked: Complete Shipment Intake First"}
                       </p>
                       <p className="text-slate-400">
-                        {mandatoryDocsReady
-                          ? "Commercial Invoice and Packing List are stored. Proceed to Document DNA to run reconciliation."
-                          : "Upload both Commercial Invoice and Packing List PDFs to unlock Document DNA."}
+                        {stage2Unlocked
+                          ? "All 8 mandatory document categories and required shipment fields are complete. Continue to Step 02 Document Check."
+                          : intakeBlockingReasons.length > 0
+                          ? intakeBlockingReasons.join(" ")
+                          : !mandatoryDocsReady
+                          ? `Upload the following mandatory documents before continuing: ${missingCategoriesFallback.join(", ")}.`
+                          : "Complete all required shipment fields to unlock Step 02 Document Check."}
                       </p>
                     </div>
                   </div>
-                  {mandatoryDocsReady ? (
+                  {stage2Unlocked ? (
                     <Button asChild size="sm" variant="emerald">
                       <Link href="/document-dna">
-                        <span>Proceed to Document DNA</span>
+                        <span>Continue to Document Check</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" disabled>
                       <Lock className="h-3.5 w-3.5" />
-                      <span>Proceed to Document DNA</span>
+                      <span>Continue to Document Check</span>
                     </Button>
                   )}
                 </CardContent>
@@ -490,6 +729,8 @@ export default function SmartIntakePage() {
                 missingFields={missingFields}
                 requiredFields={requiredFields}
                 mandatoryDocsReady={mandatoryDocsReady}
+                workflowGate={workflowGate}
+                multiSourceFields={multiSourceFields}
                 onConfirmInferredOriginCountry={confirmInferredOriginCountry}
               />
               <MissingFieldsForm
@@ -514,12 +755,28 @@ export default function SmartIntakePage() {
                   No Shipment Created Yet
                 </h2>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-                  Enter your shipment description on the left, then click{" "}
+                  Upload your Commercial Invoice, Packing List, or supporting
+                  documents on the left (description is optional) and click{" "}
                   <strong className="text-slate-200">
-                    Create Shipment Record
+                    Save Uploaded Documents
+                  </strong>{" "}
+                  or{" "}
+                  <strong className="text-slate-200">
+                    Generate Shipment Fields
                   </strong>
-                  .
+                  , or open a manual draft right away.
                 </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isParsing}
+                  onClick={() => void handleParse(true)}
+                  className="mt-5"
+                >
+                  <ClipboardEdit className="h-4 w-4" />
+                  <span>Fill Fields Manually (Without Description)</span>
+                </Button>
               </CardContent>
             </Card>
           )}

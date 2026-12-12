@@ -13,9 +13,10 @@ from app.config import settings
 from app.database import get_connection
 from app.schemas import ShipmentTwin
 from app.services.benefit_iq import evaluate_benefits
-from app.services.doc_dna import run_8_checks
-from app.services.hold_risk import predict_hold_risk
-from app.services.intake_hs import validate_shipment_for_approval
+from app.services.doc_dna import evaluate_document_dna, run_8_checks
+from app.services.hold_risk import assess_document_risk, predict_hold_risk
+from app.services.intake_hs import _hydrate_twin_documents, validate_shipment_for_approval
+from app.services.workflow_gate import load_doc_dna_report, require_workflow_stage
 
 
 def _now_iso() -> str:
@@ -70,7 +71,14 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         ).fetchone()
         if not row:
             raise KeyError(f"Shipment {shipment_id} not found.")
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(row["twin_json"]))
+        require_workflow_stage(
+            twin,
+            required_stage="benefitiq",
+            requested_operation="Export Readiness Passport assembly",
+            doc_dna_report=load_doc_dna_report(shipment_id, db_path=db_path),
+            db_path=db_path,
+        )
         latest = conn.execute(
             """
             SELECT passport_json, approval_status FROM assessments
@@ -86,7 +94,7 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
             current.pop("status", None)
             if snapshot == current:
                 existing_passport["approval_requirements"] = (
-                    validate_shipment_for_approval(twin)
+                    validate_shipment_for_approval(twin, db_path=db_path)
                 )
                 return _with_audit_entries(conn, shipment_id, existing_passport)
     finally:
@@ -112,20 +120,22 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         exporter_category=exporter_category,
     )
 
-    doc_payload = {
-        "exporter_name": twin.exporter_name,
-        "hs_code": twin.confirmed_hs8,
-        "quantity": twin.quantity,
-        "uqc": twin.unit,
-        "net_weight_kg": twin.net_weight_kg,
-        "incoterm": twin.incoterm,
-        "currency": twin.fob_currency or "",
-        "fob_value_inr": twin.fob_value_inr,
-        "origin_country": twin.origin_country,
-        "origin_declaration": "Indian Origin",
-    }
-    doc_dna = run_8_checks(doc_payload, doc_payload)
-    hold_risk = predict_hold_risk()
+    inv_source = next(
+        (doc for doc in reversed(twin.source_documents) if doc.doc_type == "commercial_invoice"),
+        None,
+    )
+    pkl_source = next(
+        (doc for doc in reversed(twin.source_documents) if doc.doc_type == "packing_list"),
+        None,
+    )
+    if inv_source or pkl_source:
+        inv_payload = (inv_source.extracted_record or inv_source.extracted_fields) if inv_source else {}
+        pkl_payload = (pkl_source.extracted_record or pkl_source.extracted_fields) if pkl_source else {}
+        doc_dna = evaluate_document_dna(inv_payload, pkl_payload, shipment_twin=twin)
+        hold_risk = assess_document_risk(doc_dna)
+    else:
+        doc_dna = evaluate_document_dna({}, {}, shipment_twin=twin)
+        hold_risk = assess_document_risk(doc_dna)
 
     assessment_id = f"ASM-{uuid.uuid4().hex[:8].upper()}"
     now = _now_iso()
@@ -216,9 +226,9 @@ def approve_passport(
         ).fetchone()
         if not shipment_row:
             raise KeyError(f"Shipment {shipment_id} not found.")
-        shipment = ShipmentTwin.model_validate_json(shipment_row["twin_json"])
+        shipment = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(shipment_row["twin_json"]))
         if normalized == "approved":
-            remaining = validate_shipment_for_approval(shipment)
+            remaining = validate_shipment_for_approval(shipment, db_path=db_path)
             if remaining:
                 raise ValueError(
                     "Approval is blocked. Remaining requirements: "
@@ -231,14 +241,15 @@ def approve_passport(
         passport["approval_status"] = normalized
         passport["approved_by"] = actor
         passport["approved_at"] = now
-        passport["approval_requirements"] = validate_shipment_for_approval(shipment)
+        passport["approval_requirements"] = validate_shipment_for_approval(shipment, db_path=db_path)
 
         if normalized == "approved":
             shipment.status = "approved"
+            shipment.workflow_state = "APPROVED"
             passport["shipment"] = shipment.model_dump(mode="json")
             conn.execute(
                 """
-                UPDATE shipments SET status = 'approved', twin_json = ?, updated_at = ?
+                UPDATE shipments SET status = 'approved', workflow_state = 'APPROVED', twin_json = ?, updated_at = ?
                 WHERE id = ?
                 """,
                 (shipment.model_dump_json(), now, shipment_id),

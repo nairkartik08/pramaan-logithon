@@ -22,6 +22,8 @@ import type {
   ShipmentUpdate,
   UserRole,
   AuthUser,
+  WorkflowStatusReport,
+  FieldResolutionEntry,
 } from "@/types/pramaan";
 
 interface ShipmentContextValue {
@@ -31,6 +33,8 @@ interface ShipmentContextValue {
   missingFields: string[];
   slotQuestions: string[];
   requiredFields: RequiredFieldDefinition[];
+  workflowGate: WorkflowStatusReport | null;
+  multiSourceFields: Record<string, FieldResolutionEntry>;
   extractionSource: string | null;
   extractionConflicts: ExtractionConflict[];
   extractionWarnings: string[];
@@ -50,6 +54,18 @@ interface ShipmentContextValue {
   removeActiveShipmentDocument: (
     documentId: string
   ) => Promise<ShipmentRecordResponse>;
+  replaceActiveShipmentDocument: (params: {
+    replaceDocumentId?: string;
+    commercialInvoice?: File;
+    packingList?: File;
+    buyerPo?: File;
+    supplierInvoice?: File;
+    productionTechnicalSpecification?: File;
+    manufacturerDeclaration?: File;
+    billOfLading?: File;
+    countryOfOriginMarkingEvidence?: File;
+  }) => Promise<ShipmentRecordResponse>;
+  refreshActiveShipment: () => Promise<ShipmentRecordResponse | null>;
   setUserRole: (role: UserRole) => void;
   setActiveShipment: (shipment: ShipmentTwin | null) => void;
   ingestIntakeResult: (res: IntakeResponse) => void;
@@ -96,6 +112,12 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
   const [requiredFields, setRequiredFields] = useState<
     RequiredFieldDefinition[]
   >([]);
+  const [workflowGate, setWorkflowGate] = useState<WorkflowStatusReport | null>(
+    null
+  );
+  const [multiSourceFields, setMultiSourceFields] = useState<
+    Record<string, FieldResolutionEntry>
+  >({});
   const [extractionSource, setExtractionSource] = useState<string | null>(null);
   const [extractionConflicts, setExtractionConflicts] = useState<
     ExtractionConflict[]
@@ -252,6 +274,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     setMissingFields([]);
     setSlotQuestions([]);
     setRequiredFields([]);
+    setWorkflowGate(null);
+    setMultiSourceFields({});
     setExtractionSource(null);
     setExtractionConflicts([]);
     setExtractionWarnings([]);
@@ -300,6 +324,10 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setMissingFields(record.missing_fields);
       setSlotQuestions(record.slot_questions);
       setRequiredFields(record.required_fields);
+      setWorkflowGate(record.workflow_gate ?? null);
+      setMultiSourceFields(
+        record.multi_source_fields ?? record.shipment.multi_source_fields ?? {}
+      );
       setExtractionConflicts(record.shipment.extraction_conflicts ?? []);
       setExtractionWarnings(record.shipment.extraction_warnings ?? []);
       if (shipmentChanged || classificationChanged) {
@@ -323,6 +351,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setMissingFields([]);
       setSlotQuestions([]);
       setRequiredFields([]);
+      setWorkflowGate(null);
+      setMultiSourceFields({});
       setExtractionSource(null);
       setShipmentSyncError(null);
       if (shipment) {
@@ -365,6 +395,10 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setMissingFields(res.missing_fields);
       setSlotQuestions(res.slot_questions);
       setRequiredFields(res.required_fields);
+      setWorkflowGate(res.workflow_gate ?? null);
+      setMultiSourceFields(
+        res.multi_source_fields ?? res.shipment.multi_source_fields ?? {}
+      );
       setExtractionSource(res.extraction_source);
       setExtractionConflicts(res.extraction_conflicts ?? []);
       setExtractionWarnings(res.extraction_warnings ?? []);
@@ -372,7 +406,6 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
         const preservedText =
           res.shipment.original_input_text ??
           prev.__new__ ??
-          res.shipment.product_description ??
           "";
         const next = {
           ...prev,
@@ -446,6 +479,56 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     [activeShipment, ingestShipmentRecord, upsertRecentShipment]
   );
 
+  const replaceActiveShipmentDocument = useCallback(
+    async (params: {
+      replaceDocumentId?: string;
+      commercialInvoice?: File;
+      packingList?: File;
+      buyerPo?: File;
+      supplierInvoice?: File;
+      productionTechnicalSpecification?: File;
+      manufacturerDeclaration?: File;
+      billOfLading?: File;
+      countryOfOriginMarkingEvidence?: File;
+    }): Promise<ShipmentRecordResponse> => {
+      if (!activeShipment) {
+        throw new Error("No active shipment is available.");
+      }
+      const targetShipmentId = activeShipment.shipment_id;
+      const record = await api.addShipmentDocuments(targetShipmentId, {
+        replaceExisting: true,
+        replaceDocumentId: params.replaceDocumentId,
+        commercialInvoice: params.commercialInvoice,
+        packingList: params.packingList,
+        buyerPo: params.buyerPo,
+        supplierInvoice: params.supplierInvoice,
+        productionTechnicalSpecification:
+          params.productionTechnicalSpecification,
+        manufacturerDeclaration: params.manufacturerDeclaration,
+        billOfLading: params.billOfLading,
+        countryOfOriginMarkingEvidence:
+          params.countryOfOriginMarkingEvidence,
+      });
+      if (activeShipmentIdRef.current === targetShipmentId) {
+        ingestShipmentRecord(record);
+      } else {
+        upsertRecentShipment(record.shipment);
+      }
+      return record;
+    },
+    [activeShipment, ingestShipmentRecord, upsertRecentShipment]
+  );
+
+  const refreshActiveShipment = useCallback(async (): Promise<ShipmentRecordResponse | null> => {
+    const targetId = activeShipmentIdRef.current;
+    if (!targetId) return null;
+    const record = await api.getOwnedShipment(targetId);
+    if (activeShipmentIdRef.current === targetId) {
+      ingestShipmentRecord(record);
+    }
+    return record;
+  }, [ingestShipmentRecord]);
+
   const refreshOwnedShipments = useCallback(async () => {
     const selectionRequest = selectionRequestRef.current;
     const records = await api.listOwnedShipments();
@@ -506,6 +589,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     setMissingFields([]);
     setSlotQuestions([]);
     setRequiredFields([]);
+    setWorkflowGate(null);
+    setMultiSourceFields({});
     setExtractionSource(null);
     setExtractionConflicts([]);
     setExtractionWarnings([]);
@@ -521,6 +606,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       missingFields,
       slotQuestions,
       requiredFields,
+      workflowGate,
+      multiSourceFields,
       extractionSource,
       extractionConflicts,
       extractionWarnings,
@@ -534,6 +621,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setShipmentDateDraft,
       clearPromptDraft,
       removeActiveShipmentDocument,
+      replaceActiveShipmentDocument,
+      refreshActiveShipment,
       authUser,
       authLoading,
       login,
@@ -558,6 +647,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       missingFields,
       slotQuestions,
       requiredFields,
+      workflowGate,
+      multiSourceFields,
       extractionSource,
       extractionConflicts,
       extractionWarnings,
@@ -571,6 +662,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setShipmentDateDraft,
       clearPromptDraft,
       removeActiveShipmentDocument,
+      replaceActiveShipmentDocument,
+      refreshActiveShipment,
       authUser,
       authLoading,
       login,

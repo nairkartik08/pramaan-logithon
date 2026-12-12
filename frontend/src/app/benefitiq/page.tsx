@@ -17,6 +17,7 @@ import { IncentiveBreakdown } from "@/components/benefitiq/incentive-breakdown";
 import { IncentiveChart } from "@/components/benefitiq/incentive-chart";
 import { SchemeEligibilityTable } from "@/components/benefitiq/scheme-eligibility-table";
 import { WhatIfControls } from "@/components/benefitiq/what-if-controls";
+import { WorkflowGateGuard } from "@/components/layout/workflow-gate-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -204,8 +205,9 @@ function BenefitIQContent() {
   const hsNotConfirmed = !activeShipment?.hs_confirmed;
 
   return (
-    <div className="space-y-6">
-      <CalculationEngineOverlay
+    <WorkflowGateGuard stage="benefitiq">
+      <div className="space-y-6">
+        <CalculationEngineOverlay
         open={overlayOpen}
         shipmentId={params.shipment_id ?? "WHATIF-SIM"}
         exporterName={activeShipment?.exporter_name ?? "PRAMAAN Exporter"}
@@ -231,7 +233,7 @@ function BenefitIQContent() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="blue" className="font-mono">
-              Step 04
+              Step 05
             </Badge>
           </div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
@@ -245,8 +247,8 @@ function BenefitIQContent() {
         </div>
 
         <Button asChild variant="default" size="sm">
-          <Link href="/document-dna">
-            <span>Continue to Document Check</span>
+          <Link href="/rulepulse">
+            <span>Continue to Policy Updates</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
@@ -337,7 +339,8 @@ function BenefitIQContent() {
         onResetToBaseline={() => setParams(buildFromTwin())}
         hasActiveBaseline={Boolean(activeShipment?.hs_confirmed)}
       />
-    </div>
+      </div>
+    </WorkflowGateGuard>
   );
 }
 

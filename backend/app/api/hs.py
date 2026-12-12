@@ -8,7 +8,9 @@ from app.schemas import (
     HSConfirmationRequest,
     ShipmentTwin,
 )
-from app.services.intake_hs import classify_hs_bm25, confirm_hs
+from app.services.hs_classifier import verify_declared_hs_or_classify
+from app.services.intake_hs import _hydrate_twin_documents, confirm_hs
+from app.services.workflow_gate import WorkflowBlockedError, require_workflow_stage
 
 router = APIRouter()
 
@@ -29,18 +31,20 @@ def classify_hs_endpoint(
             or (user.role != "Compliance Reviewer" and row["owner_user_id"] != user.id)
         ):
             raise HTTPException(status_code=404, detail="Shipment not found")
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(conn, ShipmentTwin.model_validate_json(row["twin_json"]))
     finally:
         conn.close()
 
-    # The client-supplied description is intentionally ignored. The selected,
-    # authorized persisted shipment is the sole source for classification.
-    return classify_hs_bm25(
-        req.shipment_id,
-        twin.product_description,
-        classification_attributes=twin.classification_attributes,
-        printed_hs_code=twin.hs_code,
-    )
+    try:
+        require_workflow_stage(
+            twin,
+            required_stage="hs_intelligence",
+            requested_operation="HS verification & classification",
+        )
+    except WorkflowBlockedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
+
+    return verify_declared_hs_or_classify(twin, force_regenerate=req.force_regenerate)
 
 
 @router.post("/confirm", response_model=ShipmentTwin)
@@ -63,6 +67,8 @@ def confirm_hs_endpoint(
             authenticated_role=user.role,
             authenticated_user_id=user.id,
         )
+    except WorkflowBlockedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.to_detail()) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

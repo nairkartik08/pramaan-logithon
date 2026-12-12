@@ -18,6 +18,7 @@ from app.config import settings
 from app.database import get_connection, init_db
 from app.schemas import ShipmentUpdateRequest
 from app.services.benefit_iq import evaluate_benefits
+from app.services.doc_dna import analyze_and_persist_shipment_documents
 from app.services.intake_hs import (
     add_documents_to_owned_shipment,
     authorize_shipment_access,
@@ -148,7 +149,10 @@ def test_2_attachment_persistence_all_slots_across_reloads(tmp_path: Path):
         assert doc.mime_type == "application/pdf"
         assert (doc.file_size or 0) > 0
         assert doc.sha256_hash
-        assert doc.extraction_status == "extracted"
+        if doc.doc_type in {"commercial_invoice", "packing_list"}:
+            assert doc.extraction_status == "extracted"
+        else:
+            assert doc.extraction_status == "uploaded_not_analyzed"
 
 
 def test_3_document_removal_duplicate_detection_and_cross_shipment_reuse(tmp_path: Path):
@@ -292,6 +296,22 @@ def test_6_independent_document_extraction_preserves_mismatches(tmp_path: Path):
 
 def test_7_aarav_engineering_sinks_e2e_workflow(tmp_path: Path):
     db_path, _ = _setup_env(tmp_path)
+    inv_pdf = _make_pdf_bytes(
+        "COMMERCIAL INVOICE\nExporter: Aarav Engineering Exports Pvt Ltd\nIEC: AABCA7824K\n"
+        "Invoice Number: AEE-2026-089\nInvoice Date: 2026-12-12\n"
+        "Importer: Emirates Kitchen Solutions LLC\nImporter Country: AE\n"
+        "Country of Origin: IN\nDestination Country: AE\nIncoterm: FOB\nPayment Terms: LC\n"
+        "Shipment Date: 2026-12-28\nProduct description: Stainless steel kitchen sinks\n"
+        "HS Code: 73241000\nQuantity: 1200 PCS\nFOB Value: INR 4200000\n"
+        "Net Weight: 6000 KG\nGross Weight: 6600 KG\nTotal Packages: 120 Cartons"
+    )
+    pkl_pdf = _make_pdf_bytes(
+        "PACKING LIST\nExporter: Aarav Engineering Exports Pvt Ltd\nIEC: AABCA7824K\n"
+        "Invoice Number: AEE-2026-089\nImporter: Emirates Kitchen Solutions LLC\nImporter Country: AE\n"
+        "Country of Origin: IN\nDestination Country: AE\nIncoterm: FOB\n"
+        "Product description: Stainless steel kitchen sinks\nHS Code: 73241000\n"
+        "Quantity: 1200 PCS\nNet Weight: 6000 KG\nGross Weight: 6600 KG\nTotal Packages: 120 Cartons"
+    )
     res = parse_intake(
         prompt_text=(
             "Exporter Legal Name: Aarav Engineering Exports Pvt Ltd, IEC: AABCA7824K, "
@@ -302,23 +322,30 @@ def test_7_aarav_engineering_sinks_e2e_workflow(tmp_path: Path):
             "Shipment Date: 2026-12-28, Invoice Number: AEE-2026-089, Invoice Date: 2026-12-12, "
             "Importer: Emirates Kitchen Solutions LLC, Importer Country: UAE (AE)."
         ),
+        invoice_file_bytes=inv_pdf,
+        invoice_filename="aarav_inv.pdf",
+        packing_list_file_bytes=pkl_pdf,
+        packing_list_filename="aarav_pkl.pdf",
+        extra_documents=[
+            ("buyer_po", "po7.pdf", _make_pdf_bytes("Buyer PO T7")),
+            ("supplier_invoice", "sup7.pdf", _make_pdf_bytes("Supplier Inv T7")),
+            ("production_technical_specification", "spec7.pdf", _make_pdf_bytes("Spec T7")),
+            ("manufacturer_declaration", "mfg7.pdf", _make_pdf_bytes("Mfg T7")),
+            ("bill_of_lading", "bol7.pdf", _make_pdf_bytes("B/L T7")),
+            ("country_of_origin_marking_evidence", "origin7.pdf", _make_pdf_bytes("Origin T7")),
+        ],
         db_path=db_path,
         owner_user_id="USR-A",
     )
     sid = res.shipment.shipment_id
-    hs_resp = classify_hs_bm25(
-        sid,
-        res.shipment.product_description,
-        classification_attributes=res.shipment.classification_attributes,
-        printed_hs_code=res.shipment.hs_code,
-    )
-    assert hs_resp.candidates[0].hs_code == "73241000"
+    dna = analyze_and_persist_shipment_documents(sid, db_path=db_path)
+    assert dna["document_stage_passed"] is True
 
     confirmed = confirm_hs(sid, "73241000", confirmed_by="exporter_a", db_path=db_path)
     assert confirmed.hs_confirmed is True
     assert confirmed.confirmed_hs8 == "73241000"
 
-    requirements = validate_shipment_for_approval(confirmed)
+    requirements = validate_shipment_for_approval(confirmed, db_path=db_path)
     assert requirements == [], f"Unexpected missing requirements: {requirements}"
 
     benefit_res = evaluate_benefits(
@@ -351,14 +378,40 @@ def test_8_multilingual_intake_parity(tmp_path: Path):
 
 def test_9_dependency_invalidation_marks_assessments_stale(tmp_path: Path):
     db_path, _ = _setup_env(tmp_path)
-    inv_pdf = _make_pdf_bytes("Product description: Cotton knit T-shirts\nQuantity: 5000 PCS\nFOB value: INR 5000000")
+    inv_pdf = _make_pdf_bytes(
+        "COMMERCIAL INVOICE\nExporter: Kaveri Knitwear Pvt Ltd\nIEC: AAACK1234F\n"
+        "Invoice Number: INV-901\nInvoice Date: 2026-12-10\nImporter: EuroTextil GmbH\nImporter Country: DE\n"
+        "Country of Origin: IN\nDestination Country: DE\nIncoterm: FOB\nPayment Terms: LC\nShipment Date: 2026-12-18\n"
+        "Product description: Cotton knit T-shirts\nHS Code: 61091000\nQuantity: 5000 PCS\nFOB Value: INR 5000000\n"
+        "Net Weight: 1250 KG\nGross Weight: 1320 KG\nTotal Packages: 100 Cartons"
+    )
+    pkl_pdf = _make_pdf_bytes(
+        "PACKING LIST\nExporter: Kaveri Knitwear Pvt Ltd\nIEC: AAACK1234F\n"
+        "Invoice Number: INV-901\nImporter: EuroTextil GmbH\nImporter Country: DE\n"
+        "Country of Origin: IN\nDestination Country: DE\nIncoterm: FOB\n"
+        "Product description: Cotton knit T-shirts\nHS Code: 61091000\nQuantity: 5000 PCS\n"
+        "Net Weight: 1250 KG\nGross Weight: 1320 KG\nTotal Packages: 100 Cartons"
+    )
     res = parse_intake(
-        prompt_text="5000 PCS cotton knit T-shirts from Tirupur to Germany, FOB INR 5000000, shipment date 2026-12-18",
+        prompt_text=(
+            "Exporter: Kaveri Knitwear Pvt Ltd, IEC: AAACK1234F, Manufacturer Exporter, LUT, Domestic, "
+            "5000 PCS cotton knit T-shirts from Tirupur to Germany, FOB INR 5000000, shipment date 2026-12-18"
+        ),
         invoice_file_bytes=inv_pdf, invoice_filename="inv.pdf",
+        packing_list_file_bytes=pkl_pdf, packing_list_filename="pkl.pdf",
+        extra_documents=[
+            ("buyer_po", "po9.pdf", _make_pdf_bytes("Buyer PO T9")),
+            ("supplier_invoice", "sup9.pdf", _make_pdf_bytes("Supplier Inv T9")),
+            ("production_technical_specification", "spec9.pdf", _make_pdf_bytes("Spec T9")),
+            ("manufacturer_declaration", "mfg9.pdf", _make_pdf_bytes("Mfg T9")),
+            ("bill_of_lading", "bol9.pdf", _make_pdf_bytes("B/L T9")),
+            ("country_of_origin_marking_evidence", "origin9.pdf", _make_pdf_bytes("Origin T9")),
+        ],
         db_path=db_path, owner_user_id="USR-A",
     )
     sid = res.shipment.shipment_id
     doc_id = res.shipment.source_documents[0].document_id
+    analyze_and_persist_shipment_documents(sid, db_path=db_path)
     confirm_hs(sid, "61091000", confirmed_by="exporter_a", db_path=db_path)
 
     now = datetime.now(timezone.utc).isoformat()

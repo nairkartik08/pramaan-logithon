@@ -58,8 +58,9 @@ export function ShipmentPrompt({
           )}
         </div>
         <CardDescription>
-          Describe your shipment in English, Hindi or Marathi. You can also mix
-          languages.
+          Describe your shipment in English, Hindi or Marathi, or upload your
+          commercial invoice and packing list to automatically extract shipment
+          details. Shipment description is optional.
         </CardDescription>
       </CardHeader>
 
@@ -68,9 +69,12 @@ export function ShipmentPrompt({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="intake-prompt"
-              className="block font-mono text-xs text-slate-400"
+              className="flex items-center gap-2 font-mono text-xs text-slate-400"
             >
-              Shipment Description
+              <span>Shipment Description</span>
+              <Badge variant="outline" className="font-mono text-[10px]">
+                Optional
+              </Badge>
             </label>
             <span className="font-mono text-[11px] tabular-nums text-slate-500">
               {prompt.length} / 1000
@@ -118,11 +122,11 @@ export function ShipmentPrompt({
             <span>
               {isParsing
                 ? isResuming
-                  ? "Saving Draft..."
-                  : "Extracting Details..."
+                  ? "Updating Shipment Fields..."
+                  : "Extracting Shipment Fields..."
                 : isResuming
-                ? "Save Changes / Update Draft"
-                : "Create Shipment Record"}
+                ? "Update / Re-extract Shipment Fields"
+                : "Generate Shipment Fields"}
             </span>
           </Button>
         </div>
