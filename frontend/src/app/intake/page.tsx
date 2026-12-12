@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, FileUp, Lock } from "lucide-react";
 
@@ -18,6 +18,28 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { api, ApiError } from "@/lib/api";
+
+async function computeFileSha256(file: File): Promise<string | null> {
+  try {
+    if (typeof window === "undefined" || !window.crypto?.subtle) {
+      return null;
+    }
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await window.crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return null;
+  }
+}
+
+function pickDocFile(
+  docs: AttachedDocumentItem[],
+  docType: IntakeDocType
+): File | undefined {
+  return docs.find((doc) => doc.docType === docType && doc.file)?.file;
+}
 
 function formatUserFriendlyIntakeError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -37,6 +59,12 @@ export default function SmartIntakePage() {
     extractionConflicts,
     extractionWarnings,
     shipmentSyncError,
+    draftPrompts,
+    draftShipmentDates,
+    setPromptDraft,
+    setShipmentDateDraft,
+    clearPromptDraft,
+    removeActiveShipmentDocument,
     ingestIntakeResult,
     ingestShipmentRecord,
     updateActiveShipmentFields,
@@ -44,83 +72,204 @@ export default function SmartIntakePage() {
     clearWorkspaceSession,
   } = useShipmentContext();
 
-  const [prompt, setPrompt] = useState("");
-  const [shipmentDate, setShipmentDate] = useState("");
+  const draftKey = activeShipment?.shipment_id ?? "__new__";
+  const prompt =
+    draftPrompts[draftKey] ??
+    activeShipment?.original_input_text ??
+    activeShipment?.product_description ??
+    "";
+  const shipmentDate =
+    draftShipmentDates[draftKey] ?? activeShipment?.shipment_date ?? "";
+
   const [documents, setDocuments] = useState<AttachedDocumentItem[]>([]);
-  const [uploadedDocTypes, setUploadedDocTypes] = useState<string[]>([]);
+  const [stagedHashes, setStagedHashes] = useState<Record<string, string>>({});
   const [isParsing, setIsParsing] = useState(false);
   const [isReconcilingDocuments, setIsReconcilingDocuments] = useState(false);
+  const [removingDocId, setRemovingDocId] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [lastSubmissionFailed, setLastSubmissionFailed] = useState(false);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
-    if (!activeShipment) {
-      setPrompt("");
-      setShipmentDate("");
-      setDocuments([]);
-      setUploadedDocTypes([]);
-      setParseError(null);
-      setLastSubmissionFailed(false);
-      return;
-    }
-    setPrompt(activeShipment.product_description || "");
-    setShipmentDate(activeShipment.shipment_date ?? "");
     setDocuments([]);
+    setStagedHashes({});
     setParseError(null);
     setLastSubmissionFailed(false);
-  }, [activeShipment?.shipment_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeShipment?.shipment_id]);
 
-  function handleAddFiles(files: File[], docType: IntakeDocType) {
-    const newItems: AttachedDocumentItem[] = files.map((file) => ({
-      id: `${docType}-${file.name}-${Date.now()}-${Math.random()}`,
-      docType,
-      name: file.name,
-      sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-      file,
-    }));
-    setDocuments((prev) => [...prev, ...newItems]);
+  async function handleAddFiles(files: File[], docType: IntakeDocType) {
+    setParseError(null);
+    const persisted = activeShipment?.source_documents ?? [];
+    const additions: AttachedDocumentItem[] = [];
+    const nextHashes: Record<string, string> = {};
+
+    for (const file of files) {
+      if (file.size === 0) {
+        setParseError(`${file.name} is empty and cannot be attached.`);
+        continue;
+      }
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+      if (!isPdf) {
+        setParseError(`${file.name} must be a PDF document (.pdf).`);
+        continue;
+      }
+
+      const fileHash = await computeFileSha256(file);
+      const isPersistedDuplicate = fileHash
+        ? persisted.some((doc) => doc.sha256_hash === fileHash)
+        : false;
+      if (isPersistedDuplicate) {
+        setParseError(`${file.name} is already attached to this shipment.`);
+        continue;
+      }
+
+      const isStagedDuplicate = documents.some(
+        (existing) =>
+          existing.docType !== docType &&
+          ((fileHash && stagedHashes[existing.id] === fileHash) ||
+            (!fileHash &&
+              existing.name === file.name &&
+              existing.file?.size === file.size))
+      );
+      if (isStagedDuplicate) {
+        setParseError(`${file.name} is already staged for another slot.`);
+        continue;
+      }
+
+      const id = `${docType}-${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (fileHash) {
+        nextHashes[id] = fileHash;
+      }
+      additions.push({
+        id,
+        docType,
+        name: file.name,
+        sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        file,
+      });
+    }
+
+    if (additions.length === 0) return;
+
+    setDocuments((prev) => [
+      ...prev.filter((item) => item.docType !== docType),
+      ...additions,
+    ]);
+    setStagedHashes((prev) => ({ ...prev, ...nextHashes }));
   }
 
   function handleRemoveDocument(id: string) {
-    setDocuments((prev) => prev.filter((doc) => doc.id !== id));
+    setDocuments((prev) => prev.filter((item) => item.id !== id));
+    setStagedHashes((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  async function handleRemovePersistedDocument(documentId: string) {
+    if (!activeShipment) return;
+    setRemovingDocId(documentId);
+    setParseError(null);
+    try {
+      await removeActiveShipmentDocument(documentId);
+    } catch (err) {
+      setParseError(
+        formatUserFriendlyIntakeError(
+          err,
+          "Could not remove the uploaded document from this shipment."
+        )
+      );
+    } finally {
+      setRemovingDocId(null);
+    }
   }
 
   async function handleParse() {
+    if (isParsing || isReconcilingDocuments) return;
+    const reqId = ++requestSeqRef.current;
     setIsParsing(true);
     setParseError(null);
+
+    const commercialInvoice = pickDocFile(documents, "Commercial Invoice");
+    const packingList = pickDocFile(documents, "Packing List");
+    const buyerPo = pickDocFile(documents, "Buyer Purchase Order");
+    const certificateOfOrigin = pickDocFile(documents, "Certificate of Origin");
+    const supplierInvoice = pickDocFile(documents, "Supplier Invoice");
+
     try {
       if (activeShipment) {
-        await updateActiveShipmentFields({
-          product_description: prompt.trim(),
-          shipment_date: shipmentDate || null,
-        });
+        const baselinePrompt = (
+          activeShipment.original_input_text ??
+          activeShipment.product_description ??
+          ""
+        ).trim();
+        const promptChanged = prompt.trim() !== baselinePrompt;
+        const dateChanged =
+          (shipmentDate || null) !== (activeShipment.shipment_date ?? null);
+        const hasPendingFiles = Boolean(
+          commercialInvoice ||
+            packingList ||
+            buyerPo ||
+            certificateOfOrigin ||
+            supplierInvoice
+        );
+
+        if (promptChanged || hasPendingFiles) {
+          const record = await api.addShipmentDocuments(
+            activeShipment.shipment_id,
+            {
+              prompt: prompt.trim() || undefined,
+              commercialInvoice,
+              packingList,
+              buyerPo,
+              certificateOfOrigin,
+              supplierInvoice,
+            }
+          );
+          if (reqId !== requestSeqRef.current) return;
+          ingestShipmentRecord(record);
+          if (hasPendingFiles) {
+            setDocuments([]);
+            setStagedHashes({});
+          }
+        }
+        if (dateChanged) {
+          await updateActiveShipmentFields({
+            shipment_date: shipmentDate || null,
+          });
+        } else if (!promptChanged && !hasPendingFiles) {
+          await updateActiveShipmentFields({
+            product_description: activeShipment.product_description,
+            shipment_date: shipmentDate || null,
+          });
+        }
+        if (reqId !== requestSeqRef.current) return;
         setLastSubmissionFailed(false);
         return;
       }
 
-      const invoice = documents.find(
-        (document) =>
-          document.docType === "Commercial Invoice" && document.file
-      )?.file;
-      const packingList = documents.find(
-        (document) => document.docType === "Packing List" && document.file
-      )?.file;
-
       const res = await api.parseIntake({
         prompt,
         shipmentDate: shipmentDate || undefined,
-        commercialInvoice: invoice,
+        commercialInvoice,
         packingList,
+        buyerPo,
+        certificateOfOrigin,
+        supplierInvoice,
       });
+      if (reqId !== requestSeqRef.current) return;
       ingestIntakeResult(res);
       setLastSubmissionFailed(false);
-      const newlyUploaded: string[] = [];
-      if (invoice) newlyUploaded.push("Commercial Invoice");
-      if (packingList) newlyUploaded.push("Packing List");
-      setUploadedDocTypes(newlyUploaded);
       setDocuments([]);
+      setStagedHashes({});
     } catch (err) {
-      setLastSubmissionFailed(true);
+      if (reqId !== requestSeqRef.current) return;
+      if (!activeShipment) {
+        setLastSubmissionFailed(true);
+      }
       setParseError(
         formatUserFriendlyIntakeError(
           err,
@@ -128,54 +277,48 @@ export default function SmartIntakePage() {
         )
       );
     } finally {
-      setIsParsing(false);
+      if (reqId === requestSeqRef.current) {
+        setIsParsing(false);
+      }
     }
   }
 
   async function handleAddDocumentsToShipment() {
-    if (!activeShipment) return;
-    const invoice = documents.find(
-      (document) =>
-        document.docType === "Commercial Invoice" && document.file
-    )?.file;
-    const packingList = documents.find(
-      (document) => document.docType === "Packing List" && document.file
-    )?.file;
-    const optionalDocs = documents.filter(
-      (doc) =>
-        doc.file &&
-        doc.docType !== "Commercial Invoice" &&
-        doc.docType !== "Packing List"
-    );
-    if (!invoice && !packingList && optionalDocs.length === 0) {
-      setParseError("Attach a Commercial Invoice or Packing List PDF to continue.");
+    if (!activeShipment || isReconcilingDocuments || isParsing) return;
+    const commercialInvoice = pickDocFile(documents, "Commercial Invoice");
+    const packingList = pickDocFile(documents, "Packing List");
+    const buyerPo = pickDocFile(documents, "Buyer Purchase Order");
+    const certificateOfOrigin = pickDocFile(documents, "Certificate of Origin");
+    const supplierInvoice = pickDocFile(documents, "Supplier Invoice");
+
+    if (
+      !commercialInvoice &&
+      !packingList &&
+      !buyerPo &&
+      !certificateOfOrigin &&
+      !supplierInvoice
+    ) {
+      setParseError("Attach at least one PDF document to upload.");
       return;
     }
 
+    const reqId = ++requestSeqRef.current;
     setIsReconcilingDocuments(true);
     setParseError(null);
     try {
-      if (invoice || packingList) {
-        const record = await api.addShipmentDocuments(activeShipment.shipment_id, {
-          commercialInvoice: invoice,
-          packingList,
-        });
-        ingestShipmentRecord(record);
-        const fallbackTypes = [
-          ...(invoice ? ["Commercial Invoice"] : []),
-          ...(packingList ? ["Packing List"] : []),
-        ];
-        setUploadedDocTypes((prev) =>
-          Array.from(new Set([...prev, ...fallbackTypes]))
-        );
-      }
-      if (optionalDocs.length > 0) {
-        setUploadedDocTypes((prev) =>
-          Array.from(new Set([...prev, ...optionalDocs.map((d) => d.docType)]))
-        );
-      }
+      const record = await api.addShipmentDocuments(activeShipment.shipment_id, {
+        commercialInvoice,
+        packingList,
+        buyerPo,
+        certificateOfOrigin,
+        supplierInvoice,
+      });
+      if (reqId !== requestSeqRef.current) return;
+      ingestShipmentRecord(record);
       setDocuments([]);
+      setStagedHashes({});
     } catch (error) {
+      if (reqId !== requestSeqRef.current) return;
       setParseError(
         formatUserFriendlyIntakeError(
           error,
@@ -183,15 +326,18 @@ export default function SmartIntakePage() {
         )
       );
     } finally {
-      setIsReconcilingDocuments(false);
+      if (reqId === requestSeqRef.current) {
+        setIsReconcilingDocuments(false);
+      }
     }
   }
 
-  const hasCommercialInvoice = uploadedDocTypes.some(
-    (t) => t.toLowerCase() === "commercial invoice"
+  const persistedDocuments = activeShipment?.source_documents ?? [];
+  const hasCommercialInvoice = persistedDocuments.some(
+    (doc) => doc.doc_type === "commercial_invoice"
   );
-  const hasPackingList = uploadedDocTypes.some(
-    (t) => t.toLowerCase() === "packing list"
+  const hasPackingList = persistedDocuments.some(
+    (doc) => doc.doc_type === "packing_list"
   );
   const mandatoryDocsReady = hasCommercialInvoice && hasPackingList;
 
@@ -253,9 +399,10 @@ export default function SmartIntakePage() {
             prompt={prompt}
             shipmentDate={shipmentDate}
             isResuming={Boolean(activeShipment)}
-            onPromptChange={setPrompt}
-            onDateChange={setShipmentDate}
+            onPromptChange={(value) => setPromptDraft(draftKey, value)}
+            onDateChange={(value) => setShipmentDateDraft(draftKey, value)}
             onParse={handleParse}
+            onClear={() => clearPromptDraft(draftKey)}
             canSubmit={Boolean(
               prompt.trim() || documents.some((document) => document.file)
             )}
@@ -263,9 +410,14 @@ export default function SmartIntakePage() {
           />
           <DocumentUploader
             documents={documents}
-            uploadedDocTypes={uploadedDocTypes}
-            onAddFiles={handleAddFiles}
+            persistedDocuments={persistedDocuments}
+            removingDocId={removingDocId}
+            disabled={isParsing || isReconcilingDocuments}
+            onAddFiles={(files, docType) => void handleAddFiles(files, docType)}
             onRemoveDocument={handleRemoveDocument}
+            onRemovePersistedDocument={(docId) =>
+              void handleRemovePersistedDocument(docId)
+            }
           />
           {activeShipment &&
             documents.some((document) => document.file) && (

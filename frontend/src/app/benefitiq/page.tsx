@@ -22,10 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { api, ApiError } from "@/lib/api";
-import {
-  mockRunBenefitIQ,
-  type BenefitIQSimulationOutput,
-} from "@/lib/benefitiq-mock";
+import { type BenefitIQSimulationOutput } from "@/lib/benefitiq-mock";
 import type { BenefitIQResult, WhatIfRequest } from "@/types/pramaan";
 
 function toSimulationOutput(
@@ -68,17 +65,15 @@ function BenefitIQContent() {
   const buildFromTwin = useCallback(
     (): WhatIfRequest => ({
       shipment_id: activeShipment?.shipment_id ?? "WHATIF-SIM",
-      hs_code: activeShipment?.confirmed_hs8 ?? "61091000",
-      dest_country: activeShipment?.destination_country ?? "DE",
-      fob_value_inr:
-        activeShipment && activeShipment.fob_value_inr > 0
-          ? activeShipment.fob_value_inr
-          : 5000000,
-      quantity:
-        activeShipment && activeShipment.quantity > 0
-          ? activeShipment.quantity
-          : 5000,
-      shipment_date: activeShipment?.shipment_date ?? "2026-12-18",
+      hs_code: activeShipment
+        ? activeShipment.confirmed_hs8 ?? activeShipment.hs_code ?? ""
+        : "61091000",
+      dest_country: activeShipment?.destination_country || "DE",
+      fob_value_inr: activeShipment ? activeShipment.fob_value_inr : 5000000,
+      quantity: activeShipment ? activeShipment.quantity : 5000,
+      shipment_date:
+        activeShipment?.shipment_date ??
+        new Date().toISOString().slice(0, 10),
       use_advance_authorisation:
         activeShipment?.input_sourcing?.toLowerCase().includes("aa") ?? false,
       forced_schemes: null,
@@ -89,6 +84,7 @@ function BenefitIQContent() {
   const [params, setParams] = useState<WhatIfRequest>(buildFromTwin);
   const [liveOutput, setLiveOutput] =
     useState<BenefitIQSimulationOutput | null>(null);
+  const [baselineResult, setBaselineResult] = useState<number | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [apiDone, setApiDone] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -102,12 +98,7 @@ function BenefitIQContent() {
     setParams(buildFromTwin());
   }, [buildFromTwin]);
 
-  const fallbackSimulation = useMemo(
-    () => mockRunBenefitIQ(params),
-    [params]
-  );
-
-  const simulation = liveOutput ?? fallbackSimulation;
+  const simulation = liveOutput;
 
   const triggerCalculation = useCallback(
     async (reqParams: WhatIfRequest, showOverlay: boolean) => {
@@ -130,11 +121,9 @@ function BenefitIQContent() {
         if (err instanceof ApiError) {
           setApiError(err.detail);
         } else {
-          // Backend unreachable offline: fall back gracefully to deterministic local solver
-          const local = mockRunBenefitIQ(reqParams);
-          setLiveOutput(local);
-          setVerifiedTotal(local.result.total_benefit_inr);
-          setApiDone(true);
+          setApiError(
+            "Incentive calculation service is unreachable. Verify backend connectivity and retry."
+          );
         }
       } finally {
         inFlightRef.current = false;
@@ -151,10 +140,15 @@ function BenefitIQContent() {
     }
   }, [autoRunParam, params, triggerCalculation]);
 
-  // Keep live API results synced silently when user adjusts What-If controls
+  // Keep live API results synced cleanly when user adjusts What-If controls
   useEffect(() => {
     if (overlayOpen) return;
+    if (!params.hs_code) {
+      setLiveOutput(null);
+      return;
+    }
     let cancelled = false;
+    setApiError(null);
     api
       .whatIfBenefits(params)
       .then((res) => {
@@ -162,30 +156,50 @@ function BenefitIQContent() {
           setLiveOutput(toSimulationOutput(res, params.fob_value_inr));
         }
       })
-      .catch(() => {
-        if (!cancelled) setLiveOutput(null);
+      .catch((err) => {
+        if (!cancelled) {
+          setLiveOutput(null);
+          setApiError(
+            err instanceof ApiError
+              ? err.detail
+              : "Could not calculate export incentives from backend."
+          );
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [params, overlayOpen]);
 
-  const baselineResult = useMemo(() => {
+  // Fetch authoritative confirmed shipment baseline from backend
+  useEffect(() => {
     if (!activeShipment?.hs_confirmed || !activeShipment.confirmed_hs8) {
-      return null;
+      setBaselineResult(null);
+      return;
     }
-    return mockRunBenefitIQ({
-      shipment_id: activeShipment.shipment_id,
-      hs_code: activeShipment.confirmed_hs8,
-      dest_country: activeShipment.destination_country,
-      fob_value_inr: activeShipment.fob_value_inr,
-      quantity: activeShipment.quantity,
-      shipment_date: activeShipment.shipment_date ?? undefined,
-      use_advance_authorisation:
-        activeShipment.input_sourcing?.toLowerCase().includes("aa") ?? false,
-      forced_schemes: null,
-    }).result.total_benefit_inr;
-  }, [activeShipment]);
+    let cancelled = false;
+    api
+      .evaluateBenefits(activeShipment.shipment_id)
+      .then((res) => {
+        if (!cancelled) {
+          setBaselineResult(res.total_benefit_inr);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBaselineResult(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeShipment?.shipment_id,
+    activeShipment?.hs_confirmed,
+    activeShipment?.confirmed_hs8,
+    activeShipment?.fob_value_inr,
+    activeShipment?.quantity,
+    activeShipment?.shipment_date,
+    activeShipment?.destination_country,
+  ]);
 
   const hsNotConfirmed = !activeShipment?.hs_confirmed;
 
@@ -260,32 +274,62 @@ function BenefitIQContent() {
         </Card>
       )}
 
-      <div
-        key={`reveal-top-${revealKey}`}
-        className={revealKey > 0 ? "animate-pramaan-reveal" : undefined}
-      >
-        <IncentiveBreakdown
-          simulation={simulation}
-          baselineTotalInr={baselineResult}
-          fobValueInr={params.fob_value_inr}
-          revealKey={revealKey}
-        />
-      </div>
+      {apiError && (
+        <Card className="border-red-500/35 bg-red-950/25">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-red-200">
+            <span>{apiError}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void triggerCalculation(params, false)}
+            >
+              Retry Calculation
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-      <div
-        key={`reveal-grid-${revealKey}`}
-        style={revealKey > 0 ? { animationDelay: "120ms" } : undefined}
-        className={`grid gap-6 xl:grid-cols-12 ${
-          revealKey > 0 ? "animate-pramaan-reveal" : ""
-        }`}
-      >
-        <div className="xl:col-span-5">
-          <IncentiveChart simulation={simulation} />
-        </div>
-        <div className="xl:col-span-7">
-          <SchemeEligibilityTable result={simulation.result} />
-        </div>
-      </div>
+      {simulation ? (
+        <>
+          <div
+            key={`reveal-top-${revealKey}`}
+            className={revealKey > 0 ? "animate-pramaan-reveal" : undefined}
+          >
+            <IncentiveBreakdown
+              simulation={simulation}
+              baselineTotalInr={baselineResult}
+              fobValueInr={params.fob_value_inr}
+              revealKey={revealKey}
+            />
+          </div>
+
+          <div
+            key={`reveal-grid-${revealKey}`}
+            style={revealKey > 0 ? { animationDelay: "120ms" } : undefined}
+            className={`grid gap-6 xl:grid-cols-12 ${
+              revealKey > 0 ? "animate-pramaan-reveal" : ""
+            }`}
+          >
+            <div className="xl:col-span-5">
+              <IncentiveChart simulation={simulation} />
+            </div>
+            <div className="xl:col-span-7">
+              <SchemeEligibilityTable result={simulation.result} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-slate-400">
+            {!params.hs_code
+              ? "Confirm or select an 8-digit HS code to compute eligible incentives."
+              : apiError
+              ? "Waiting for live solver retry..."
+              : "Computing incentive optimization from backend BenefitIQ engine..."}
+          </CardContent>
+        </Card>
+      )}
 
       <WhatIfControls
         params={params}

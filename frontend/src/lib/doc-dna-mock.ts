@@ -105,6 +105,30 @@ export const DOC_DNA_PRESETS: DocDnaPreset[] = [
   },
 ];
 
+function readExtractedStr(
+  fields: Record<string, unknown> | undefined,
+  key: string,
+  fallback: string
+): string {
+  const val = fields?.[key];
+  if (typeof val === "string" && val.trim()) return val.trim();
+  return fallback;
+}
+
+function readExtractedNum(
+  fields: Record<string, unknown> | undefined,
+  key: string,
+  fallback: number
+): number {
+  const val = fields?.[key];
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string" && val.trim() !== "") {
+    const parsed = Number(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
 export function buildDocPairFromShipment(
   shipment: ShipmentTwin | null
 ): { invoice: DocumentPayload; packingList: DocumentPayload } {
@@ -115,35 +139,97 @@ export function buildDocPairFromShipment(
     };
   }
 
-  const hs = shipment.confirmed_hs8 ?? shipment.hs_code ?? "61091000";
-  const qty = shipment.quantity > 0 ? shipment.quantity : 5000;
-  const weight = shipment.net_weight_kg > 0 ? shipment.net_weight_kg : 1250;
+  const docs = shipment.source_documents ?? [];
+  const invDoc = [...docs]
+    .reverse()
+    .find((doc) => doc.doc_type === "commercial_invoice");
+  const pklDoc = [...docs]
+    .reverse()
+    .find((doc) => doc.doc_type === "packing_list");
+  const invFields = invDoc?.extracted_fields;
+  const pklFields = pklDoc?.extracted_fields;
+
+  const fallbackHs = shipment.confirmed_hs8 ?? shipment.hs_code ?? "";
+  const fallbackQty = shipment.quantity > 0 ? shipment.quantity : 0;
+  const fallbackWeight = shipment.net_weight_kg > 0 ? shipment.net_weight_kg : 0;
+  const fallbackUnit = shipment.unit || "PCS";
+  const fallbackIncoterm = shipment.incoterm || "FOB";
+  const fallbackOrigin = shipment.origin_country || "IN";
+
+  const invCurrency = readExtractedStr(
+    invFields,
+    "fob_currency",
+    shipment.fob_currency || "INR"
+  );
+  const invFobRaw = invFields?.fob_value;
+  const invFob =
+    typeof invFobRaw === "number" && Number.isFinite(invFobRaw) && invFobRaw > 0
+      ? invFobRaw
+      : shipment.fob_value_inr > 0
+      ? shipment.fob_value_inr
+      : shipment.fob_value ?? 0;
 
   return {
     invoice: {
-      exporter_name: shipment.exporter_name,
-      hs_code: hs,
-      quantity: qty,
-      uqc: shipment.unit || "PCS",
-      net_weight_kg: weight,
-      incoterm: shipment.incoterm || "FOB",
+      exporter_name: readExtractedStr(
+        invFields,
+        "exporter_name",
+        shipment.exporter_name
+      ),
+      hs_code: readExtractedStr(invFields, "hs_code", fallbackHs),
+      quantity: readExtractedNum(
+        invFields,
+        "quantity",
+        invDoc ? 0 : fallbackQty
+      ),
+      uqc: readExtractedStr(invFields, "unit", fallbackUnit),
+      net_weight_kg: readExtractedNum(
+        invFields,
+        "net_weight_kg",
+        invDoc ? 0 : fallbackWeight
+      ),
+      incoterm: readExtractedStr(invFields, "incoterm", fallbackIncoterm),
       insurance_ref: "",
-      currency: "INR",
-      fob_value_inr: shipment.fob_value_inr || 5000000,
-      origin_country: shipment.origin_country || "IN",
+      currency: invCurrency,
+      fob_value_inr: invFob,
+      origin_country: readExtractedStr(
+        invFields,
+        "origin_country",
+        fallbackOrigin
+      ),
       origin_declaration:
         shipment.hs_confirmed && shipment.status === "approved"
-          ? "Goods are of Indian Origin (IN)."
+          ? `Goods are of Indian Origin (${fallbackOrigin}).`
           : "",
     },
     packingList: {
-      exporter_name: shipment.exporter_name,
-      hs_code: hs,
-      quantity: qty,
-      uqc: shipment.unit || "PCS",
-      net_weight_kg: weight,
-      incoterm: shipment.incoterm || "FOB",
-      origin_country: shipment.origin_country || "IN",
+      exporter_name: readExtractedStr(
+        pklFields,
+        "exporter_name",
+        pklDoc ? "" : shipment.exporter_name
+      ),
+      hs_code: readExtractedStr(
+        pklFields,
+        "hs_code",
+        pklDoc ? fallbackHs : fallbackHs
+      ),
+      quantity: readExtractedNum(
+        pklFields,
+        "quantity",
+        pklDoc ? 0 : fallbackQty
+      ),
+      uqc: readExtractedStr(pklFields, "unit", fallbackUnit),
+      net_weight_kg: readExtractedNum(
+        pklFields,
+        "net_weight_kg",
+        pklDoc ? 0 : fallbackWeight
+      ),
+      incoterm: readExtractedStr(pklFields, "incoterm", fallbackIncoterm),
+      origin_country: readExtractedStr(
+        pklFields,
+        "origin_country",
+        fallbackOrigin
+      ),
     },
   };
 }

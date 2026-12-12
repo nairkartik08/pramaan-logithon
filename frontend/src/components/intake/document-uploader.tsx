@@ -20,6 +20,8 @@ export type IntakeDocType =
   | "Certificate of Origin"
   | "Supplier Invoice";
 
+import type { ShipmentDocumentSource } from "@/types/pramaan";
+
 export interface AttachedDocumentItem {
   id: string;
   docType: IntakeDocType;
@@ -28,11 +30,29 @@ export interface AttachedDocumentItem {
   file?: File;
 }
 
+const PERSISTED_DOC_LABELS: Record<ShipmentDocumentSource["doc_type"], IntakeDocType> = {
+  commercial_invoice: "Commercial Invoice",
+  packing_list: "Packing List",
+  buyer_po: "Buyer Purchase Order",
+  certificate_of_origin: "Certificate of Origin",
+  supplier_invoice: "Supplier Invoice",
+};
+
+function formatFileSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return "PDF";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 interface DocumentUploaderProps {
   documents: AttachedDocumentItem[];
+  persistedDocuments?: ShipmentDocumentSource[];
   uploadedDocTypes?: string[];
+  removingDocId?: string | null;
+  disabled?: boolean;
   onAddFiles: (files: File[], docType: IntakeDocType) => void;
   onRemoveDocument: (id: string) => void;
+  onRemovePersistedDocument?: (documentId: string) => void;
 }
 
 const MANDATORY_SLOTS: Array<{
@@ -71,17 +91,24 @@ const OPTIONAL_SLOTS: Array<{
 
 export function DocumentUploader({
   documents,
+  persistedDocuments = [],
   uploadedDocTypes = [],
+  removingDocId = null,
+  disabled = false,
   onAddFiles,
   onRemoveDocument,
+  onRemovePersistedDocument,
 }: DocumentUploaderProps) {
   const inputRefs = useRef<Partial<Record<IntakeDocType, HTMLInputElement | null>>>(
     {}
   );
 
-  const normalizedUploaded = new Set(
-    uploadedDocTypes.map((t) => t.trim().toLowerCase())
-  );
+  const normalizedUploaded = new Set([
+    ...uploadedDocTypes.map((t) => t.trim().toLowerCase()),
+    ...persistedDocuments.map((d) =>
+      PERSISTED_DOC_LABELS[d.doc_type].toLowerCase()
+    ),
+  ]);
 
   function getSlotStatus(docType: IntakeDocType, isMandatory: boolean) {
     const isUploadedInBackend = normalizedUploaded.has(docType.toLowerCase());
@@ -166,6 +193,7 @@ export function DocumentUploader({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={disabled}
                     className="mt-3"
                     onClick={() => inputRefs.current[slot.docType]?.click()}
                   >
@@ -221,6 +249,7 @@ export function DocumentUploader({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={disabled}
                     className="mt-2.5 h-7 px-2.5 text-[11px]"
                     onClick={() => inputRefs.current[slot.docType]?.click()}
                   >
@@ -233,11 +262,63 @@ export function DocumentUploader({
           </div>
         </div>
 
-        {/* Staged Files List */}
+        {/* Persisted Shipment Documents */}
+        {persistedDocuments.length > 0 && (
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-teal-400">
+              Saved Shipment Documents ({persistedDocuments.length})
+            </p>
+            {persistedDocuments.map((doc, idx) => {
+              const docId = doc.document_id ?? null;
+              const isRemoving = Boolean(docId && removingDocId === docId);
+              const statusText =
+                doc.extraction_status === "needs_review"
+                  ? "Needs Review"
+                  : "Extracted";
+              return (
+                <div
+                  key={
+                    docId ??
+                    `${doc.doc_type}-${doc.original_filename}-${doc.uploaded_at}-${idx}`
+                  }
+                  className="flex items-center justify-between gap-3 rounded-lg border border-teal-500/30 bg-[#051217] px-3 py-2 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-100">
+                        {doc.original_filename}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-400">
+                        {PERSISTED_DOC_LABELS[doc.doc_type]} ·{" "}
+                        {formatFileSize(doc.file_size)} · {statusText}
+                      </p>
+                    </div>
+                  </div>
+                  {docId && onRemovePersistedDocument && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isRemoving || disabled}
+                      onClick={() => onRemovePersistedDocument(docId)}
+                      className="h-7 px-2 text-[11px] text-slate-300 hover:bg-red-950/40 hover:text-red-300"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{isRemoving ? "Removing..." : "Remove"}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Staged Local Files List (Pending Upload) */}
         {documents.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              Attached Files ({documents.length})
+              Pending Upload ({documents.length})
             </p>
             {documents.map((doc) => (
               <div
@@ -251,14 +332,15 @@ export function DocumentUploader({
                       {doc.name}
                     </p>
                     <p className="font-mono text-[10px] text-slate-400">
-                      {doc.docType} · {doc.sizeLabel}
+                      {doc.docType} · {doc.sizeLabel} · Ready to upload
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
+                  disabled={disabled}
                   onClick={() => onRemoveDocument(doc.id)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50"
                   aria-label={`Remove ${doc.name}`}
                 >
                   <X className="h-3.5 w-3.5" />

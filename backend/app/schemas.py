@@ -99,8 +99,19 @@ class ExtractionConflict(BaseModel):
 
 
 class ShipmentDocumentSource(BaseModel):
-    doc_type: Literal["commercial_invoice", "packing_list"]
+    document_id: Optional[str] = None
+    doc_type: Literal[
+        "commercial_invoice",
+        "packing_list",
+        "buyer_po",
+        "certificate_of_origin",
+        "supplier_invoice",
+    ]
     original_filename: str
+    mime_type: Optional[str] = None
+    file_size: Optional[int] = None
+    sha256_hash: Optional[str] = None
+    extraction_status: str = "extracted"
     uploaded_at: str
     extracted_fields: Dict[str, Any] = Field(default_factory=dict)
 

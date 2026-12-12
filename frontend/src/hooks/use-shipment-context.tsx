@@ -42,6 +42,14 @@ interface ShipmentContextValue {
   logout: () => void;
   backendHealth: "checking" | "online" | "offline";
   shipmentSyncError: string | null;
+  draftPrompts: Record<string, string>;
+  draftShipmentDates: Record<string, string>;
+  setPromptDraft: (shipmentKey: string, value: string) => void;
+  setShipmentDateDraft: (shipmentKey: string, value: string) => void;
+  clearPromptDraft: (shipmentKey: string) => void;
+  removeActiveShipmentDocument: (
+    documentId: string
+  ) => Promise<ShipmentRecordResponse>;
   setUserRole: (role: UserRole) => void;
   setActiveShipment: (shipment: ShipmentTwin | null) => void;
   ingestIntakeResult: (res: IntakeResponse) => void;
@@ -70,6 +78,8 @@ interface PersistedWorkspaceState {
   extractionWarnings: string[];
   sessionAlerts: RuleSimulateResponse[];
   userRole: UserRole;
+  draftPrompts: Record<string, string>;
+  draftShipmentDates: Record<string, string>;
 }
 
 const ShipmentContext = createContext<ShipmentContextValue | undefined>(
@@ -103,6 +113,10 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
   const [shipmentSyncError, setShipmentSyncError] = useState<string | null>(
     null
   );
+  const [draftPrompts, setDraftPrompts] = useState<Record<string, string>>({});
+  const [draftShipmentDates, setDraftShipmentDates] = useState<
+    Record<string, string>
+  >({});
   const [hydrated, setHydrated] = useState(false);
   const activeShipmentIdRef = useRef<string | null>(null);
   const activeShipmentRef = useRef<ShipmentTwin | null>(null);
@@ -119,7 +133,11 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PersistedWorkspaceState>;
-        if (parsed.activeShipment) setActiveShipmentState(parsed.activeShipment);
+        if (parsed.activeShipment) {
+          setActiveShipmentState(parsed.activeShipment);
+          activeShipmentRef.current = parsed.activeShipment;
+          activeShipmentIdRef.current = parsed.activeShipment.shipment_id;
+        }
         if (Array.isArray(parsed.recentShipments))
           setRecentShipments(parsed.recentShipments);
         if (Array.isArray(parsed.hsCandidates))
@@ -139,6 +157,13 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.sessionAlerts))
           setSessionAlerts(parsed.sessionAlerts);
         if (parsed.userRole) setUserRole(parsed.userRole);
+        if (parsed.draftPrompts && typeof parsed.draftPrompts === "object")
+          setDraftPrompts(parsed.draftPrompts);
+        if (
+          parsed.draftShipmentDates &&
+          typeof parsed.draftShipmentDates === "object"
+        )
+          setDraftShipmentDates(parsed.draftShipmentDates);
       }
     } catch {
       // Ignore malformed localStorage state
@@ -162,6 +187,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
         extractionWarnings,
         sessionAlerts,
         userRole,
+        draftPrompts,
+        draftShipmentDates,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -180,6 +207,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     extractionWarnings,
     sessionAlerts,
     userRole,
+    draftPrompts,
+    draftShipmentDates,
   ]);
 
   const refreshHealth = useCallback(async () => {
@@ -212,7 +241,22 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     window.localStorage.removeItem("pramaan.auth.token");
     window.localStorage.removeItem("pramaan.auth.user");
+    window.localStorage.removeItem(STORAGE_KEY);
     setAuthUser(null);
+    selectionRequestRef.current += 1;
+    setActiveShipmentState(null);
+    activeShipmentRef.current = null;
+    activeShipmentIdRef.current = null;
+    setRecentShipments([]);
+    setHsCandidates([]);
+    setMissingFields([]);
+    setSlotQuestions([]);
+    setRequiredFields([]);
+    setExtractionSource(null);
+    setExtractionConflicts([]);
+    setExtractionWarnings([]);
+    setDraftPrompts({});
+    setDraftShipmentDates({});
   }, []);
 
   useEffect(() => {
@@ -288,6 +332,28 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     [upsertRecentShipment]
   );
 
+  const setPromptDraft = useCallback((shipmentKey: string, value: string) => {
+    setDraftPrompts((prev) => {
+      if (prev[shipmentKey] === value) return prev;
+      return { ...prev, [shipmentKey]: value };
+    });
+  }, []);
+
+  const setShipmentDateDraft = useCallback(
+    (shipmentKey: string, value: string) => {
+      setDraftShipmentDates((prev) => {
+        if (prev[shipmentKey] === value) return prev;
+        return { ...prev, [shipmentKey]: value };
+      });
+    },
+    []
+  );
+
+  const clearPromptDraft = useCallback((shipmentKey: string) => {
+    setDraftPrompts((prev) => ({ ...prev, [shipmentKey]: "" }));
+    setDraftShipmentDates((prev) => ({ ...prev, [shipmentKey]: "" }));
+  }, []);
+
   const ingestIntakeResult = useCallback(
     (res: IntakeResponse) => {
       selectionRequestRef.current += 1;
@@ -302,6 +368,29 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       setExtractionSource(res.extraction_source);
       setExtractionConflicts(res.extraction_conflicts ?? []);
       setExtractionWarnings(res.extraction_warnings ?? []);
+      setDraftPrompts((prev) => {
+        const preservedText =
+          res.shipment.original_input_text ??
+          prev.__new__ ??
+          res.shipment.product_description ??
+          "";
+        const next = {
+          ...prev,
+          [res.shipment.shipment_id]: preservedText,
+        };
+        delete next.__new__;
+        return next;
+      });
+      setDraftShipmentDates((prev) => {
+        const preservedDate =
+          res.shipment.shipment_date ?? prev.__new__ ?? "";
+        const next = {
+          ...prev,
+          [res.shipment.shipment_id]: preservedDate,
+        };
+        delete next.__new__;
+        return next;
+      });
       setShipmentSyncError(null);
     },
     [upsertRecentShipment]
@@ -336,6 +425,26 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       upsertRecentShipment(record.shipment);
     }
   }, [activeShipment, ingestShipmentRecord, upsertRecentShipment]);
+
+  const removeActiveShipmentDocument = useCallback(
+    async (documentId: string): Promise<ShipmentRecordResponse> => {
+      if (!activeShipment) {
+        throw new Error("No active shipment is available.");
+      }
+      const targetShipmentId = activeShipment.shipment_id;
+      const record = await api.removeShipmentDocument(
+        targetShipmentId,
+        documentId
+      );
+      if (activeShipmentIdRef.current === targetShipmentId) {
+        ingestShipmentRecord(record);
+      } else {
+        upsertRecentShipment(record.shipment);
+      }
+      return record;
+    },
+    [activeShipment, ingestShipmentRecord, upsertRecentShipment]
+  );
 
   const refreshOwnedShipments = useCallback(async () => {
     const selectionRequest = selectionRequestRef.current;
@@ -400,6 +509,8 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
     setExtractionSource(null);
     setExtractionConflicts([]);
     setExtractionWarnings([]);
+    setDraftPrompts((prev) => ({ ...prev, __new__: "" }));
+    setDraftShipmentDates((prev) => ({ ...prev, __new__: "" }));
   }, []);
 
   const value = useMemo<ShipmentContextValue>(
@@ -417,6 +528,12 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       userRole,
       backendHealth,
       shipmentSyncError,
+      draftPrompts,
+      draftShipmentDates,
+      setPromptDraft,
+      setShipmentDateDraft,
+      clearPromptDraft,
+      removeActiveShipmentDocument,
       authUser,
       authLoading,
       login,
@@ -448,6 +565,12 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
       userRole,
       backendHealth,
       shipmentSyncError,
+      draftPrompts,
+      draftShipmentDates,
+      setPromptDraft,
+      setShipmentDateDraft,
+      clearPromptDraft,
+      removeActiveShipmentDocument,
       authUser,
       authLoading,
       login,
@@ -466,7 +589,7 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (!authUser) return;
+    if (!authUser || !hydrated) return;
     setShipmentSyncError(null);
     void refreshOwnedShipments().catch((error: unknown) => {
       setShipmentSyncError(
@@ -475,7 +598,7 @@ export function ShipmentProvider({ children }: { children: React.ReactNode }) {
           : "Could not refresh saved shipments from the backend."
       );
     });
-  }, [authUser, refreshOwnedShipments]);
+  }, [authUser, hydrated, refreshOwnedShipments]);
 
   return (
     <ShipmentContext.Provider value={value}>

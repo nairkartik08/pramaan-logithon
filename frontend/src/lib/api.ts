@@ -195,6 +195,9 @@ export const api = {
     shipmentDate?: string;
     commercialInvoice?: File;
     packingList?: File;
+    buyerPo?: File;
+    certificateOfOrigin?: File;
+    supplierInvoice?: File;
     file?: File;
   }): Promise<IntakeResponse> {
     const formData = new FormData();
@@ -209,6 +212,15 @@ export const api = {
     }
     if (params.packingList) {
       formData.append("packing_list", params.packingList);
+    }
+    if (params.buyerPo) {
+      formData.append("buyer_po", params.buyerPo);
+    }
+    if (params.certificateOfOrigin) {
+      formData.append("certificate_of_origin", params.certificateOfOrigin);
+    }
+    if (params.supplierInvoice) {
+      formData.append("supplier_invoice", params.supplierInvoice);
     }
     if (params.file) {
       formData.append("file", params.file);
@@ -232,6 +244,9 @@ export const api = {
       prompt?: string;
       commercialInvoice?: File;
       packingList?: File;
+      buyerPo?: File;
+      certificateOfOrigin?: File;
+      supplierInvoice?: File;
     }
   ): Promise<ShipmentRecordResponse> {
     const formData = new FormData();
@@ -242,12 +257,34 @@ export const api = {
     if (params.packingList) {
       formData.append("packing_list", params.packingList);
     }
+    if (params.buyerPo) {
+      formData.append("buyer_po", params.buyerPo);
+    }
+    if (params.certificateOfOrigin) {
+      formData.append("certificate_of_origin", params.certificateOfOrigin);
+    }
+    if (params.supplierInvoice) {
+      formData.append("supplier_invoice", params.supplierInvoice);
+    }
     return requestJson<ShipmentRecordResponse>(
       `/api/v1/intake/${encodeURIComponent(shipmentId)}/documents`,
       {
         method: "POST",
         headers: requiredAuthHeaders(),
         body: formData,
+      }
+    );
+  },
+
+  removeShipmentDocument(
+    shipmentId: string,
+    documentId: string
+  ): Promise<ShipmentRecordResponse> {
+    return requestJson<ShipmentRecordResponse>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}/documents/${encodeURIComponent(documentId)}`,
+      {
+        method: "DELETE",
+        headers: requiredAuthHeaders(),
       }
     );
   },
@@ -371,7 +408,7 @@ export const api = {
   evaluateBenefits(shipmentId: string): Promise<BenefitIQResult> {
     return requestJson<BenefitIQResult>(
       `/api/v1/benefitiq/evaluate/${encodeURIComponent(shipmentId)}`,
-      { method: "POST" }
+      { method: "POST", headers: requiredAuthHeaders() }
     );
   },
 

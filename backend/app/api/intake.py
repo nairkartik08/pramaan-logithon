@@ -15,6 +15,7 @@ from app.services.intake_hs import (
     get_owned_shipment,
     list_owned_shipments,
     parse_intake,
+    remove_owned_shipment_document,
     update_owned_shipment,
 )
 
@@ -37,6 +38,22 @@ async def _read_upload(upload: Optional[UploadFile]) -> Optional[bytes]:
     return b"".join(chunks)
 
 
+async def _collect_extra_documents(
+    buyer_po: Optional[UploadFile],
+    certificate_of_origin: Optional[UploadFile],
+    supplier_invoice: Optional[UploadFile],
+):
+    extra = []
+    for doc_type, upload in (
+        ("buyer_po", buyer_po),
+        ("certificate_of_origin", certificate_of_origin),
+        ("supplier_invoice", supplier_invoice),
+    ):
+        if upload is not None:
+            extra.append((doc_type, upload.filename, await _read_upload(upload)))
+    return extra
+
+
 @router.post("/parse", response_model=IntakeResponse)
 async def parse_intake_endpoint(
     prompt: Optional[str] = Form(default=None),
@@ -44,9 +61,15 @@ async def parse_intake_endpoint(
     file: Optional[UploadFile] = File(default=None),
     commercial_invoice: Optional[UploadFile] = File(default=None),
     packing_list: Optional[UploadFile] = File(default=None),
+    buyer_po: Optional[UploadFile] = File(default=None),
+    certificate_of_origin: Optional[UploadFile] = File(default=None),
+    supplier_invoice: Optional[UploadFile] = File(default=None),
     user: Optional[AuthUser] = Depends(get_optional_current_user),
 ):
     try:
+        extra_documents = await _collect_extra_documents(
+            buyer_po, certificate_of_origin, supplier_invoice
+        )
         return parse_intake(
             prompt_text=prompt,
             selected_date=shipment_date,
@@ -62,6 +85,7 @@ async def parse_intake_endpoint(
             packing_list_filename=(
                 packing_list.filename if packing_list else None
             ),
+            extra_documents=extra_documents,
             owner_user_id=user.id if user else None,
         )
     except ValueError as exc:
@@ -74,9 +98,15 @@ async def add_shipment_documents_endpoint(
     prompt: Optional[str] = Form(default=None),
     commercial_invoice: Optional[UploadFile] = File(default=None),
     packing_list: Optional[UploadFile] = File(default=None),
+    buyer_po: Optional[UploadFile] = File(default=None),
+    certificate_of_origin: Optional[UploadFile] = File(default=None),
+    supplier_invoice: Optional[UploadFile] = File(default=None),
     user: AuthUser = Depends(get_current_user),
 ):
     try:
+        extra_documents = await _collect_extra_documents(
+            buyer_po, certificate_of_origin, supplier_invoice
+        )
         return add_documents_to_owned_shipment(
             shipment_id,
             owner_user_id=user.id,
@@ -94,11 +124,34 @@ async def add_shipment_documents_endpoint(
             packing_list_filename=(
                 packing_list.filename if packing_list else None
             ),
+            extra_documents=extra_documents,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/{shipment_id}/documents/{document_id}",
+    response_model=ShipmentRecordResponse,
+)
+def remove_shipment_document_endpoint(
+    shipment_id: str,
+    document_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
+    try:
+        return remove_owned_shipment_document(
+            shipment_id,
+            document_id,
+            owner_user_id=user.id,
+            actor=user.username,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/shipments", response_model=List[ShipmentRecordResponse])

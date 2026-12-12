@@ -7,7 +7,7 @@ import time
 import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, Field
 
@@ -1142,37 +1142,54 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     return _read_pdf(file_bytes, "PDF")[0]
 
 
+_DOC_TYPE_LABELS: Dict[str, str] = {
+    "commercial_invoice": "Commercial Invoice",
+    "packing_list": "Packing List",
+    "buyer_po": "Buyer Purchase Order",
+    "certificate_of_origin": "Certificate of Origin",
+    "supplier_invoice": "Supplier Invoice",
+}
+
+
 def _extract_uploaded_documents(
     invoice_file_bytes: Optional[bytes],
     invoice_filename: Optional[str],
     packing_list_file_bytes: Optional[bytes],
     packing_list_filename: Optional[str],
+    extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
 ) -> Tuple[List[Tuple[str, str, bytes, str, Dict[str, Any], str]], List[str]]:
     documents: List[Tuple[str, str, bytes, str, Dict[str, Any], str]] = []
     warnings: List[str] = []
-    for doc_type, original_filename, content in (
+    candidates: List[Tuple[str, Optional[str], Optional[bytes]]] = [
         ("commercial_invoice", invoice_filename, invoice_file_bytes),
         ("packing_list", packing_list_filename, packing_list_file_bytes),
-    ):
+    ]
+    if extra_documents:
+        candidates.extend(extra_documents)
+
+    for doc_type, original_filename, content in candidates:
         if content is None:
             continue
-        source_label = (
-            "Commercial Invoice"
-            if doc_type == "commercial_invoice"
-            else "Packing List"
+        source_label = _DOC_TYPE_LABELS.get(
+            doc_type, doc_type.replace("_", " ").title()
         )
         display_name = original_filename or f"{doc_type}.pdf"
         source = f"{source_label} ({display_name})"
         extracted_text, warning = _read_pdf(content, source_label)
         if warning:
             warnings.append(warning)
+        doc_fields = (
+            _extract_fields(extracted_text, doc_type)
+            if doc_type in {"commercial_invoice", "packing_list"}
+            else {}
+        )
         documents.append(
             (
                 doc_type,
                 display_name,
                 content,
                 extracted_text,
-                _extract_fields(extracted_text, doc_type),
+                doc_fields,
                 source,
             )
         )
@@ -1278,6 +1295,91 @@ def _shipment_record_response(twin: ShipmentTwin) -> ShipmentRecordResponse:
     )
 
 
+def _hydrate_twin_documents(conn, twin: ShipmentTwin) -> ShipmentTwin:
+    """Ensure twin.source_documents carries authoritative document_id/metadata from SQLite."""
+    rows = conn.execute(
+        """
+        SELECT id, doc_type, original_filename, mime_type, file_size, sha256_hash,
+               extraction_status, extracted_json, uploaded_at
+        FROM shipment_documents
+        WHERE shipment_id = ?
+        ORDER BY uploaded_at ASC, id ASC
+        """,
+        (twin.shipment_id,),
+    ).fetchall()
+    if not rows:
+        if twin.source_documents:
+            return twin.model_copy(update={"source_documents": []})
+        return twin
+
+    by_id = {row["id"]: row for row in rows}
+    by_sig = {
+        (row["doc_type"], row["original_filename"], row["uploaded_at"]): row
+        for row in rows
+    }
+    hydrated: List[ShipmentDocumentSource] = []
+    matched_ids = set()
+    for doc in twin.source_documents:
+        row = (
+            by_id.get(doc.document_id)
+            if doc.document_id
+            else by_sig.get((doc.doc_type, doc.original_filename, doc.uploaded_at))
+        )
+        if not row:
+            continue
+        matched_ids.add(row["id"])
+        needs_patch = (
+            doc.document_id != row["id"]
+            or doc.mime_type != (row["mime_type"] or "application/pdf")
+            or doc.file_size != row["file_size"]
+            or doc.sha256_hash != row["sha256_hash"]
+            or doc.extraction_status != (row["extraction_status"] or "extracted")
+        )
+        if needs_patch:
+            hydrated.append(
+                doc.model_copy(
+                    update={
+                        "document_id": row["id"],
+                        "mime_type": row["mime_type"] or "application/pdf",
+                        "file_size": row["file_size"],
+                        "sha256_hash": row["sha256_hash"],
+                        "extraction_status": row["extraction_status"] or "extracted",
+                    }
+                )
+            )
+        else:
+            hydrated.append(doc)
+
+    for row in rows:
+        if row["id"] in matched_ids:
+            continue
+        extracted_fields: Dict[str, Any] = {}
+        if row["extracted_json"]:
+            try:
+                payload = json.loads(row["extracted_json"])
+                if isinstance(payload, dict) and isinstance(payload.get("fields"), dict):
+                    extracted_fields = payload["fields"]
+            except ValueError:
+                extracted_fields = {}
+        hydrated.append(
+            ShipmentDocumentSource(
+                document_id=row["id"],
+                doc_type=row["doc_type"],
+                original_filename=row["original_filename"],
+                mime_type=row["mime_type"] or "application/pdf",
+                file_size=row["file_size"],
+                sha256_hash=row["sha256_hash"],
+                extraction_status=row["extraction_status"] or "extracted",
+                uploaded_at=row["uploaded_at"],
+                extracted_fields=extracted_fields,
+            )
+        )
+
+    if hydrated == twin.source_documents:
+        return twin
+    return twin.model_copy(update={"source_documents": hydrated})
+
+
 def list_owned_shipments(
     owner_user_id: str, db_path: Optional[Path] = None
 ) -> List[ShipmentRecordResponse]:
@@ -1292,7 +1394,11 @@ def list_owned_shipments(
             (owner_user_id,),
         ).fetchall()
         return [
-            _shipment_record_response(ShipmentTwin.model_validate_json(row["twin_json"]))
+            _shipment_record_response(
+                _hydrate_twin_documents(
+                    conn, ShipmentTwin.model_validate_json(row["twin_json"])
+                )
+            )
             for row in rows
         ]
     finally:
@@ -1314,7 +1420,9 @@ def get_owned_shipment(
         if not row:
             raise KeyError(f"Shipment {shipment_id} not found.")
         return _shipment_record_response(
-            ShipmentTwin.model_validate_json(row["twin_json"])
+            _hydrate_twin_documents(
+                conn, ShipmentTwin.model_validate_json(row["twin_json"])
+            )
         )
     finally:
         conn.close()
@@ -1506,6 +1614,7 @@ def add_documents_to_owned_shipment(
     invoice_filename: Optional[str] = None,
     packing_list_file_bytes: Optional[bytes] = None,
     packing_list_filename: Optional[str] = None,
+    extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
     prompt_text: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> ShipmentRecordResponse:
@@ -1514,10 +1623,36 @@ def add_documents_to_owned_shipment(
         invoice_filename,
         packing_list_file_bytes,
         packing_list_filename,
+        extra_documents=extra_documents,
     )
-    manual_fields = _extract_fields((prompt_text or "").strip(), "manual")
-    if not documents and not manual_fields:
-        raise ValueError("Attach a readable invoice or packing-list PDF to continue.")
+    prompt = (prompt_text or "").strip()
+    if len(prompt) > MAX_INTAKE_TEXT_CHARS:
+        raise ValueError(f"Shipment description exceeds {MAX_INTAKE_TEXT_CHARS} characters.")
+    if prompt:
+        classification = classify_shipment_input(prompt)
+        if classification.classification == "INVALID_INPUT":
+            raise ValueError(classification.reason)
+        if classification.classification == "AMBIGUOUS_SHIPMENT":
+            raise ValueError(
+                f"Shipment details need correction: {classification.reason} "
+                f"Fields: {', '.join(classification.ambiguous_fields)}"
+            )
+    if prompt and _uses_multilingual_pipeline(prompt):
+        ml_res = extract_multilingual_shipment(prompt, "manual")
+        manual_fields = ml_res.fields
+        for w in ml_res.warnings:
+            if w not in warnings:
+                warnings.append(w)
+    else:
+        manual_fields = _extract_fields(prompt, "manual")
+        if prompt:
+            manual_fields.setdefault("input_language", "en")
+            manual_fields.setdefault("original_input_text", prompt)
+
+    if not documents and not manual_fields and not prompt:
+        raise ValueError(
+            "Attach a readable PDF document or update the shipment description to continue."
+        )
 
     invoice_document = next(
         (item for item in documents if item[0] == "commercial_invoice"), None
@@ -1552,8 +1687,17 @@ def add_documents_to_owned_shipment(
         if row["status"] == "approved":
             raise ValueError("Approved shipments cannot be changed.")
 
-        twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        twin = _hydrate_twin_documents(
+            conn, ShipmentTwin.model_validate_json(row["twin_json"])
+        )
+        prompt_updated = bool(
+            prompt and prompt != (twin.original_input_text or twin.product_description or "").strip()
+        )
         merged_updates: Dict[str, Any] = {}
+        if prompt:
+            merged_updates["original_input_text"] = prompt
+            if manual_fields.get("input_language"):
+                merged_updates["input_language"] = manual_fields["input_language"]
         field_sources = dict(twin.field_sources)
         conflicts = list(twin.extraction_conflicts)
         for conflict in new_conflicts:
@@ -1567,6 +1711,8 @@ def add_documents_to_owned_shipment(
             if field in {
                 "origin_country_inferred",
                 "origin_country_verified",
+                "original_input_text",
+                "input_language",
             } or incoming_value is None:
                 continue
             if field not in ShipmentTwin.model_fields:
@@ -1600,6 +1746,16 @@ def add_documents_to_owned_shipment(
                     merged_updates["origin_country_inferred"] = False
                     merged_updates["origin_country_verified"] = True
                     field_sources[field] = incoming_source
+                continue
+            if (
+                prompt_updated
+                and incoming_source in {"Manual description", "User prompt"}
+                and field_sources.get(field) in {None, "Manual description", "User prompt", "Existing shipment"}
+                and not invoice_fields.get(field)
+                and not packing_fields.get(field)
+            ):
+                merged_updates[field] = incoming_value
+                field_sources[field] = incoming_source
                 continue
 
             old_source = field_sources.get(
@@ -1667,6 +1823,7 @@ def add_documents_to_owned_shipment(
         all_warnings.extend(warning for warning in warnings if warning not in all_warnings)
         source_documents = list(twin.source_documents)
         now = _now_iso()
+        seen_hashes: set[str] = set()
         for (
             doc_type,
             original_filename,
@@ -1676,6 +1833,11 @@ def add_documents_to_owned_shipment(
             _source,
         ) in documents:
             sha256 = hashlib.sha256(content).hexdigest()
+            if sha256 in seen_hashes:
+                raise ValueError(
+                    f"{original_filename} is duplicated in the selected upload batch."
+                )
+            seen_hashes.add(sha256)
             duplicate = conn.execute(
                 """
                 SELECT 1 FROM shipment_documents
@@ -1687,6 +1849,8 @@ def add_documents_to_owned_shipment(
                 raise ValueError(
                     f"{original_filename} is already attached to this shipment."
                 )
+            doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
+            extraction_status = "extracted" if extracted_text.strip() else "needs_review"
             safe_filename = original_filename.replace("\\", "/").split("/")[-1]
             safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", safe_filename) or "upload.pdf"
             stored_path = settings.UPLOADS_DIR / (
@@ -1698,16 +1862,20 @@ def add_documents_to_owned_shipment(
                 """
                 INSERT INTO shipment_documents (
                     id, shipment_id, doc_type, original_filename,
-                    stored_path, sha256_hash, extracted_json, uploaded_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    mime_type, file_size, stored_path, sha256_hash,
+                    extraction_status, extracted_json, uploaded_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    f"DOC-{uuid.uuid4().hex[:8].upper()}",
+                    doc_id,
                     shipment_id,
                     doc_type,
                     original_filename,
+                    "application/pdf",
+                    len(content),
                     str(stored_path),
                     sha256,
+                    extraction_status,
                     json.dumps(
                         {
                             "text_length": len(extracted_text),
@@ -1715,12 +1883,18 @@ def add_documents_to_owned_shipment(
                         }
                     ),
                     now,
+                    now,
                 ),
             )
             source_documents.append(
                 ShipmentDocumentSource(
+                    document_id=doc_id,
                     doc_type=doc_type,
                     original_filename=original_filename,
+                    mime_type="application/pdf",
+                    file_size=len(content),
+                    sha256_hash=sha256,
+                    extraction_status=extraction_status,
                     uploaded_at=now,
                     extracted_fields=extracted_fields,
                 )
@@ -1809,6 +1983,142 @@ def add_documents_to_owned_shipment(
                 if written_path.exists():
                     written_path.unlink()
         conn.close()
+
+
+def remove_owned_shipment_document(
+    shipment_id: str,
+    document_id: str,
+    owner_user_id: str,
+    actor: str,
+    db_path: Optional[Path] = None,
+) -> ShipmentRecordResponse:
+    """Detach and delete an uploaded document from an owned draft shipment."""
+    conn = get_connection(db_path)
+    path_to_delete: Optional[Path] = None
+    committed = False
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """
+            SELECT twin_json, status FROM shipments
+            WHERE id = ? AND owner_user_id = ?
+            """,
+            (shipment_id, owner_user_id),
+        ).fetchone()
+        if not row:
+            raise KeyError(f"Shipment {shipment_id} not found.")
+        if row["status"] == "approved":
+            raise ValueError("Approved shipments cannot be changed.")
+
+        doc_row = conn.execute(
+            """
+            SELECT id, doc_type, original_filename, stored_path, uploaded_at
+            FROM shipment_documents
+            WHERE id = ? AND shipment_id = ?
+            """,
+            (document_id, shipment_id),
+        ).fetchone()
+        if not doc_row:
+            raise KeyError(f"Document {document_id} not found on shipment {shipment_id}.")
+
+        twin = _hydrate_twin_documents(
+            conn, ShipmentTwin.model_validate_json(row["twin_json"])
+        )
+        remaining_docs = [
+            doc
+            for doc in twin.source_documents
+            if doc.document_id != document_id
+            and not (
+                doc.doc_type == doc_row["doc_type"]
+                and doc.original_filename == doc_row["original_filename"]
+                and doc.uploaded_at == doc_row["uploaded_at"]
+            )
+        ]
+
+        removed_label = _DOC_TYPE_LABELS.get(
+            doc_row["doc_type"], doc_row["doc_type"].replace("_", " ").title()
+        )
+        removed_source_name = f"{removed_label} ({doc_row['original_filename']})"
+        remaining_conflicts = [
+            conflict
+            for conflict in twin.extraction_conflicts
+            if conflict.source_a != removed_source_name
+            and conflict.source_b != removed_source_name
+        ]
+        next_status = "draft" if twin.status == "reconciled" else twin.status
+        updated_twin = twin.model_copy(
+            update={
+                "source_documents": remaining_docs,
+                "extraction_conflicts": remaining_conflicts,
+                "status": next_status,
+            }
+        )
+
+        other_refs = conn.execute(
+            """
+            SELECT 1 FROM shipment_documents
+            WHERE stored_path = ? AND id != ?
+            """,
+            (doc_row["stored_path"], document_id),
+        ).fetchone()
+        conn.execute(
+            "DELETE FROM shipment_documents WHERE id = ? AND shipment_id = ?",
+            (document_id, shipment_id),
+        )
+        now = _now_iso()
+        conn.execute(
+            """
+            UPDATE shipments SET status = ?, twin_json = ?, updated_at = ?
+            WHERE id = ? AND owner_user_id = ?
+            """,
+            (
+                updated_twin.status,
+                updated_twin.model_dump_json(),
+                now,
+                shipment_id,
+                owner_user_id,
+            ),
+        )
+        conn.execute(
+            """
+            UPDATE assessments SET approval_status = 'stale'
+            WHERE shipment_id = ? AND approval_status = 'pending'
+            """,
+            (shipment_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                shipment_id,
+                actor,
+                "SHIPMENT_DOCUMENT_REMOVED",
+                json.dumps(
+                    {
+                        "document_id": document_id,
+                        "doc_type": doc_row["doc_type"],
+                        "original_filename": doc_row["original_filename"],
+                    }
+                ),
+                now,
+            ),
+        )
+        conn.commit()
+        committed = True
+        if not other_refs and doc_row["stored_path"]:
+            path_to_delete = Path(doc_row["stored_path"])
+        return _shipment_record_response(updated_twin)
+    finally:
+        if not committed:
+            conn.rollback()
+        conn.close()
+        if committed and path_to_delete and path_to_delete.exists():
+            try:
+                path_to_delete.unlink()
+            except OSError:
+                pass
 
 
 def confirm_owned_origin_country(
@@ -1905,6 +2215,7 @@ def parse_intake(
     invoice_filename: Optional[str] = None,
     packing_list_file_bytes: Optional[bytes] = None,
     packing_list_filename: Optional[str] = None,
+    extra_documents: Optional[Sequence[Tuple[str, Optional[str], Optional[bytes]]]] = None,
     owner_user_id: Optional[str] = None,
 ) -> IntakeResponse:
     """Parse manual and document sources, report disagreements, then persist one shipment."""
@@ -1917,6 +2228,7 @@ def parse_intake(
         invoice_filename,
         packing_list_file_bytes,
         packing_list_filename,
+        extra_documents=extra_documents,
     )
 
     prompt = (prompt_text or "").strip()
@@ -2069,6 +2381,40 @@ def parse_intake(
     fob_currency = fields.get("fob_currency")
     fob_value_inr = fob_value if fob_currency == "INR" else 0.0
     now = _now_iso()
+
+    prepared_docs: List[
+        Tuple[str, str, str, bytes, str, str, Dict[str, Any], str]
+    ] = []
+    seen_hashes: set[str] = set()
+    for (
+        doc_type,
+        original_filename,
+        content,
+        extracted_text,
+        extracted_fields,
+        _source,
+    ) in documents:
+        sha256 = hashlib.sha256(content).hexdigest()
+        if sha256 in seen_hashes:
+            raise ValueError(
+                f"{original_filename} is duplicated in the selected upload batch."
+            )
+        seen_hashes.add(sha256)
+        doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
+        extraction_status = "extracted" if extracted_text.strip() else "needs_review"
+        prepared_docs.append(
+            (
+                doc_id,
+                doc_type,
+                original_filename,
+                content,
+                sha256,
+                extracted_text,
+                extracted_fields,
+                extraction_status,
+            )
+        )
+
     twin = ShipmentTwin(
         shipment_id=shipment_id,
         exporter_name=fields.get("exporter_name") or "",
@@ -2114,24 +2460,34 @@ def parse_intake(
         extraction_warnings=warnings,
         source_documents=[
             ShipmentDocumentSource(
+                document_id=doc_id,
                 doc_type=doc_type,
                 original_filename=original_filename,
+                mime_type="application/pdf",
+                file_size=len(content),
+                sha256_hash=sha256,
+                extraction_status=extraction_status,
                 uploaded_at=now,
                 extracted_fields=extracted_fields,
             )
             for (
+                doc_id,
                 doc_type,
                 original_filename,
-                _content,
+                content,
+                sha256,
                 _extracted_text,
                 extracted_fields,
-                _source,
-            ) in documents
+                extraction_status,
+            ) in prepared_docs
         ],
     )
 
     conn = get_connection(db_path)
+    written_paths: List[Path] = []
+    committed = False
     try:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute(
             """
             INSERT INTO shipments (
@@ -2172,33 +2528,40 @@ def parse_intake(
         )
 
         for (
+            doc_id,
             doc_type,
             original_filename,
             content,
+            sha256,
             extracted_text,
             extracted_fields,
-            _source,
-        ) in documents:
-            doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
-            sha256 = hashlib.sha256(content).hexdigest()
+            extraction_status,
+        ) in prepared_docs:
             safe_filename = original_filename.replace("\\", "/").split("/")[-1]
             safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", safe_filename) or "upload.pdf"
-            stored_path = settings.UPLOADS_DIR / f"{shipment_id}_{doc_type}_{safe_filename}"
+            stored_path = settings.UPLOADS_DIR / (
+                f"{shipment_id}_{doc_type}_{doc_id}_{safe_filename}"
+            )
+            written_paths.append(stored_path)
             stored_path.write_bytes(content)
             conn.execute(
                 """
                 INSERT INTO shipment_documents (
                     id, shipment_id, doc_type, original_filename,
-                    stored_path, sha256_hash, extracted_json, uploaded_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    mime_type, file_size, stored_path, sha256_hash,
+                    extraction_status, extracted_json, uploaded_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     doc_id,
                     shipment_id,
                     doc_type,
                     original_filename,
+                    "application/pdf",
+                    len(content),
                     str(stored_path),
                     sha256,
+                    extraction_status,
                     json.dumps(
                         {
                             "text_length": len(extracted_text),
@@ -2206,11 +2569,18 @@ def parse_intake(
                         }
                     ),
                     now,
+                    now,
                 ),
             )
 
         conn.commit()
+        committed = True
     finally:
+        if not committed:
+            conn.rollback()
+            for written_path in written_paths:
+                if written_path.exists():
+                    written_path.unlink()
         conn.close()
 
     missing, questions = detect_missing_slots(twin)

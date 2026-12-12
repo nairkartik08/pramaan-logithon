@@ -156,8 +156,18 @@ export interface ShipmentTwin {
 }
 
 export interface ShipmentDocumentSource {
-  doc_type: "commercial_invoice" | "packing_list";
+  document_id?: string | null;
+  doc_type:
+    | "commercial_invoice"
+    | "packing_list"
+    | "buyer_po"
+    | "certificate_of_origin"
+    | "supplier_invoice";
   original_filename: string;
+  mime_type?: string | null;
+  file_size?: number | null;
+  sha256_hash?: string | null;
+  extraction_status?: string;
   uploaded_at: string;
   extracted_fields: Record<string, unknown>;
 }

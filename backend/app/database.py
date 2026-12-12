@@ -77,10 +77,14 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 shipment_id TEXT NOT NULL,
                 doc_type TEXT NOT NULL,
                 original_filename TEXT NOT NULL,
+                mime_type TEXT,
+                file_size INTEGER NOT NULL DEFAULT 0,
                 stored_path TEXT NOT NULL,
                 sha256_hash TEXT NOT NULL,
+                extraction_status TEXT NOT NULL DEFAULT 'extracted',
                 extracted_json TEXT,
                 uploaded_at TEXT NOT NULL,
+                updated_at TEXT,
                 FOREIGN KEY (shipment_id) REFERENCES shipments(id) ON DELETE CASCADE
             );
 
@@ -202,6 +206,20 @@ def init_db(db_path: Optional[Path] = None) -> None:
         ):
             if column not in shipment_columns:
                 conn.execute(f"ALTER TABLE shipments ADD COLUMN {column} {column_type}")
+        doc_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(shipment_documents)").fetchall()
+        }
+        for column, column_type in (
+            ("mime_type", "TEXT"),
+            ("file_size", "INTEGER NOT NULL DEFAULT 0"),
+            ("extraction_status", "TEXT NOT NULL DEFAULT 'extracted'"),
+            ("updated_at", "TEXT"),
+        ):
+            if column not in doc_columns:
+                conn.execute(
+                    f"ALTER TABLE shipment_documents ADD COLUMN {column} {column_type}"
+                )
         shipment_info = conn.execute("PRAGMA table_info(shipments)").fetchall()
         if any(row["name"] == "shipment_date" and row["notnull"] for row in shipment_info):
             # SQLite cannot drop NOT NULL in place. Rebuild this table while

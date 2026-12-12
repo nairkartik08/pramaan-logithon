@@ -1,12 +1,14 @@
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.auth import AuthUser, get_current_user
 from app.database import get_connection
 from app.schemas import BenefitIQResult, ShipmentTwin
 from app.services.benefit_iq import evaluate_benefits, run_what_if
+from app.services.intake_hs import authorize_shipment_access
 
 router = APIRouter()
 
@@ -37,7 +39,14 @@ def whatif_endpoint(req: WhatIfRequest):
 
 
 @router.post("/evaluate/{shipment_id}", response_model=BenefitIQResult)
-def evaluate_shipment_endpoint(shipment_id: str):
+def evaluate_shipment_endpoint(
+    shipment_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
+    try:
+        authorize_shipment_access(shipment_id, user.id, user.role)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     conn = get_connection()
     try:
         row = conn.execute(

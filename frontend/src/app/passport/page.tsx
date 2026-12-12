@@ -34,7 +34,14 @@ export default function PassportPage() {
   const [passportState, setPassportState] = useState<{
     passport: PassportResponse;
     auditLog: PassportAuditEntry[];
-  }>(() => {
+  } | null>(() => {
+    if (
+      activeShipment &&
+      !activeShipment.shipment_id.startsWith("SHP-PASSPORT-") &&
+      !activeShipment.shipment_id.startsWith("PREVIEW-")
+    ) {
+      return null;
+    }
     if (activeShipment) {
       const assembled = mockAssemblePassport(activeShipment);
       return {
@@ -93,6 +100,7 @@ export default function PassportPage() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setPassportState(null);
         setPassportError(
           error instanceof ApiError
             ? `API ${error.status}: ${error.detail}`
@@ -141,6 +149,7 @@ export default function PassportPage() {
       setPassportState({ passport, auditLog: passport.audit_log ?? [] });
       setLoadedBackendAssessment(true);
     } catch (error) {
+      setPassportState(null);
       setLoadedBackendAssessment(false);
       setPassportError(
         error instanceof ApiError
@@ -187,13 +196,22 @@ export default function PassportPage() {
       return;
     }
 
+    if (selectedPresetId === "active-twin" && isPersistedActiveShipment) {
+      throw new Error(
+        "Persisted shipments require backend verification before approval."
+      );
+    }
+    if (!passportState) {
+      throw new Error("No assessment loaded.");
+    }
+
     const { passport: updated, auditEntry } = mockApprovePassport(
       passportState.passport,
       req
     );
     setPassportState((prev) => ({
       passport: updated,
-      auditLog: [auditEntry, ...prev.auditLog],
+      auditLog: [auditEntry, ...(prev?.auditLog ?? [])],
     }));
   }
 
@@ -280,9 +298,10 @@ export default function PassportPage() {
         </p>
       )}
 
-      {selectedPresetId !== "active-twin" ||
-      !isPersistedActiveShipment ||
-      loadedBackendAssessment ? (
+      {passportState &&
+      (selectedPresetId !== "active-twin" ||
+        !isPersistedActiveShipment ||
+        loadedBackendAssessment) ? (
         <>
           <PassportSummaryCards passport={passportState.passport} />
           <ApprovalGatePanel

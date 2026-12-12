@@ -67,14 +67,17 @@ export default function DocumentDnaPage() {
   );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
+  const [isPresetMode, setIsPresetMode] = useState<boolean>(() => !activeShipment);
+  const [checkTrigger, setCheckTrigger] = useState(0);
 
   useEffect(() => {
     if (!activeShipment) return;
     const pair = buildDocPairFromShipment(activeShipment);
+    setIsPresetMode(false);
     setInvoice(pair.invoice);
     setPackingList(pair.packingList);
     setReconciliation(null);
-  }, [activeShipment?.shipment_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeShipment?.shipment_id, activeShipment?.source_documents?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeInvoice = reconciliation ? reconciliation.draft_invoice : invoice;
   const activePackingList = reconciliation
@@ -119,11 +122,19 @@ export default function DocumentDnaPage() {
         if (cancelled) return;
         setLiveCheckResult(null);
         setLiveHoldRisk(null);
-        setSyncError(
-          err instanceof ApiError
-            ? `Live check unavailable (${err.status}): showing local preview.`
-            : "Live server unreachable: showing local preview."
-        );
+        if (isPresetMode || !activeShipment) {
+          setSyncError(
+            err instanceof ApiError
+              ? `Live check unavailable (${err.status}): showing local preset preview.`
+              : "Live server unreachable: showing local preset preview."
+          );
+        } else {
+          setSyncError(
+            err instanceof ApiError
+              ? `Document check failed (${err.status}): ${err.detail}`
+              : "Live document check server is unreachable. Retry to run verification."
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setIsChecking(false);
@@ -132,17 +143,23 @@ export default function DocumentDnaPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeInvoice, activePackingList]);
+  }, [activeInvoice, activePackingList, checkTrigger, isPresetMode, activeShipment]);
 
-  const checkResult = useMemo(
-    () => liveCheckResult ?? mockRun8Checks(activeInvoice, activePackingList),
-    [liveCheckResult, activeInvoice, activePackingList]
-  );
+  const checkResult = useMemo(() => {
+    if (liveCheckResult) return liveCheckResult;
+    if (isPresetMode || !activeShipment) {
+      return mockRun8Checks(activeInvoice, activePackingList);
+    }
+    return null;
+  }, [liveCheckResult, isPresetMode, activeShipment, activeInvoice, activePackingList]);
 
-  const holdRisk = useMemo(
-    () => liveHoldRisk ?? mockPredictHoldRisk(activeInvoice, activePackingList),
-    [liveHoldRisk, activeInvoice, activePackingList]
-  );
+  const holdRisk = useMemo(() => {
+    if (liveHoldRisk) return liveHoldRisk;
+    if (isPresetMode || !activeShipment) {
+      return mockPredictHoldRisk(activeInvoice, activePackingList);
+    }
+    return null;
+  }, [liveHoldRisk, isPresetMode, activeShipment, activeInvoice, activePackingList]);
 
   async function handleApplyFixes() {
     const fixes = {
@@ -160,10 +177,18 @@ export default function DocumentDnaPage() {
       const res = await api.reconcileDocuments(invoice, packingList, fixes);
       setReconciliation(res);
       setLiveCheckResult(toExtendedResult(res.after));
-    } catch {
-      const fallback = mockReconcileDocuments(invoice, packingList, fixes);
-      setReconciliation(fallback);
-      setSyncError("Live server unreachable: draft fixes applied locally.");
+    } catch (err) {
+      if (isPresetMode || !activeShipment) {
+        const fallback = mockReconcileDocuments(invoice, packingList, fixes);
+        setReconciliation(fallback);
+        setSyncError("Live server unreachable: preset fixes applied locally.");
+      } else {
+        setSyncError(
+          err instanceof ApiError
+            ? `Reconciliation failed (${err.status}): ${err.detail}`
+            : "Live server unreachable: document reconciliation could not be saved."
+        );
+      }
     }
   }
 
@@ -220,6 +245,7 @@ export default function DocumentDnaPage() {
               size="sm"
               variant="outline"
               onClick={() => {
+                setIsPresetMode(true);
                 setInvoice({ ...preset.invoice });
                 setPackingList({ ...preset.packingList });
                 setReconciliation(null);
@@ -232,8 +258,21 @@ export default function DocumentDnaPage() {
       </Card>
 
       {syncError && (
-        <div className="rounded-lg border border-amber-500/30 bg-[#091020] px-4 py-2.5 text-xs text-amber-200">
-          {syncError}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-[#091020] px-4 py-2.5 text-xs text-amber-200"
+        >
+          <span>{syncError}</span>
+          {!isPresetMode && activeShipment && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setCheckTrigger((n) => n + 1)}
+            >
+              Retry Live Check
+            </Button>
+          )}
         </div>
       )}
 
@@ -243,33 +282,45 @@ export default function DocumentDnaPage() {
         </div>
       )}
 
-      <ReadinessGauge
-        result={checkResult}
-        reconciled={Boolean(reconciliation)}
-        onApplyFixes={handleApplyFixes}
-        onResetDraft={handleResetDraft}
-      />
-
-      <ReconciliationPreview
-        reconciliation={reconciliation}
-        originalPackingList={packingList}
-      />
-
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-7">
-          <DocumentComparisonTable
-            invoice={activeInvoice}
-            packingList={activePackingList}
-            checkResult={checkResult}
-            isDraft={Boolean(reconciliation)}
-            onUpdateInvoice={handleUpdateInvoice}
-            onUpdatePackingList={handleUpdatePackingList}
+      {checkResult && holdRisk ? (
+        <>
+          <ReadinessGauge
+            result={checkResult}
+            reconciled={Boolean(reconciliation)}
+            onApplyFixes={handleApplyFixes}
+            onResetDraft={handleResetDraft}
           />
-        </div>
-        <div className="xl:col-span-5">
-          <SHAPChart holdRisk={holdRisk} />
-        </div>
-      </div>
+
+          <ReconciliationPreview
+            reconciliation={reconciliation}
+            originalPackingList={packingList}
+          />
+
+          <div className="grid gap-6 xl:grid-cols-12">
+            <div className="xl:col-span-7">
+              <DocumentComparisonTable
+                invoice={activeInvoice}
+                packingList={activePackingList}
+                checkResult={checkResult}
+                isDraft={Boolean(reconciliation)}
+                onUpdateInvoice={handleUpdateInvoice}
+                onUpdatePackingList={handleUpdatePackingList}
+              />
+            </div>
+            <div className="xl:col-span-5">
+              <SHAPChart holdRisk={holdRisk} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-slate-400">
+            {isChecking
+              ? "Running deterministic Document DNA checks on the server..."
+              : "Live document verification could not be completed. Click Retry Live Check above."}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

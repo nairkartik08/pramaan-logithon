@@ -309,12 +309,20 @@ export function ShipmentSummary({
             <ul className="mt-2 space-y-1">
               {shipment.source_documents.map((document, index) => (
                 <li
-                  key={`${document.doc_type}-${document.original_filename}-${index}`}
+                  key={document.document_id ?? `${document.doc_type}-${document.original_filename}-${index}`}
                   className="text-xs text-slate-300"
                 >
                   {document.doc_type === "commercial_invoice"
                     ? "Commercial Invoice"
-                    : "Packing List"}{" "}
+                    : document.doc_type === "packing_list"
+                    ? "Packing List"
+                    : document.doc_type === "buyer_po"
+                    ? "Buyer Purchase Order"
+                    : document.doc_type === "certificate_of_origin"
+                    ? "Certificate of Origin"
+                    : document.doc_type === "supplier_invoice"
+                    ? "Supplier Invoice"
+                    : document.doc_type}{" "}
                   · {document.original_filename}
                 </li>
               ))}

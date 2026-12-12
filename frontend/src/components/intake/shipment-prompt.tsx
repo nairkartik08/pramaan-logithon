@@ -20,6 +20,7 @@ interface ShipmentPromptProps {
   onPromptChange: (value: string) => void;
   onDateChange: (value: string) => void;
   onParse: () => void;
+  onClear?: () => void;
   canSubmit: boolean;
   isParsing: boolean;
 }
@@ -31,6 +32,7 @@ export function ShipmentPrompt({
   onPromptChange,
   onDateChange,
   onParse,
+  onClear,
   canSubmit,
   isParsing,
 }: ShipmentPromptProps) {
@@ -42,6 +44,18 @@ export function ShipmentPrompt({
             <Terminal className="h-4 w-4 text-[#FF6B1A]" />
             <CardTitle>Describe Your Shipment</CardTitle>
           </div>
+          {onClear && prompt.trim().length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isParsing}
+              onClick={onClear}
+              className="h-7 px-2 text-xs text-slate-400 hover:text-slate-100"
+            >
+              Clear Text
+            </Button>
+          )}
         </div>
         <CardDescription>
           Describe your shipment in English, Hindi or Marathi. You can also mix
@@ -51,15 +65,21 @@ export function ShipmentPrompt({
 
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <label
-            htmlFor="intake-prompt"
-            className="block font-mono text-xs text-slate-400"
-          >
-            Shipment Description
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="intake-prompt"
+              className="block font-mono text-xs text-slate-400"
+            >
+              Shipment Description
+            </label>
+            <span className="font-mono text-[11px] tabular-nums text-slate-500">
+              {prompt.length} / 1000
+            </span>
+          </div>
           <textarea
             id="intake-prompt"
             rows={4}
+            maxLength={1000}
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder='e.g. "5,000 cotton knit T-shirts from Tirupur to Germany, FOB ₹50,00,000, LC, shipment date 2026-12-18"'
