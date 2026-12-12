@@ -166,7 +166,7 @@ class ShipmentUpdateRequest(BaseModel):
     iec_code: Optional[str] = None
     gst_route: Optional[Literal["LUT", "IGST"]] = None
     input_sourcing: Optional[Literal["Domestic", "Imported / AA", "Mixed"]] = None
-    product_description: Optional[str] = Field(default=None, max_length=400)
+    product_description: Optional[str] = Field(default=None, max_length=1000)
     classification_attributes: Optional[Dict[str, str]] = None
     invoice_number: Optional[str] = Field(default=None, max_length=80)
     invoice_date: Optional[date] = None

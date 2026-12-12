@@ -2023,7 +2023,7 @@ def parse_intake(
         manual_fields.get("product_description")
         or fields.get("product_description")
         or prompt
-        or next((item[3][:400] for item in documents if item[3]), "")
+        or next((item[3][:1000] for item in documents if item[3]), "")
     )
     if "product_description" not in field_sources and product_description:
         field_sources["product_description"] = (
@@ -2077,7 +2077,7 @@ def parse_intake(
         gstin=fields.get("gstin"),
         gst_route=fields.get("gst_route"),
         input_sourcing=fields.get("input_sourcing"),
-        product_description=product_description[:400],
+        product_description=product_description[:1000],
         invoice_number=fields.get("invoice_number"),
         invoice_date=fields.get("invoice_date"),
         importer_name=fields.get("importer_name"),
