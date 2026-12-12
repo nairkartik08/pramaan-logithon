@@ -484,6 +484,7 @@ def extract_product_attributes(
         (r"\b(?:boots?|shoes?|sandals?|footwear|chappals?)\b", "footwear", "footwear"),
         (r"\b(?:t[\s-]*shirts?|singlets?|vests?)\b", "t_shirts", "apparel"),
         (r"\b(?:shirts?)\b", "shirts", "apparel"),
+        (r"\b(?:clothing|garments?|apparel|clothes)\b", "apparel_unspecified", "apparel"),
         (r"\b(?:denim|fabrics?|cloth)\b", "woven_fabric", "textile_fabric"),
         (r"\b(?:chairs?|armchairs?|sofas?|seats?)\b", "chairs_seats", "seating"),
         (r"\b(?:tables?|dining\s+tables?|desks?)\b", "tables", "furniture"),
@@ -669,6 +670,15 @@ def _evaluate_compatibility(
             gri_rules,
         )
     if profile.product_category == "apparel":
+        if entry.chapter not in {"61", "62"}:
+            return (
+                False,
+                f"HS {entry.hs_code} (Chapter {entry.chapter}) is outside apparel Chapters 61/62 (e.g., paper/asbestos/machinery card clothing).",
+                "GRI 1 — Chapters 61/62 Textile Apparel Scope",
+                matched,
+                missing,
+                gri_rules,
+            )
         if profile.construction == "knitted" and entry.chapter == "62":
             return (
                 False,
@@ -896,15 +906,25 @@ def _build_dynamic_clarifications(
             )
         )
 
-    if profile.product_category == "apparel" and profile.construction == "unknown" and ("61" in chapters or "62" in chapters):
-        questions.append(
-            HSAttributeQuestion(
-                field="construction",
-                label="Fabric construction",
-                question="Are the garments knitted/crocheted (Chapter 61) or woven (Chapter 62)?",
-                options=["knitted", "woven"],
+    if profile.product_category == "apparel":
+        if profile.construction == "unknown":
+            questions.append(
+                HSAttributeQuestion(
+                    field="construction",
+                    label="Fabric construction",
+                    question="Are the garments knitted/crocheted (Chapter 61) or woven (Chapter 62)?",
+                    options=["knitted", "woven"],
+                )
             )
-        )
+        if profile.material == "unknown":
+            questions.append(
+                HSAttributeQuestion(
+                    field="material",
+                    label="Primary textile fibre",
+                    question="What is the primary fibre or material (e.g. cotton, synthetic, wool, silk)?",
+                    options=["cotton", "polyester", "wool", "silk"],
+                )
+            )
 
     if profile.product_identity == "water_heaters":
         if profile.power_source == "unknown":

@@ -145,6 +145,10 @@ export interface ShipmentTwin {
   net_weight_kg: number;
   shipment_date: string | null;
   status: string;
+  package_count?: number | null;
+  transport_mode?: string | null;
+  input_language?: string | null;
+  original_input_text?: string | null;
   field_sources?: Record<string, string>;
   extraction_conflicts?: ExtractionConflict[];
   extraction_warnings?: string[];
@@ -214,6 +218,7 @@ export interface IntakeResponse {
   extraction_source: string;
   extraction_conflicts?: ExtractionConflict[];
   extraction_warnings?: string[];
+  input_language?: string | null;
 }
 
 export interface ExtractionConflict {

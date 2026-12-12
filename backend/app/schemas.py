@@ -110,6 +110,7 @@ class ShipmentTwin(BaseModel):
     exporter_name: str
     exporter_type: Optional[str] = None
     iec_code: Optional[str] = None
+    gstin: Optional[str] = None
     gst_route: Optional[str] = None
     input_sourcing: Optional[str] = None
     product_description: str
@@ -126,6 +127,7 @@ class ShipmentTwin(BaseModel):
     origin_country: str = "IN"
     origin_country_inferred: bool = False
     origin_country_verified: bool = False
+    destination_city: Optional[str] = None
     destination_country: str = ""
     incoterm: str = ""
     payment_terms: Optional[str] = None
@@ -133,15 +135,24 @@ class ShipmentTwin(BaseModel):
     fob_value: float = 0.0
     fob_currency: Optional[str] = None
     fob_value_inr: float = 0.0
+    invoice_value: Optional[float] = None
+    unit_price: Optional[float] = None
     quantity: float = 0.0
     unit: str = ""
+    package_count: Optional[int] = None
     gross_weight_kg: float = 0.0
     net_weight_kg: float = 0.0
+    transport_mode: Optional[str] = None
+    port_of_loading: Optional[str] = None
+    port_of_discharge: Optional[str] = None
     shipment_date: Optional[date] = None
     status: str = "draft"
+    input_language: Optional[str] = None
+    original_input_text: Optional[str] = None
     field_sources: Dict[str, str] = Field(default_factory=dict)
     extraction_conflicts: List[ExtractionConflict] = Field(default_factory=list)
     extraction_warnings: List[str] = Field(default_factory=list)
+    input_language: Optional[str] = None
     source_documents: List[ShipmentDocumentSource] = Field(default_factory=list)
 
 
@@ -281,6 +292,7 @@ class IntakeResponse(BaseModel):
     extraction_source: str = "deterministic"
     extraction_conflicts: List[ExtractionConflict] = Field(default_factory=list)
     extraction_warnings: List[str] = Field(default_factory=list)
+    input_language: Optional[str] = None
 
 
 class RuleCitation(BaseModel):

@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Edges, Html, Line, OrbitControls } from "@react-three/drei";
+import { Edges, Line, OrbitControls } from "@react-three/drei";
+import { SafeHtml } from "@/components/three/safe-html";
 import * as THREE from "three";
 
 const CSS = `@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
@@ -1496,12 +1497,12 @@ function GlobeHub({
         <sphereGeometry args={[active ? 0.036 : 0.025, 12, 12]} />
         <meshBasicMaterial color={active ? "#FF6B1A" : "#FB923C"} />
       </mesh>
-      <Html position={labelPos} center style={{ pointerEvents: "none" }}>
+      <SafeHtml position={labelPos} center style={{ pointerEvents: "none" }}>
         <span ref={badgeRef} className="globe-label" aria-label={name}>
           <span className="dot-orange" />
           {label}
         </span>
-      </Html>
+      </SafeHtml>
     </group>
   );
 }
@@ -2240,9 +2241,9 @@ function ReconSheet({
         w={originOk ? 1.8 : 0.35}
         color={originOk ? "#14B8A6" : "#EF4444"}
       />
-      <Html position={[0, 0.32, -1.9]} center style={{ pointerEvents: "none" }}>
+      <SafeHtml position={[0, 0.32, -1.9]} center style={{ pointerEvents: "none" }}>
         <span className="globe-label">{label}</span>
-      </Html>
+      </SafeHtml>
     </group>
   );
 }
@@ -2321,11 +2322,11 @@ function ReconBenefit({
           </mesh>
         </>
       )}
-      <Html position={[0, 1.8, 0]} center style={{ pointerEvents: "none" }}>
+      <SafeHtml position={[0, 1.8, 0]} center style={{ pointerEvents: "none" }}>
         <span className="globe-label">
           {forced ? "INFEASIBLE" : expired ? "Recompute" : "BenefitIQ stack"}
         </span>
-      </Html>
+      </SafeHtml>
     </group>
   );
 }
@@ -2391,9 +2392,9 @@ function ReconciliationScene({
           emissiveIntensity={0.6}
         />
       </mesh>
-      <Html position={[3.9, 0.3, 2.7]} center style={{ pointerEvents: "none" }}>
+      <SafeHtml position={[3.9, 0.3, 2.7]} center style={{ pointerEvents: "none" }}>
         <span className="globe-label num">{score}</span>
-      </Html>
+      </SafeHtml>
       <OrbitControls
         enableZoom={false}
         enablePan={false}

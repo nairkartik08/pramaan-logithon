@@ -17,6 +17,10 @@ from rank_bm25 import BM25Okapi
 from app.config import settings
 from app.database import get_connection
 from app.services.hs_classifier import classify_hs_product, known_hs_codes
+from app.services.multilingual_intake import (
+    detect_input_language,
+    extract_multilingual_shipment,
+)
 from app.schemas import (
     HSCandidate,
     HSClassifyResponse,
@@ -233,13 +237,56 @@ class ShipmentInputClassification(BaseModel):
         return result
 
 
+def _uses_multilingual_pipeline(text: str) -> bool:
+    if not text or not text.strip():
+        return False
+    if re.search(r"[\u0900-\u097F०-९]", text):
+        return True
+    lang = detect_input_language(text)
+    if lang != "en":
+        return True
+    if re.search(r"\b(?:lakh|lakhs|lac|lacs|crore|crores|rupaye|hazaar|hajar|madhun|karayche|karne)\b", text, re.I):
+        return True
+    return False
+
+
 def _deterministic_input_classification(text: str) -> ShipmentInputClassification:
-    """Conservative offline path used when Gemini is not configured."""
+    """Conservative offline path supporting English, Hindi, Marathi, Hinglish & Romanized Marathi."""
     normalized = text.strip()
     if not normalized or len(normalized) < 8:
         return ShipmentInputClassification(
             classification="INVALID_INPUT", reason="Enter a shipment description."
         )
+    if _uses_multilingual_pipeline(normalized):
+        ml_res = extract_multilingual_shipment(normalized, "manual")
+        if not ml_res.is_supported_language:
+            return ShipmentInputClassification(
+                classification="INVALID_INPUT",
+                reason=ml_res.ambiguous_reason or "Unsupported input language.",
+            )
+        if ml_res.ambiguous_reason:
+            return ShipmentInputClassification(
+                classification="AMBIGUOUS_SHIPMENT",
+                reason=ml_res.ambiguous_reason,
+                ambiguous_fields=ml_res.ambiguous_fields,
+            )
+        if not ml_res.has_shipment_signal:
+            return ShipmentInputClassification(
+                classification="INVALID_INPUT",
+                reason=ml_res.ambiguous_reason or "The text does not contain enough information to identify a shipment.",
+            )
+        ml_fields = ml_res.fields
+        missing = [
+            key
+            for key in ("quantity", "unit", "origin_country", "destination_country", "shipment_date")
+            if not ml_fields.get(key)
+        ]
+        return ShipmentInputClassification(
+            classification="INCOMPLETE_SHIPMENT" if missing else "VALID_SHIPMENT",
+            reason="Shipment details identified; missing information can be completed in the draft." if missing else "Shipment description identified.",
+            missing_fields=missing,
+        )
+
     fields = _extract_fields(normalized, "manual")
     shipment_signal = bool(
         fields.get("product_description")
@@ -260,7 +307,9 @@ def _deterministic_input_classification(text: str) -> ShipmentInputClassificatio
             continue
         quantity_values.append((mention.group("value"), mention.group("unit")))
     qty_mentions = [(float(_normalize_number(v)), _normalize_unit(u)) for v, u in quantity_values]
-    if len(set(qty_mentions)) > 1:
+    non_pkg_mentions = [q for q in qty_mentions if q[1] not in {"CARTONS", "BOXES", "BAGS"}]
+    effective_mentions = non_pkg_mentions if non_pkg_mentions else qty_mentions
+    if len(set(effective_mentions)) > 1:
         return ShipmentInputClassification(
             classification="AMBIGUOUS_SHIPMENT",
             reason="The description contains conflicting quantity or unit values.",
@@ -1882,7 +1931,19 @@ def parse_intake(
                 f"Shipment details need correction: {classification.reason} "
                 f"Fields: {', '.join(classification.ambiguous_fields)}"
             )
-    manual_fields = _extract_fields(prompt, "manual")
+    extraction_source_label = "deterministic"
+    if prompt and _uses_multilingual_pipeline(prompt):
+        ml_res = extract_multilingual_shipment(prompt, "manual")
+        manual_fields = ml_res.fields
+        extraction_source_label = ml_res.extraction_source
+        for w in ml_res.warnings:
+            if w not in warnings:
+                warnings.append(w)
+    else:
+        manual_fields = _extract_fields(prompt, "manual")
+        if prompt:
+            manual_fields.setdefault("input_language", "en")
+            manual_fields.setdefault("original_input_text", prompt)
     selected_date_conflict: Optional[Tuple[str, str]] = None
     if selected_date:
         try:
@@ -1943,6 +2004,9 @@ def parse_intake(
             "Origin country was not stated; India is inferred from PRAMAAN's "
             "Indian-export context and remains unverified until you confirm it."
         )
+    elif fields.get("origin_country_inferred"):
+        fields["origin_country_inferred"] = True
+        fields["origin_country_verified"] = False
     else:
         fields["origin_country_inferred"] = False
         fields["origin_country_verified"] = True
@@ -2010,6 +2074,7 @@ def parse_intake(
         exporter_name=fields.get("exporter_name") or "",
         exporter_type=fields.get("exporter_type"),
         iec_code=fields.get("iec_code"),
+        gstin=fields.get("gstin"),
         gst_route=fields.get("gst_route"),
         input_sourcing=fields.get("input_sourcing"),
         product_description=product_description[:400],
@@ -2022,6 +2087,7 @@ def parse_intake(
         origin_country=fields["origin_country"],
         origin_country_inferred=fields["origin_country_inferred"],
         origin_country_verified=fields["origin_country_verified"],
+        destination_city=fields.get("destination_city"),
         destination_country=fields.get("destination_country") or "",
         incoterm=fields.get("incoterm") or "",
         payment_terms=fields.get("payment_terms"),
@@ -2029,12 +2095,20 @@ def parse_intake(
         fob_value=fob_value,
         fob_currency=fob_currency,
         fob_value_inr=fob_value_inr,
+        invoice_value=fields.get("invoice_value"),
+        unit_price=fields.get("unit_price"),
         quantity=float(fields.get("quantity") or 0.0),
         unit=fields.get("unit") or "",
+        package_count=fields.get("package_count"),
         gross_weight_kg=float(fields.get("gross_weight_kg") or 0.0),
         net_weight_kg=float(fields.get("net_weight_kg") or 0.0),
+        transport_mode=fields.get("transport_mode"),
+        port_of_loading=fields.get("port_of_loading"),
+        port_of_discharge=fields.get("port_of_discharge"),
         shipment_date=parsed_shipment_date,
         status="draft",
+        input_language=fields.get("input_language"),
+        original_input_text=fields.get("original_input_text"),
         field_sources=field_sources,
         extraction_conflicts=conflicts,
         extraction_warnings=warnings,
@@ -2152,9 +2226,10 @@ def parse_intake(
         hs_candidates=hs_resp.candidates,
         missing_fields=missing,
         slot_questions=questions,
-        extraction_source="deterministic",
+        extraction_source=extraction_source_label,
         extraction_conflicts=conflicts,
         extraction_warnings=warnings,
+        input_language=twin.input_language,
         required_fields=REQUIRED_FIELD_DEFINITIONS,
     )
 

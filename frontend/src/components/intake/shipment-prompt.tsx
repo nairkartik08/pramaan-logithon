@@ -44,9 +44,8 @@ export function ShipmentPrompt({
           </div>
         </div>
         <CardDescription>
-          Enter product details, origin and destination, quantity, FOB value,
-          Incoterms, and payment terms in plain text to extract shipment
-          details and create a Draft.
+          Describe your shipment in English, Hindi or Marathi. You can also mix
+          languages.
         </CardDescription>
       </CardHeader>
 

@@ -244,7 +244,21 @@ export function ShipmentSummary({
             <PackageCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
             <CardTitle>Shipment Summary</CardTitle>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {shipment.input_language && (
+              <Badge variant="outline" className="font-mono">
+                Input language detected:{" "}
+                {shipment.input_language === "hi"
+                  ? "Hindi"
+                  : shipment.input_language === "mr"
+                  ? "Marathi"
+                  : shipment.input_language === "mixed"
+                  ? "Mixed"
+                  : shipment.input_language === "en"
+                  ? "English"
+                  : "Unknown"}
+              </Badge>
+            )}
             <Badge variant="blue" className="font-mono">
               {shipment.shipment_id}
             </Badge>
