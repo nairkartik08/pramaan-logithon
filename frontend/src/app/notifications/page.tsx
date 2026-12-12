@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Bell, CheckCheck, ExternalLink, MailOpen } from "lucide-react";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 
 interface ExporterNotification {
   id: string;
@@ -22,10 +23,6 @@ interface ExporterNotification {
   created_at: string;
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ||
-  "http://localhost:8000";
-
 export default function NotificationsPage() {
   const { activeShipment } = useShipmentContext();
   const exporterId = activeShipment?.exporter_name || "Demo Exporter Pvt Ltd";
@@ -40,90 +37,103 @@ export default function NotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const resp = await fetch(
-        `${API_BASE}/api/exporter/notifications?unread_only=${unreadOnly}`,
-        {
-          headers: { "X-Exporter-Id": exporterId },
-        }
+      const data = await api.listNotifications<ExporterNotification>(
+        exporterId,
+        unreadOnly
       );
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
       setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
       setUnreadCount(Number(data.unread_count ?? 0));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load notifications.");
+      setError(
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+          ? err.message
+          : "Failed to load notifications."
+      );
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadNotifications();
+    void loadNotifications();
   }, [exporterId, unreadOnly]);
 
   async function markRead(id: string) {
-    await fetch(`${API_BASE}/api/exporter/notifications/${id}/read`, {
-      method: "POST",
-      headers: { "X-Exporter-Id": exporterId },
-    });
-    await loadNotifications();
+    try {
+      await api.markNotificationRead(id, exporterId);
+      await loadNotifications();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update notification."
+      );
+    }
   }
 
   async function markAllRead() {
-    await fetch(`${API_BASE}/api/exporter/notifications/read-all`, {
-      method: "POST",
-      headers: { "X-Exporter-Id": exporterId },
-    });
-    await loadNotifications();
+    try {
+      await api.markAllNotificationsRead(exporterId);
+      await loadNotifications();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to mark all as read."
+      );
+    }
   }
 
   return (
     <div className="space-y-6">
-      <div className="bg-card border border-border rounded-lg p-6">
+      <div className="rounded-xl border border-border bg-[#050912] p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4 mb-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-md bg-primary text-primary-foreground flex items-center justify-center">
-                <Bell className="w-4 h-4" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-[#091020] text-[#60A5FA]">
+                <Bell className="w-4 h-4" strokeWidth={1.5} />
               </div>
               <div>
-                <h1 className="font-display text-lg font-semibold">Exporter Policy Notifications</h1>
-                <p className="text-xs text-muted-foreground">
-                  Account: <strong className="text-foreground">{exporterId}</strong> ·{" "}
-                  <span className="tabular-num font-medium text-primary">
+                <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[#F8FAFC]">
+                  Policy Notifications
+                </h1>
+                <p className="text-xs text-slate-400">
+                  Account: <strong className="text-[#F8FAFC]">{exporterId}</strong> ·{" "}
+                  <span className="tabular-nums font-medium text-[#60A5FA]">
                     {unreadCount} unread
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+            <div className="flex items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={unreadOnly}
                   onChange={(e) => setUnreadOnly(e.target.checked)}
+                  className="accent-[#1864FF]"
                 />
                 Unread only
               </label>
               <button
                 type="button"
-                onClick={markAllRead}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-border hover:bg-muted/40 cursor-pointer"
+                onClick={() => void markAllRead()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#091020] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 cursor-pointer"
               >
-                <CheckCheck className="w-3.5 h-3.5 text-primary" />
+                <CheckCheck className="w-3.5 h-3.5 text-[#60A5FA]" strokeWidth={1.5} />
                 Mark all read
               </button>
             </div>
           </div>
 
           {error && (
-            <p className="text-xs text-[#DC2626] mb-3">{error}</p>
+            <p className="mb-3 rounded-lg border border-red-500/30 bg-[#091020] px-3 py-2 text-xs text-red-200">
+              {error}
+            </p>
           )}
 
           {loading ? (
-            <p className="text-xs text-muted-foreground">Loading notifications...</p>
+            <p className="text-xs text-slate-400">Loading notifications...</p>
           ) : notifications.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-slate-400">
               No policy impact notifications for {exporterId} yet.
             </p>
           ) : (
@@ -131,24 +141,24 @@ export default function NotificationsPage() {
               {notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={`p-4 rounded border ${
+                  className={`rounded-lg border p-4 ${
                     n.is_read
-                      ? "bg-card border-border"
-                      : "bg-primary/5 border-primary/40"
+                      ? "border-border bg-[#020408]"
+                      : "border-[#1864FF]/40 bg-[#091020]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold">{n.title}</span>
+                        <span className="text-sm font-medium text-[#F8FAFC]">{n.title}</span>
                         {!n.is_read && (
-                          <span className="px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-medium">
-                            UNREAD
+                          <span className="rounded-md border border-[#1864FF]/30 bg-[#1864FF]/15 px-2 py-0.5 text-xs font-medium text-[#60A5FA]">
+                            Unread
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-foreground/80">{n.message}</p>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground tabular-num pt-1">
+                      <p className="text-xs text-slate-300">{n.message}</p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 font-mono text-xs text-slate-400 tabular-nums">
                         <span>Shipment: {n.shipment_id}</span>
                         <span>HS: {n.hs_code}</span>
                         <span>Scheme: {n.scheme}</span>
@@ -158,8 +168,8 @@ export default function NotificationsPage() {
                           <strong
                             className={
                               n.potential_impact_inr >= 0
-                                ? "text-primary"
-                                : "text-[#DC2626]"
+                                ? "text-teal-300"
+                                : "text-red-300"
                             }
                           >
                             {n.potential_impact_inr >= 0 ? "+" : ""}₹
@@ -173,10 +183,10 @@ export default function NotificationsPage() {
                     {!n.is_read && (
                       <button
                         type="button"
-                        onClick={() => markRead(n.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-border bg-card hover:bg-muted/40 shrink-0 cursor-pointer"
+                        onClick={() => void markRead(n.id)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-[#050912] px-2.5 py-1 text-xs text-slate-200 transition-colors hover:border-slate-500 cursor-pointer"
                       >
-                        <MailOpen className="w-3.5 h-3.5" />
+                        <MailOpen className="w-3.5 h-3.5" strokeWidth={1.5} />
                         Mark read
                       </button>
                     )}

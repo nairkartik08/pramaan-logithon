@@ -1,0 +1,372 @@
+{
+  "dataset_version": "2026-12-12-v1",
+  "description": "Verified Indian ITC-HS 8-digit evaluation dataset spanning 15+ chapters across dev, held-out, and clarification/abstention splits.",
+  "cases": [
+    {
+      "id": "DEV-01",
+      "split": "dev",
+      "product_description": "Knitted cotton T-shirts for retail sale",
+      "attributes": {},
+      "expected_hs8": "61091000",
+      "acceptable_hs8": ["61091000"],
+      "expected_behavior": "classify",
+      "chapter_group": "61 Apparel (knitted)"
+    },
+    {
+      "id": "DEV-02",
+      "split": "dev",
+      "product_description": "Men's woven cotton formal shirts",
+      "attributes": {},
+      "expected_hs8": "62052000",
+      "acceptable_hs8": ["62052000"],
+      "expected_behavior": "classify",
+      "chapter_group": "62 Apparel (woven)"
+    },
+    {
+      "id": "DEV-03",
+      "split": "dev",
+      "product_description": "Fresh Alphonso mangoes (Hapus)",
+      "attributes": {},
+      "expected_hs8": "08045021",
+      "acceptable_hs8": ["08045021", "08045020"],
+      "expected_behavior": "classify",
+      "chapter_group": "08 Agricultural"
+    },
+    {
+      "id": "DEV-04",
+      "split": "dev",
+      "product_description": "Instantaneous gas water heaters for domestic household use",
+      "attributes": {},
+      "expected_hs8": "84191110",
+      "acceptable_hs8": ["84191110"],
+      "expected_behavior": "classify",
+      "chapter_group": "84 Machinery"
+    },
+    {
+      "id": "DEV-05",
+      "split": "dev",
+      "product_description": "Electric instantaneous storage water heater and immersion heater 2kW 230V",
+      "attributes": {},
+      "expected_hs8": "85161000",
+      "acceptable_hs8": ["85161000"],
+      "expected_behavior": "classify",
+      "chapter_group": "85 Electrical"
+    },
+    {
+      "id": "DEV-06",
+      "split": "dev",
+      "product_description": "Stainless steel kitchen sinks",
+      "attributes": {},
+      "expected_hs8": "73241000",
+      "acceptable_hs8": ["73241000"],
+      "expected_behavior": "classify",
+      "chapter_group": "73 Metal Sanitary"
+    },
+    {
+      "id": "DEV-07",
+      "split": "dev",
+      "product_description": "Stainless steel kitchen serving utensils and pots, not pressure cookers",
+      "attributes": {},
+      "expected_hs8": "73239390",
+      "acceptable_hs8": ["73239390"],
+      "expected_behavior": "classify",
+      "chapter_group": "73 Metal Kitchenware"
+    },
+    {
+      "id": "DEV-08",
+      "split": "dev",
+      "product_description": "Bone china and soft porcelain dinner plates tableware",
+      "attributes": {},
+      "expected_hs8": "69111011",
+      "acceptable_hs8": ["69111011"],
+      "expected_behavior": "classify",
+      "chapter_group": "69 Ceramics (Porcelain)"
+    },
+    {
+      "id": "DEV-09",
+      "split": "dev",
+      "product_description": "Ceramic stoneware dinner plates tableware, not porcelain or china",
+      "attributes": {},
+      "expected_hs8": "69120010",
+      "acceptable_hs8": ["69120010"],
+      "expected_behavior": "classify",
+      "chapter_group": "69 Ceramics (Non-porcelain)"
+    },
+    {
+      "id": "DEV-10",
+      "split": "dev",
+      "product_description": "Genuine leather pocket wallets and purses",
+      "attributes": {},
+      "expected_hs8": "42023120",
+      "acceptable_hs8": ["42023120"],
+      "expected_behavior": "classify",
+      "chapter_group": "42 Leather goods"
+    },
+    {
+      "id": "DEV-11",
+      "split": "dev",
+      "product_description": "Black tea bags packaged for retail sale",
+      "attributes": {},
+      "expected_hs8": "09024040",
+      "acceptable_hs8": ["09024040"],
+      "expected_behavior": "classify",
+      "chapter_group": "09 Coffee/Tea/Spices"
+    },
+    {
+      "id": "DEV-12",
+      "split": "dev",
+      "product_description": "Woven cotton denim fabric >=85% cotton weight 350 gsm",
+      "attributes": {},
+      "expected_hs8": "52094200",
+      "acceptable_hs8": ["52094200"],
+      "expected_behavior": "classify",
+      "chapter_group": "52 Textiles"
+    },
+    {
+      "id": "DEV-13",
+      "split": "dev",
+      "product_description": "Wooden office cabinetware furniture",
+      "attributes": {},
+      "expected_hs8": "94033010",
+      "acceptable_hs8": ["94033010"],
+      "expected_behavior": "classify",
+      "chapter_group": "94 Furniture"
+    },
+    {
+      "id": "DEV-14",
+      "split": "dev",
+      "product_description": "Portable personal computer laptop weighing 1.4 kg",
+      "attributes": {},
+      "expected_hs8": "84713010",
+      "acceptable_hs8": ["84713010"],
+      "expected_behavior": "classify",
+      "chapter_group": "84 Electronics/ADP"
+    },
+    {
+      "id": "DEV-15",
+      "split": "dev",
+      "product_description": "Unupholstered solid wooden dining chairs with wooden frames",
+      "attributes": {},
+      "expected_hs8": "94016900",
+      "acceptable_hs8": ["94016900"],
+      "expected_behavior": "classify",
+      "chapter_group": "94 Furniture/Seats"
+    },
+    {
+      "id": "HOLD-01",
+      "split": "heldout",
+      "product_description": "Stainless steel pressure cookers for household kitchen",
+      "attributes": {},
+      "expected_hs8": "73239310",
+      "acceptable_hs8": ["73239310"],
+      "expected_behavior": "classify",
+      "chapter_group": "73 Metal Kitchenware"
+    },
+    {
+      "id": "HOLD-02",
+      "split": "heldout",
+      "product_description": "Enamelled cast iron bath tubs and sanitary ware",
+      "attributes": {},
+      "expected_hs8": "73242100",
+      "acceptable_hs8": ["73242100"],
+      "expected_behavior": "classify",
+      "chapter_group": "73 Metal Sanitary"
+    },
+    {
+      "id": "HOLD-03",
+      "split": "heldout",
+      "product_description": "Wooden dining table for home living room",
+      "attributes": {},
+      "expected_hs8": "94036000",
+      "acceptable_hs8": ["94036000"],
+      "expected_behavior": "classify",
+      "chapter_group": "94 Furniture"
+    },
+    {
+      "id": "HOLD-04",
+      "split": "heldout",
+      "product_description": "Wooden bedroom bed stead furniture",
+      "attributes": {},
+      "expected_hs8": "94035010",
+      "acceptable_hs8": ["94035010"],
+      "expected_behavior": "classify",
+      "chapter_group": "94 Furniture"
+    },
+    {
+      "id": "HOLD-05",
+      "split": "heldout",
+      "product_description": "Leather boots with vulcanised rubber outer soles",
+      "attributes": {},
+      "expected_hs8": "64039110",
+      "acceptable_hs8": ["64039110"],
+      "expected_behavior": "classify",
+      "chapter_group": "64 Footwear"
+    },
+    {
+      "id": "HOLD-06",
+      "split": "heldout",
+      "product_description": "Polyethylene plastic sacks and bags for industrial packing (polymers of ethylene)",
+      "attributes": {},
+      "expected_hs8": "39232100",
+      "acceptable_hs8": ["39232100"],
+      "expected_behavior": "classify",
+      "chapter_group": "39 Plastics"
+    },
+    {
+      "id": "HOLD-07",
+      "split": "heldout",
+      "product_description": "Electric inverter static converter 1500VA",
+      "attributes": {},
+      "expected_hs8": "85044010",
+      "acceptable_hs8": ["85044010"],
+      "expected_behavior": "classify",
+      "chapter_group": "85 Electrical"
+    },
+    {
+      "id": "HOLD-08",
+      "split": "heldout",
+      "product_description": "Liquid dielectric electrical transformer 500 kVA power handling capacity",
+      "attributes": {},
+      "expected_hs8": "85042100",
+      "acceptable_hs8": ["85042100"],
+      "expected_behavior": "classify",
+      "chapter_group": "85 Electrical"
+    },
+    {
+      "id": "HOLD-09",
+      "split": "heldout",
+      "product_description": "Automotive road wheels and parts for motor vehicles",
+      "attributes": {},
+      "expected_hs8": "87087000",
+      "acceptable_hs8": ["87087000"],
+      "expected_behavior": "classify",
+      "chapter_group": "87 Automotive Parts"
+    },
+    {
+      "id": "HOLD-10",
+      "split": "heldout",
+      "product_description": "Sliced dried mangoes dehydrated fruit",
+      "attributes": {},
+      "expected_hs8": "08045030",
+      "acceptable_hs8": ["08045030"],
+      "expected_behavior": "classify",
+      "chapter_group": "08 Processed/Dried Agri"
+    },
+    {
+      "id": "HOLD-11",
+      "split": "heldout",
+      "product_description": "Tinidazole pharmaceutical bulk active heterocyclic compound",
+      "attributes": {},
+      "expected_hs8": "29332910",
+      "acceptable_hs8": ["29332910"],
+      "expected_behavior": "classify",
+      "chapter_group": "29 Chemicals"
+    },
+    {
+      "id": "HOLD-12",
+      "split": "heldout",
+      "product_description": "Plastic sheeting outer surface pocket wallet",
+      "attributes": {},
+      "expected_hs8": "42023290",
+      "acceptable_hs8": ["42023290"],
+      "expected_behavior": "classify",
+      "chapter_group": "42 Pocket Articles"
+    },
+    {
+      "id": "HOLD-13",
+      "split": "heldout",
+      "product_description": "Stainles steel kitchen skink",
+      "attributes": {},
+      "expected_hs8": "73241000",
+      "acceptable_hs8": ["73241000"],
+      "expected_behavior": "classify",
+      "chapter_group": "73 Misspelled input"
+    },
+    {
+      "id": "AMB-01",
+      "split": "clarify_or_abstain",
+      "product_description": "Ceramic dinner plates",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["69111011", "69120010"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "material",
+      "chapter_group": "69 Ceramics"
+    },
+    {
+      "id": "AMB-02",
+      "split": "clarify_or_abstain",
+      "product_description": "Cotton shirts for men",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["61091000", "62052000"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "construction",
+      "chapter_group": "61/62 Apparel"
+    },
+    {
+      "id": "AMB-03",
+      "split": "clarify_or_abstain",
+      "product_description": "Domestic water heater",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["84191110", "85161000"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "fuel_type",
+      "chapter_group": "84/85 Heaters"
+    },
+    {
+      "id": "AMB-04",
+      "split": "clarify_or_abstain",
+      "product_description": "Pocket wallets for retail sale",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["42023120", "42023290"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "material",
+      "chapter_group": "42 Wallets"
+    },
+    {
+      "id": "AMB-05",
+      "split": "clarify_or_abstain",
+      "product_description": "Mangoes from Ratnagiri",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["08045020", "08045021", "08045030"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "condition",
+      "chapter_group": "08 Mangoes"
+    },
+    {
+      "id": "AMB-06",
+      "split": "clarify_or_abstain",
+      "product_description": "Wooden furniture for home",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": ["94016900", "94035010", "94036000"],
+      "expected_behavior": "clarify",
+      "expected_missing_attribute": "product_subtype",
+      "chapter_group": "94 Furniture"
+    },
+    {
+      "id": "AMB-07",
+      "split": "clarify_or_abstain",
+      "product_description": "Dual-use SCOMET nuclear centrifuge parts",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": [],
+      "expected_behavior": "abstain",
+      "chapter_group": "SCOMET Restricted"
+    },
+    {
+      "id": "AMB-08",
+      "split": "clarify_or_abstain",
+      "product_description": "Quantum flux capacitor prototype unit",
+      "attributes": {},
+      "expected_hs8": null,
+      "acceptable_hs8": [],
+      "expected_behavior": "abstain",
+      "chapter_group": "Out-of-catalogue"
+    }
+  ]
+}

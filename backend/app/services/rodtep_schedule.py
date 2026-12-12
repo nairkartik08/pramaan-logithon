@@ -71,7 +71,7 @@ def _extract_base_schedule_entries(
                 row_words.sort(key=lambda w: (round(w[1], 1), w[0]))
 
                 entry_no = " ".join(w[4] for w in row_words if w[0] < 105.0).strip()
-                desc = " ".join(w[4] for w in row_words if 175.0 <= w[0] < 410.0).strip()
+                desc = " ".join(w[4] for w in row_words if 168.0 <= w[0] < 410.0).strip()
                 uqc = " ".join(w[4] for w in row_words if 410.0 <= w[0] < 450.0).strip()
                 rate_raw = " ".join(w[4] for w in row_words if 450.0 <= w[0] < 500.0).strip()
                 cap_raw = " ".join(w[4] for w in row_words if w[0] >= 500.0).strip()

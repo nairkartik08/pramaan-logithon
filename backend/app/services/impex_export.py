@@ -95,6 +95,12 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
     if not twin.hs_confirmed or not twin.confirmed_hs8:
         raise ValueError("HS code must be confirmed before assembling Export Readiness Passport.")
 
+    exporter_category: Optional[str] = None
+    if twin.input_sourcing == "Imported / AA":
+        exporter_category = "AA"
+    elif twin.input_sourcing or twin.exporter_type:
+        exporter_category = "DTA"
+
     benefit_iq = evaluate_benefits(
         shipment_id=twin.shipment_id,
         confirmed_hs8=twin.confirmed_hs8,
@@ -102,6 +108,8 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         fob_value_inr=twin.fob_value_inr,
         quantity=twin.quantity,
         shipment_date=twin.shipment_date or date.today(),
+        use_advance_authorisation=(twin.input_sourcing == "Imported / AA"),
+        exporter_category=exporter_category,
     )
 
     doc_payload = {

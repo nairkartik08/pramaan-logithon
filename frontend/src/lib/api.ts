@@ -499,4 +499,121 @@ export const api = {
       }
     );
   },
+
+  listPolicies<T = Record<string, unknown>>(params?: {
+    search?: string;
+    scheme?: string;
+    status?: string;
+  }): Promise<{ policies: T[] }> {
+    const query = new URLSearchParams();
+    if (params?.search) query.set("search", params.search);
+    if (params?.scheme) query.set("scheme", params.scheme);
+    if (params?.status) query.set("status", params.status);
+    const qs = query.toString();
+    return requestJson<{ policies: T[] }>(
+      `/api/v1/policies${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  getPolicyHistory<T = Record<string, unknown>>(
+    policyId: string
+  ): Promise<{ policy_id: string; versions: T[] }> {
+    return requestJson<{ policy_id: string; versions: T[] }>(
+      `/api/v1/policies/${encodeURIComponent(policyId)}/history`
+    );
+  },
+
+  savePolicy<T = Record<string, unknown>>(
+    payload: Record<string, unknown>,
+    options: { editingVersionId?: string | null; role: string; userId?: string }
+  ): Promise<T> {
+    const path = options.editingVersionId
+      ? `/api/v1/policies/${encodeURIComponent(options.editingVersionId)}`
+      : "/api/v1/policies";
+    return requestJson<T>(path, {
+      method: options.editingVersionId ? "PUT" : "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-User-Role": options.role,
+        "X-User-Id": options.userId ?? "policy_admin",
+      },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  verifyPolicy<T = Record<string, unknown>>(
+    versionId: string,
+    role: string,
+    userId = "policy_admin"
+  ): Promise<T> {
+    return requestJson<T>(
+      `/api/v1/policies/${encodeURIComponent(versionId)}/verify`,
+      {
+        method: "POST",
+        headers: {
+          "X-User-Role": role,
+          "X-User-Id": userId,
+        },
+      }
+    );
+  },
+
+  publishPolicy<T = Record<string, unknown>>(
+    versionId: string,
+    role: string,
+    userId = "policy_admin"
+  ): Promise<T> {
+    return requestJson<T>(
+      `/api/v1/policies/${encodeURIComponent(versionId)}/publish`,
+      {
+        method: "POST",
+        headers: {
+          "X-User-Role": role,
+          "X-User-Id": userId,
+        },
+      }
+    );
+  },
+
+  listNotifications<T = Record<string, unknown>>(
+    exporterId: string,
+    unreadOnly = false
+  ): Promise<{
+    exporter_id: string;
+    unread_count: number;
+    notifications: T[];
+  }> {
+    return requestJson<{
+      exporter_id: string;
+      unread_count: number;
+      notifications: T[];
+    }>(`/api/exporter/notifications?unread_only=${unreadOnly}`, {
+      headers: { "X-Exporter-Id": exporterId },
+    });
+  },
+
+  markNotificationRead(
+    notificationId: string,
+    exporterId: string
+  ): Promise<{ id: string; is_read: boolean }> {
+    return requestJson<{ id: string; is_read: boolean }>(
+      `/api/exporter/notifications/${encodeURIComponent(notificationId)}/read`,
+      {
+        method: "POST",
+        headers: { "X-Exporter-Id": exporterId },
+      }
+    );
+  },
+
+  markAllNotificationsRead(
+    exporterId: string
+  ): Promise<{ exporter_id: string; marked_read: number }> {
+    return requestJson<{ exporter_id: string; marked_read: number }>(
+      "/api/exporter/notifications/read-all",
+      {
+        method: "POST",
+        headers: { "X-Exporter-Id": exporterId },
+      }
+    );
+  },
 };

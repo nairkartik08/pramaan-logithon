@@ -1007,3 +1007,59 @@ def test_compliance_reviewer_can_authorize_override():
     ).fetchone()
     conn.close()
     assert audit["actor"] == "reviewer-test"
+
+
+def test_schedule_hs_classification_and_pdf_table_extraction():
+    owner = _login("hs-sink-owner", "secure-password-123", "Exporter")
+    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    prompt = (
+        "Exporter Legal Name: Aarav Engineering Exports Pvt Ltd, IEC: AABCA7824K, "
+        "Exporter Category: Manufacturer Exporter, GST Route: LUT, Input Sourcing: Domestic, "
+        "Product: Stainless steel kitchen sinks, HS Code: 73241000, Quantity: 1200 PCS, "
+        "Origin: Ahmedabad, India (IN), Destination: Dubai, UAE (AE), FOB Value: ₹42,00,000, "
+        "Incoterm: FOB, Payment Terms: LC, Trade Agreement: India-UAE CEPA, "
+        "Shipment Date: 2026-12-28, Invoice Number: AEE-2026-089, Invoice Date: 2026-12-12, "
+        "Importer: Emirates Kitchen Solutions LLC, Importer Country: UAE (AE)."
+    )
+    invoice_pdf = _make_pdf_bytes(
+        "Commercial Invoice\n"
+        "Exporter\nAarav Engineering Exports Pvt Ltd\nIEC: AABCA7824K\n"
+        "Invoice No. & Date\nAEE-2026-089 | 12-12-2026\nShipment date: 28-12-2026\n"
+        "Consignee\nEmirates Kitchen Solutions LLC\nCountry of Final destination\nUAE (AE)\n"
+        "120 CARTONS\n10 PCS / carton\nStainless steel kitchen sinks\nHS CODE: 73241000\n"
+        "Total Quantity: 1200 PCS\nTotal INR\n4200000.00\n"
+        "Exporter Category: Manufacturer Exporter (DTA)\nGST Route: LUT | Input Sourcing: Domestic"
+    )
+    intake_resp = client.post(
+        "/api/v1/intake/parse",
+        data={"prompt": prompt},
+        files={"commercial_invoice": ("invoice.pdf", invoice_pdf, "application/pdf")},
+        headers=headers,
+    )
+    assert intake_resp.status_code == 200
+    body = intake_resp.json()
+    shipment = body["shipment"]
+    assert shipment["destination_country"] == "AE"
+    assert shipment["origin_city"] == "Ahmedabad"
+    assert shipment["importer_name"] == "Emirates Kitchen Solutions LLC"
+    assert shipment["hs_code"] == "73241000"
+    assert shipment["hs_confirmed"] is False
+    assert any(c["hs_code"] == "73241000" for c in body["hs_candidates"])
+
+    classify_resp = client.post(
+        "/api/v1/hs/classify",
+        json={"shipment_id": shipment["shipment_id"]},
+        headers=headers,
+    )
+    assert classify_resp.status_code == 200
+    assert classify_resp.json()["candidates"][0]["hs_code"] == "73241000"
+
+    confirm_resp = client.post(
+        "/api/v1/hs/confirm",
+        json={"shipment_id": shipment["shipment_id"], "hs_code": "73241000"},
+        headers=headers,
+    )
+    assert confirm_resp.status_code == 200
+    assert confirm_resp.json()["confirmed_hs8"] == "73241000"
+    assert confirm_resp.json()["hs_confirmed"] is True
+

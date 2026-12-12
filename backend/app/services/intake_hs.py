@@ -16,6 +16,7 @@ from rank_bm25 import BM25Okapi
 
 from app.config import settings
 from app.database import get_connection
+from app.services.hs_classifier import classify_hs_product, known_hs_codes
 from app.schemas import (
     HSCandidate,
     HSClassifyResponse,
@@ -372,7 +373,7 @@ def _country_code(value: str, *, allow_iso_codes: bool = True) -> Optional[str]:
 
 def _extract_destination(text: str) -> Optional[str]:
     destination = re.search(
-        r"\b(?:to|destination(?:\s+country)?|deliver(?:y)?\s+to)"
+        r"\b(?:to|destination(?:\s+country)?|country\s+of\s+(?:final\s+)?destination|deliver(?:y)?\s+to)"
         r"\s*[:=-]?\s*"
         r"([^;\n]+)",
         text,
@@ -380,20 +381,23 @@ def _extract_destination(text: str) -> Optional[str]:
     )
     if not destination:
         return None
-    clause = re.split(
-        r",|\b(?:under|via|for|incoterm|shipment\s+date|date|FOB|CIF|"
-        r"payment|LC|LUT|IGST)\b",
+    full_segment = re.split(
+        r"\b(?:under|via|for|incoterm|shipment\s+date|date|FOB|CIF|CFR|EXW|FCA|"
+        r"payment|LC|LUT|IGST|invoice|importer|exporter|quantity|product)\b",
         destination.group(1),
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    return _country_code(clause.strip(), allow_iso_codes=True)
+    clause = full_segment.split(",", 1)[0]
+    return _country_code(clause.strip(), allow_iso_codes=True) or _country_code(
+        full_segment.strip(), allow_iso_codes=True
+    )
 
 
 def _extract_origin(text: str) -> Tuple[Optional[str], Optional[str]]:
     match = re.search(
         r"\b(?:from|origin(?:ating)?\s+in|origin\s*[:=-])\s*"
-        r"(.+?)\s*(?:\bto\b|->|→|[,;\n]\s*destination\b|$)",
+        r"(.+?)\s*(?:\bto\b|->|→|[,;\n]\s*(?:destination|FOB|CIF|quantity|product)\b|$)",
         text,
         re.IGNORECASE,
     )
@@ -408,6 +412,12 @@ def _extract_origin(text: str) -> Tuple[Optional[str], Optional[str]]:
     ).strip(" ,")
     country = _country_code(location, allow_iso_codes=True)
     if country:
+        location = re.sub(
+            rf"\(\s*{re.escape(country)}\s*\)",
+            "",
+            location,
+            flags=re.IGNORECASE,
+        ).strip(" ,")
         for alias in sorted(COUNTRY_ALIASES, key=len, reverse=True):
             if COUNTRY_ALIASES[alias] == country:
                 location = re.sub(
@@ -518,28 +528,45 @@ def _normalize_unit(value: str) -> str:
 
 
 def _extract_quantity(text: str, product_text: str) -> Tuple[Optional[float], Optional[str]]:
-    labeled = re.search(
-        rf"\b(?:quantity|qty|total\s+quantity)\s*[:=#-]?\s*"
+    total_labeled = re.search(
+        rf"\btotal\s+quantity\s*[:=#-]?\s*"
+        rf"(?P<value>{NUMBER_PATTERN})\s*(?P<unit>(?<![A-Za-z]){UNIT_PATTERN})?",
+        text,
+        re.IGNORECASE,
+    )
+    labeled = total_labeled or re.search(
+        rf"\b(?:quantity|qty)\s*[:=#-]?\s*"
         rf"(?P<value>{NUMBER_PATTERN})\s*(?P<unit>(?<![A-Za-z]){UNIT_PATTERN})?",
         text,
         re.IGNORECASE,
     )
     match = labeled
     if not match:
+        fallback_package_match = None
         for candidate in re.finditer(
             rf"(?P<value>{NUMBER_PATTERN})\s*(?P<unit>(?<![A-Za-z]){UNIT_PATTERN})\b",
             text,
             re.IGNORECASE,
         ):
             preceding = text[max(0, candidate.start() - 32) : candidate.start()]
+            following = text[candidate.end() : min(len(text), candidate.end() + 16)]
             if re.search(
                 r"\b(?:net|gross)\s*(?:weight|wt)?\s*[:=#-]?\s*$",
                 preceding,
                 re.IGNORECASE,
             ):
                 continue
+            if re.match(r"^\s*/\s*(?:carton|box|bag|pack|case)\b", following, re.IGNORECASE):
+                continue
+            norm_unit = _normalize_unit(candidate.group("unit") or "")
+            if norm_unit in {"CARTONS", "BOXES", "BAGS"}:
+                if fallback_package_match is None:
+                    fallback_package_match = candidate
+                continue
             match = candidate
             break
+        if match is None:
+            match = fallback_package_match
     if match:
         unit = match.group("unit")
         return _normalize_number(match.group("value")), _normalize_unit(unit) if unit else None
@@ -615,6 +642,36 @@ def _extract_product_description(text: str, source: str) -> Optional[str]:
     )
     if labeled:
         description = labeled.group(1)
+    elif source != "manual":
+        hs_line = re.search(
+            r"\n([^\n]+)\n\s*HS(?:\s*CODE)?\s*[:=-]?\s*(?:\d{8}|\d{4}\.\d{2}\.\d{2})\b",
+            text,
+            re.IGNORECASE,
+        )
+        if hs_line and not re.search(
+            r"\b(?:description\s+of\s+goods|quantity|rate|amount|/ carton)\b",
+            hs_line.group(1),
+            re.IGNORECASE,
+        ):
+            description = hs_line.group(1)
+        else:
+            route = re.search(
+                r"\b(?:from|origin(?:ating)?\s+in|origin\s*[:=-])\s*",
+                text,
+                re.IGNORECASE,
+            )
+            prefix = text[: route.start()] if route else text
+            quantity_with_unit = re.search(
+                rf"{NUMBER_PATTERN}\s*(?<![A-Za-z])(?:{UNIT_PATTERN})\b(?!\s*/\s*(?:carton|box|bag|pack))\s+(.+)",
+                prefix,
+                re.IGNORECASE,
+            )
+            if quantity_with_unit:
+                description = quantity_with_unit.group(1)
+            elif route:
+                description = prefix
+            else:
+                return None
     else:
         route = re.search(
             r"\b(?:from|origin(?:ating)?\s+in|origin\s*[:=-])\s*",
@@ -623,7 +680,7 @@ def _extract_product_description(text: str, source: str) -> Optional[str]:
         )
         prefix = text[: route.start()] if route else text
         quantity_with_unit = re.search(
-            rf"{NUMBER_PATTERN}\s*(?<![A-Za-z])(?:{UNIT_PATTERN})\b\s+(.+)",
+            rf"{NUMBER_PATTERN}\s*(?<![A-Za-z])(?:{UNIT_PATTERN})\b(?!\s*/\s*(?:carton|box|bag|pack))\s+(.+)",
             prefix,
             re.IGNORECASE,
         )
@@ -688,7 +745,7 @@ def _extract_fields(text: str, source: str) -> Dict[str, Any]:
     fields["gross_weight_kg"] = _extract_weight(text, "gross")
 
     invoice_number = re.search(
-        r"\b(?:commercial\s+)?invoice\s*(?:no\.?|number|#)\s*[:=-]?\s*"
+        r"\b(?:commercial\s+)?invoice\s*(?:no\.?|number|#)(?:\s*(?:&|and)\s*date)?\s*(?:[:=-]|\n)\s*"
         r"([A-Z0-9][A-Z0-9/_-]{1,79})\b",
         text,
         re.IGNORECASE,
@@ -696,7 +753,7 @@ def _extract_fields(text: str, source: str) -> Dict[str, Any]:
     if invoice_number:
         fields["invoice_number"] = invoice_number.group(1).strip()
     invoice_date_match = re.search(
-        r"\binvoice\s+date\s*[:=-]?\s*"
+        r"\binvoice\s+(?:no\.?\s*(?:&|and)\s*)?date\s*(?:[:=-]|\n)?\s*(?:[A-Z0-9][A-Z0-9/_-]{1,79}\s*\|\s*)?"
         r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|"
         r"\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}|"
         r"[A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})",
@@ -705,18 +762,29 @@ def _extract_fields(text: str, source: str) -> Dict[str, Any]:
     )
     if invoice_date_match:
         fields["invoice_date"] = _parse_date(invoice_date_match.group(1)).isoformat()
+    hs_match = re.search(
+        r"\bHS(?:\s*CODE)?\s*[:=#-]?\s*(\d{8}|\d{4}\.\d{2}\.\d{2})\b",
+        text,
+        re.IGNORECASE,
+    )
+    if hs_match:
+        fields["hs_code"] = hs_match.group(1).replace(".", "")
     importer = re.search(
         r"\b(?:importer|consignee|buyer)(?:\s+name)?\s*[:=-]\s*([^\n;]+)",
+        text,
+        re.IGNORECASE,
+    ) or re.search(
+        r"(?:^|\n)\s*(?:importer|consignee)\s*\n\s*([^\n]+)",
         text,
         re.IGNORECASE,
     )
     if importer:
         importer_name = re.split(
-            r",\s*(?:address|country|destination|IEC|GST|phone|email)\b",
+            r",\s*(?:address|(?:importer|buyer|consignee)\s+country|country|destination|IEC|GST|phone|email)\b",
             importer.group(1),
             maxsplit=1,
             flags=re.IGNORECASE,
-        )[0].strip(" ,")
+        )[0].strip(" .,")
         if importer_name:
             fields["importer_name"] = importer_name[:200]
     importer_country = re.search(
@@ -818,6 +886,9 @@ def _extract_fields(text: str, source: str) -> Dict[str, Any]:
         r"\b(?:exporter(?:\s+(?:legal\s+)?name)?|company\s+name)\s*[:=-]\s*([^\n;]+)",
         text,
         re.IGNORECASE,
+    ) or re.search(
+        r"(?:^|\n)\s*Exporter\s*\n\s*([^\n]+)",
+        text,
     )
     if exporter_match:
         name = re.split(
@@ -1063,13 +1134,8 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _load_hs_master() -> List[Dict[str, Any]]:
-    master_path = settings.DATA_DIR / "itc_hs_master.json"
-    return json.loads(master_path.read_text(encoding="utf-8"))
-
-
-def _tokenize(text: str) -> List[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+def _known_hs_codes() -> set:
+    return known_hs_codes()
 
 
 def detect_missing_slots(twin: ShipmentTwin) -> Tuple[List[str], List[str]]:
@@ -1093,14 +1159,15 @@ def validate_shipment_for_approval(twin: ShipmentTwin) -> List[str]:
 
     if not twin.hs_confirmed or not twin.confirmed_hs8:
         requirements.append("Confirm the HS code")
-    elif twin.confirmed_hs8 not in {item["hs_code"] for item in _load_hs_master()}:
+    elif twin.confirmed_hs8 not in _known_hs_codes():
         requirements.append("Confirmed HS code is not present in the ITC-HS master")
     elif not twin.hs_override:
         validation = classify_hs_bm25(
             twin.shipment_id,
             twin.product_description,
-            top_k=len(_load_hs_master()),
+            top_k=max(25, len(_load_hs_master())),
             classification_attributes=twin.classification_attributes,
+            printed_hs_code=twin.hs_code,
         )
         if twin.confirmed_hs8 not in {candidate.hs_code for candidate in validation.candidates}:
             requirements.append("Confirmed HS code is incompatible with the shipment description")
@@ -1534,7 +1601,7 @@ def add_documents_to_owned_shipment(
         if "product_description" in merged_updates:
             merged_updates.update(
                 {
-                    "hs_code": None,
+                    "hs_code": merged_updates.get("hs_code"),
                     "confirmed_hs8": None,
                     "hs_confirmed": False,
                     "status": "draft",
@@ -1757,141 +1824,25 @@ def confirm_owned_origin_country(
         conn.close()
 
 
+def _load_hs_master() -> List[Dict[str, Any]]:
+    master_path = settings.DATA_DIR / "itc_hs_master.json"
+    return json.loads(master_path.read_text(encoding="utf-8"))
+
+
 def classify_hs_bm25(
     shipment_id: str,
     product_description: str,
     top_k: int = 3,
     classification_attributes: Optional[Dict[str, str]] = None,
+    printed_hs_code: Optional[str] = None,
 ) -> HSClassifyResponse:
-    """Hybrid BM25 retrieval + constrained re-ranking strictly over itc_hs_master.json."""
-    master = _load_hs_master()
-    corpus = [
-        _tokenize(f"{item['description']} {' '.join(item.get('keywords', []))}")
-        for item in master
-    ]
-    bm25 = BM25Okapi(corpus)
-    attributes = classification_attributes or {}
-    attribute_text = " ".join(f"{key} {value}" for key, value in attributes.items())
-    classification_text = f"{product_description} {attribute_text}".strip()
-    query_tokens = _tokenize(classification_text)
-    raw_scores = bm25.get_scores(query_tokens)
-
-    lower_desc = classification_text.lower()
-    scomet_hit = any(kw in lower_desc for kw in SCOMET_KEYWORDS)
-
-    apparel = bool(re.search(r"\b(t\s*[- ]?shirts?|shirts?|apparel|garments?|vests?|singlets?|trousers?|dresses?)\b", lower_desc))
-    heater = bool(re.search(r"\b(water\s+heaters?|gas\s+heaters?|geysers?|boilers?)\b", lower_desc))
-    fruit = bool(re.search(r"\b(mango(?:es)?|fruit)\b", lower_desc))
-    construction = attributes.get("construction", "").lower()
-    if not construction:
-        if re.search(r"\b(knit(?:ted)?|crochet(?:ed)?)\b", lower_desc):
-            construction = "knitted"
-        elif re.search(r"\bwoven\b", lower_desc):
-            construction = "woven"
-
-    scored: List[Tuple[float, Dict[str, Any], List[str]]] = []
-    for idx, item in enumerate(master):
-        base_score = float(raw_scores[idx])
-        chapter = str(item.get("chapter", item["hs_code"][:2]))
-        if apparel and chapter not in {"61", "62"}:
-            continue
-        if heater and not item["hs_code"].startswith("84"):
-            continue
-        if fruit and chapter != "08":
-            continue
-        if construction in {"knitted", "knit", "crocheted"} and chapter == "62":
-            continue
-        if construction in {"woven", "not knitted"} and chapter == "61":
-            continue
-        matched = [kw for kw in item.get("keywords", []) if kw.lower() in lower_desc]
-        item_tokens = set(_tokenize(f"{item['description']} {' '.join(item.get('keywords', []))}"))
-        # A generic "shirt" is compatible with both existing shirt tariff
-        # entries while construction is unresolved. BM25 can score the
-        # knitted T-shirt entry as zero because the query says "shirt" and
-        # the tariff description says "T-shirts". Retain this narrowly
-        # grounded alternative so the construction question can disambiguate.
-        shirt_construction_alternative = (
-            apparel
-            and chapter == "61"
-            and "shirt" in lower_desc
-            and any(term in item_tokens for term in {"tshirt", "vest", "singlet"})
-        )
-        if (base_score <= 0 or not (set(query_tokens) & item_tokens)) and not shirt_construction_alternative:
-            continue
-        if shirt_construction_alternative and base_score <= 0:
-            matched = matched or ["shirt"]
-            base_score = 0.001
-        boosted = base_score + 0.5 * len(matched)
-        scored.append((boosted, item, matched))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    candidates: List[HSCandidate] = []
-    for score, item, matched in scored[:top_k]:
-        candidates.append(
-            HSCandidate(
-                hs_code=item["hs_code"],
-                description=item["description"],
-                score=round(score, 3),
-                confidence=0.0,
-                matched_keywords=matched,
-            )
-        )
-
-    attribute_questions: List[HSAttributeQuestion] = []
-    if apparel:
-        if not re.search(r"\b(knit(?:ted)?|crochet(?:ed)?|woven)\b", lower_desc):
-            attribute_questions.append(HSAttributeQuestion(
-                field="construction", label="Fabric construction",
-                question="Is this garment knitted/crocheted or woven?",
-                options=["knitted", "woven"],
-            ))
-        if not re.search(r"\b(cotton|wool|silk|linen|polyester|nylon|acrylic)\b", lower_desc):
-            attribute_questions.append(HSAttributeQuestion(
-                field="material", label="Primary material",
-                question="What is the garment’s primary fibre or material?",
-            ))
-    elif heater:
-        if not re.search(r"\b(domestic|household|commercial|industrial)\b", lower_desc):
-            attribute_questions.append(HSAttributeQuestion(
-                field="end_use", label="Intended use",
-                question="Is the water heater intended for domestic, commercial, or industrial use?",
-                options=["domestic", "commercial", "industrial"],
-            ))
-        if not re.search(r"\b(gas|electric|solar)\b", lower_desc):
-            attribute_questions.append(HSAttributeQuestion(
-                field="fuel_type", label="Energy source",
-                question="What energy source does the water heater use?",
-                options=["gas", "electric", "solar", "other"],
-            ))
-    elif fruit and not re.search(r"\b(fresh|dried|frozen|processed)\b", lower_desc):
-        attribute_questions.append(HSAttributeQuestion(
-            field="condition", label="Product condition",
-            question="Are the mangoes fresh, dried, frozen, or otherwise processed?",
-            options=["fresh", "dried", "frozen", "processed"],
-        ))
-
-    disambiguation_prompt = " ".join(question.question for question in attribute_questions) or None
-    escalate = scomet_hit or bool(attribute_questions) or not candidates
-    escalation_reason = None
-    if scomet_hit:
-        escalation_reason = "Potential SCOMET / restricted item indicator detected."
-    elif attribute_questions:
-        escalation_reason = "Resolve the applicable product attributes before confirmation."
-    elif not candidates:
-        escalation_reason = "No compatible tariff entries matched; request expert classification."
-
-    explanation = (
-        f"Retrieved {len(candidates)} compatible candidate(s) from the ITC-HS master using BM25 lexical matching."
-    )
-
-    return HSClassifyResponse(
+    """Delegate HS classification to the hierarchical attribute-aware GRI engine."""
+    return classify_hs_product(
         shipment_id=shipment_id,
-        candidates=candidates,
-        explanation=explanation,
-        disambiguation_prompt=disambiguation_prompt,
-        escalate_to_expert=escalate,
-        escalation_reason=escalation_reason,
-        attribute_questions=attribute_questions,
+        product_description=product_description,
+        top_k=top_k,
+        classification_attributes=classification_attributes,
+        printed_hs_code=printed_hs_code,
     )
 
 
@@ -2066,6 +2017,7 @@ def parse_intake(
         invoice_date=fields.get("invoice_date"),
         importer_name=fields.get("importer_name"),
         importer_country=fields.get("importer_country"),
+        hs_code=fields.get("hs_code"),
         origin_city=fields.get("origin_city"),
         origin_country=fields["origin_country"],
         origin_country_inferred=fields["origin_country_inferred"],
@@ -2122,7 +2074,7 @@ def parse_intake(
                 owner_user_id,
                 twin.exporter_name,
                 twin.iec_code,
-                None,
+                twin.hs_code,
                 0,
                 twin.origin_city,
                 twin.origin_country,
@@ -2188,7 +2140,12 @@ def parse_intake(
         conn.close()
 
     missing, questions = detect_missing_slots(twin)
-    hs_resp = classify_hs_bm25(shipment_id, twin.product_description)
+    hs_resp = classify_hs_bm25(
+        shipment_id,
+        twin.product_description,
+        classification_attributes=twin.classification_attributes,
+        printed_hs_code=twin.hs_code,
+    )
 
     return IntakeResponse(
         shipment=twin,
@@ -2215,7 +2172,7 @@ def confirm_hs(
     if override and authenticated_role != "Compliance Reviewer":
         raise PermissionError("Compliance Reviewer role required for HS override.")
 
-    master_codes = {item["hs_code"] for item in _load_hs_master()}
+    master_codes = _known_hs_codes()
     if hs_code not in master_codes:
         raise ValueError(f"HS code {hs_code} is not in ITC-HS master catalogue.")
 
@@ -2241,8 +2198,9 @@ def confirm_hs(
             classification = classify_hs_bm25(
                 shipment_id,
                 twin.product_description,
-                top_k=len(master_codes),
+                top_k=max(25, len(_load_hs_master())),
                 classification_attributes=twin.classification_attributes,
+                printed_hs_code=twin.hs_code,
             )
             if hs_code not in {candidate.hs_code for candidate in classification.candidates}:
                 raise ValueError("Selected HS code is not compatible with the persisted shipment description and attributes.")
@@ -2262,6 +2220,13 @@ def confirm_hs(
             WHERE id = ?
             """,
             (hs_code, twin.status, twin.model_dump_json(), now, shipment_id),
+        )
+        conn.execute(
+            """
+            UPDATE assessments SET approval_status = 'stale'
+            WHERE shipment_id = ? AND approval_status = 'pending'
+            """,
+            (shipment_id,),
         )
         conn.execute(
             """

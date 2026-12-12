@@ -39,9 +39,15 @@ def evaluate_benefits(
     shipment_date: date,
     forced_schemes: Optional[List[str]] = None,
     use_advance_authorisation: bool = False,
+    exporter_category: Optional[str] = None,
 ) -> BenefitIQResult:
     """Solve optimal incentive bundle using a fresh OR-Tools CP-SAT model."""
-    filtered = filter_active_rules(confirmed_hs8, dest_country, shipment_date)
+    filtered = filter_active_rules(
+        confirmed_hs8,
+        dest_country,
+        shipment_date,
+        exporter_category=exporter_category,
+    )
     active_rules = filtered["active_rules"]
     seed_rules_by_id = {r["rule_id"]: r for r in load_rules_seed().get("rules", [])}
 

@@ -39,6 +39,7 @@ def classify_hs_endpoint(
         req.shipment_id,
         twin.product_description,
         classification_attributes=twin.classification_attributes,
+        printed_hs_code=twin.hs_code,
     )
 
 

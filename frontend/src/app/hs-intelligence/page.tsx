@@ -196,7 +196,9 @@ export default function HSIntelligencePage() {
     try {
       await updateActiveShipmentFields({
         classification_attributes: Object.fromEntries(
-          Object.entries(attributes).filter(([, value]) => Boolean(value?.trim()))
+          Object.entries(attributes).filter(
+            (entry): entry is [string, string] => Boolean(entry[1]?.trim())
+          )
         ),
       });
     } catch (error) {
@@ -327,6 +329,16 @@ export default function HSIntelligencePage() {
             selectedHs={selectedHs}
             confirmedHs={activeShipment?.confirmed_hs8 ?? null}
             explanation={classifyResult.explanation}
+            classificationStatus={classifyResult.classification_status}
+            whyThisHsCode={classifyResult.why_this_hs_code}
+            whyNotAlternatives={classifyResult.why_not_alternatives}
+            chapterLabel={classifyResult.chapter}
+            headingLabel={classifyResult.heading}
+            subheadingLabel={classifyResult.subheading}
+            relevantRules={classifyResult.relevant_classification_rules}
+            officialSources={classifyResult.official_source_references}
+            catalogueVersion={classifyResult.catalogue_version}
+            verificationResult={classifyResult.verification_result}
             onSelect={setSelectedHs}
           />
         </div>

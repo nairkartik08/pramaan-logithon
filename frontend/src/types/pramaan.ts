@@ -36,16 +36,33 @@ export interface HealthResponse {
   service: string;
 }
 
+export interface HSRejectedAlternative {
+  hs_code: string;
+  description: string;
+  reason: string;
+  violated_rule?: string | null;
+}
+
 export interface HSCandidate {
   hs_code: string;
   description: string;
   score: number;
   confidence: number;
   matched_keywords: string[];
+  chapter?: string | null;
+  heading?: string | null;
+  subheading?: string | null;
+  hierarchical_description?: string | null;
+  classification_state?: string | null;
+  matched_attributes?: string[];
+  missing_attributes?: string[];
+  applied_gri_rules?: string[];
+  verification_status?: string | null;
+  source_reference?: string | null;
 }
 
 export interface HSAttributeQuestion {
-  field: "construction" | "material" | "end_use" | "fuel_type" | "condition";
+  field: string;
   label: string;
   question: string;
   options: string[];
@@ -64,6 +81,25 @@ export interface HSClassifyResponse {
   escalate_to_expert: boolean;
   escalation_reason: string | null;
   attribute_questions: HSAttributeQuestion[];
+  original_product_description?: string | null;
+  extracted_attributes?: Record<string, unknown>;
+  classification_status?: string | null;
+  recommended_hs_code?: string | null;
+  official_description?: string | null;
+  chapter?: string | null;
+  heading?: string | null;
+  subheading?: string | null;
+  why_this_hs_code?: string | null;
+  why_not_alternatives?: HSRejectedAlternative[];
+  matched_attributes?: string[];
+  conflicting_attributes?: string[];
+  missing_attributes?: string[];
+  relevant_classification_rules?: string[];
+  official_source_references?: string[];
+  catalogue_version?: string | null;
+  verification_result?: string | null;
+  human_confirmation_required?: boolean;
+  retrieval_mode?: string | null;
 }
 
 export interface HSConfirmationRequest {

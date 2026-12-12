@@ -7,16 +7,42 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class HSAttributeEvaluation(BaseModel):
+    field: str
+    label: str
+    status: Literal["MATCH", "CONTRADICTION", "UNKNOWN", "NOT_APPLICABLE"]
+    product_value: Optional[str] = None
+    rule_requirement: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class HSRejectedAlternative(BaseModel):
+    hs_code: str
+    description: str
+    reason: str
+    violated_rule: Optional[str] = None
+
+
 class HSCandidate(BaseModel):
     hs_code: str
     description: str
     score: float
     confidence: float = 0.0
     matched_keywords: List[str] = Field(default_factory=list)
+    chapter: Optional[str] = None
+    heading: Optional[str] = None
+    subheading: Optional[str] = None
+    hierarchical_description: Optional[str] = None
+    classification_state: Optional[str] = None
+    matched_attributes: List[str] = Field(default_factory=list)
+    missing_attributes: List[str] = Field(default_factory=list)
+    applied_gri_rules: List[str] = Field(default_factory=list)
+    verification_status: Optional[str] = None
+    source_reference: Optional[str] = None
 
 
 class HSAttributeQuestion(BaseModel):
-    field: Literal["construction", "material", "end_use", "fuel_type", "condition"]
+    field: str
     label: str
     question: str
     options: List[str] = Field(default_factory=list)
@@ -35,6 +61,25 @@ class HSClassifyResponse(BaseModel):
     escalate_to_expert: bool = False
     escalation_reason: Optional[str] = None
     attribute_questions: List[HSAttributeQuestion] = Field(default_factory=list)
+    original_product_description: Optional[str] = None
+    extracted_attributes: Dict[str, Any] = Field(default_factory=dict)
+    classification_status: Optional[str] = None
+    recommended_hs_code: Optional[str] = None
+    official_description: Optional[str] = None
+    chapter: Optional[str] = None
+    heading: Optional[str] = None
+    subheading: Optional[str] = None
+    why_this_hs_code: Optional[str] = None
+    why_not_alternatives: List[HSRejectedAlternative] = Field(default_factory=list)
+    matched_attributes: List[str] = Field(default_factory=list)
+    conflicting_attributes: List[str] = Field(default_factory=list)
+    missing_attributes: List[str] = Field(default_factory=list)
+    relevant_classification_rules: List[str] = Field(default_factory=list)
+    official_source_references: List[str] = Field(default_factory=list)
+    catalogue_version: Optional[str] = None
+    verification_result: Optional[str] = None
+    human_confirmation_required: bool = True
+    retrieval_mode: Optional[str] = None
 
 
 class HSConfirmationRequest(BaseModel):

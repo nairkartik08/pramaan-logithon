@@ -9,15 +9,12 @@ import { RuleDiffPanel } from "@/components/rulepulse/rule-diff-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 import {
   RULEPULSE_PRESETS,
   type ExtendedRuleSimulateResult,
 } from "@/lib/rulepulse-mock";
 import type { RuleSimulateRequest } from "@/types/pramaan";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ||
-  "http://localhost:8000";
 
 export default function RulePulsePage() {
   const { sessionAlerts, addSessionAlert } =
@@ -35,32 +32,22 @@ export default function RulePulsePage() {
     setIsSimulating(true);
     setSimError(null);
     try {
-      const resp = await fetch(`${API_BASE}/api/v1/rulepulse/simulate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.detail || `HTTP ${resp.status}`);
-      }
+      const data = await api.simulateRuleUpdate(form);
       const result: ExtendedRuleSimulateResult = {
         ...data,
         effective_date: form.effective_date,
-        target_hs_prefix: form.target_hs_prefix,
         old_cap_inr_per_unit: null,
         new_cap_inr_per_unit: form.new_cap_inr_per_unit ?? null,
-        total_open_delta_inr: (data.affected_open_shipments || []).reduce(
-          (acc: number, s: { delta_inr?: number }) => acc + (s.delta_inr || 0),
-          0
-        ),
-        closed_preserved_count: 0,
       };
       setLatestDiff(result);
       addSessionAlert(data);
     } catch (err) {
       setSimError(
-        err instanceof Error ? err.message : "Backend simulation failed."
+        err instanceof ApiError
+          ? `API ${err.status}: ${err.detail}`
+          : err instanceof Error
+          ? err.message
+          : "Simulation failed. Check that the backend server is running."
       );
     } finally {
       setIsSimulating(false);
@@ -93,6 +80,18 @@ export default function RulePulsePage() {
           </Link>
         </Button>
       </div>
+
+      {simError && (
+        <div className="rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200">
+          {simError}
+        </div>
+      )}
+
+      {isSimulating && (
+        <div className="rounded-lg border border-border bg-[#050912] px-4 py-2.5 text-xs text-slate-400">
+          Running policy impact simulation against open shipments...
+        </div>
+      )}
 
       <RuleDiffPanel
         form={form}

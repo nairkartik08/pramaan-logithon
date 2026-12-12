@@ -18,8 +18,13 @@ router = APIRouter()
 def compare_routes_endpoint(
     hs_code: str = Query(..., description="Confirmed 8-digit ITC-HS code"),
     shipment_date: date = Query(default_factory=date.today, description="Shipment date (YYYY-MM-DD)"),
+    exporter_category: Optional[str] = Query(default=None, description="Exporter category (DTA or AA/EOU/SEZ)"),
 ):
-    return compare_market_routes(confirmed_hs8=hs_code, shipment_date=shipment_date)
+    return compare_market_routes(
+        confirmed_hs8=hs_code,
+        shipment_date=shipment_date,
+        exporter_category=exporter_category,
+    )
 
 
 @router.get("/graph")
@@ -33,6 +38,7 @@ def trade_graph_endpoint(
         confirmed_hs8=hs_code,
         dest_country=dest_country,
         shipment_date=shipment_date,
+        exporter_category=exporter_category,
     )
 
 

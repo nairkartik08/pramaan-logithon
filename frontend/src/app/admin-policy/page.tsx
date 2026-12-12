@@ -14,6 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 
 interface PolicyRecord {
   version_id: string;
@@ -39,10 +40,6 @@ interface PolicyRecord {
   published_at: string | null;
   created_at: string;
 }
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ||
-  "http://localhost:8000";
 
 export default function AdminPolicyPage() {
   const { userRole, setUserRole } = useShipmentContext();
@@ -81,14 +78,12 @@ export default function AdminPolicyPage() {
   async function loadPolicies() {
     setLoading(true);
     try {
-      const resp = await fetch(`${API_BASE}/api/v1/policies`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
+      const data = await api.listPolicies<PolicyRecord>();
       setPolicies(Array.isArray(data.policies) ? data.policies : []);
     } catch (err) {
       setFeedback({
         type: "error",
-        message: `Failed to load policies from backend: ${err instanceof Error ? err.message : "Unknown error"}`,
+        message: `Failed to load policies: ${err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Unknown error"}`,
       });
     } finally {
       setLoading(false);
@@ -168,21 +163,14 @@ export default function AdminPolicyPage() {
     };
 
     try {
-      const url = editingVersionId
-        ? `${API_BASE}/api/v1/policies/${editingVersionId}`
-        : `${API_BASE}/api/v1/policies`;
-      const method = editingVersionId ? "PUT" : "POST";
-      const resp = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Role": "policy_admin",
-          "X-User-Id": "admin_user",
-        },
-        body: JSON.stringify(payload),
+      const data = await api.savePolicy<{
+        version_id: string;
+        version_number: number;
+      }>(payload, {
+        editingVersionId,
+        role: "policy_admin",
+        userId: "admin_user",
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
       await loadPolicies();
       resetForm();
       setFeedback({
@@ -194,7 +182,12 @@ export default function AdminPolicyPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        message: err instanceof Error ? err.message : "Failed to save policy.",
+        message:
+          err instanceof ApiError
+            ? err.detail
+            : err instanceof Error
+            ? err.message
+            : "Failed to save policy.",
       });
     } finally {
       setSubmitting(false);
@@ -204,42 +197,51 @@ export default function AdminPolicyPage() {
   async function handleVerify(versionId: string) {
     setFeedback(null);
     try {
-      const resp = await fetch(`${API_BASE}/api/v1/policies/${versionId}/verify`, {
-        method: "POST",
-        headers: { "X-User-Role": "policy_admin", "X-User-Id": "admin_user" },
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      await api.verifyPolicy(versionId, "policy_admin", "admin_user");
       await loadPolicies();
       setFeedback({ type: "success", message: `Verified source for ${versionId}.` });
     } catch (err) {
-      setFeedback({ type: "error", message: err instanceof Error ? err.message : "Verification failed." });
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof ApiError
+            ? err.detail
+            : err instanceof Error
+            ? err.message
+            : "Verification failed.",
+      });
     }
   }
 
   async function handlePublish(versionId: string) {
     setFeedback(null);
     try {
-      const resp = await fetch(`${API_BASE}/api/v1/policies/${versionId}/publish`, {
-        method: "POST",
-        headers: { "X-User-Role": "policy_admin", "X-User-Id": "admin_user" },
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      const data = await api.publishPolicy<{ notifications_created?: number }>(
+        versionId,
+        "policy_admin",
+        "admin_user"
+      );
       await loadPolicies();
       setFeedback({
         type: "success",
         message: `Published ${versionId}. ${data.notifications_created ?? 0} exporter notification(s) generated.`,
       });
     } catch (err) {
-      setFeedback({ type: "error", message: err instanceof Error ? err.message : "Publish failed." });
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof ApiError
+            ? err.detail
+            : err instanceof Error
+            ? err.message
+            : "Publish failed.",
+      });
     }
   }
 
   async function handleViewHistory(policyId: string) {
     try {
-      const resp = await fetch(`${API_BASE}/api/v1/policies/${policyId}/history`);
-      const data = await resp.json();
+      const data = await api.getPolicyHistory<PolicyRecord>(policyId);
       setHistoryVersions(data.versions || []);
     } catch {
       setHistoryVersions([]);

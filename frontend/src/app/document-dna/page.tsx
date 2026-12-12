@@ -12,14 +12,42 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 import {
   buildDocPairFromShipment,
   DOC_DNA_PRESETS,
   mockPredictHoldRisk,
   mockReconcileDocuments,
   mockRun8Checks,
+  type ExtendedDocCheckResult,
 } from "@/lib/doc-dna-mock";
-import type { DocReconcileResponse, DocumentPayload } from "@/types/pramaan";
+import type {
+  DocReconcileResponse,
+  DocumentPayload,
+  HoldRiskResponse,
+} from "@/types/pramaan";
+
+function toExtendedResult(
+  base: DocReconcileResponse["after"]
+): ExtendedDocCheckResult {
+  const documentsScore = Math.max(
+    0,
+    100 - (base.high_severity_count * 20 + base.med_severity_count * 10)
+  );
+  const consistencyScore = Math.max(
+    0,
+    100 - (base.high_severity_count * 25 + base.med_severity_count * 10)
+  );
+  return {
+    ...base,
+    subScores: {
+      compliance: 100,
+      documents: documentsScore,
+      consistency: consistencyScore,
+      claims: 100,
+    },
+  };
+}
 
 export default function DocumentDnaPage() {
   const { activeShipment } = useShipmentContext();
@@ -32,6 +60,13 @@ export default function DocumentDnaPage() {
   );
   const [reconciliation, setReconciliation] =
     useState<DocReconcileResponse | null>(null);
+  const [liveCheckResult, setLiveCheckResult] =
+    useState<ExtendedDocCheckResult | null>(null);
+  const [liveHoldRisk, setLiveHoldRisk] = useState<HoldRiskResponse | null>(
+    null
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
 
   useEffect(() => {
     if (!activeShipment) return;
@@ -46,18 +81,71 @@ export default function DocumentDnaPage() {
     ? reconciliation.draft_packing_list
     : packingList;
 
+  useEffect(() => {
+    let cancelled = false;
+    setIsChecking(true);
+    setSyncError(null);
+
+    const invQty = Math.max(1, Number(activeInvoice.quantity ?? 1));
+    const pklQty = Number(activePackingList.quantity ?? invQty);
+    const invWt = Math.max(1, Number(activeInvoice.net_weight_kg ?? 1));
+    const pklWt = Number(activePackingList.net_weight_kg ?? invWt);
+    const qtyMismatchRatio = Math.abs(invQty - pklQty) / invQty;
+    const weightMismatchRatio = Math.abs(invWt - pklWt) / invWt;
+    const missingOrigin = String(activeInvoice.origin_declaration ?? "").trim()
+      ? 0
+      : 1;
+    const missingCifIns =
+      String(activeInvoice.incoterm ?? "FOB").toUpperCase() === "CIF" &&
+      !String(activeInvoice.insurance_ref ?? "").trim()
+        ? 1
+        : 0;
+
+    Promise.all([
+      api.checkDocuments(activeInvoice, activePackingList),
+      api.predictHoldRisk({
+        qty_mismatch_ratio: qtyMismatchRatio,
+        weight_mismatch_ratio: weightMismatchRatio,
+        missing_origin_decl: missingOrigin,
+        missing_cif_insurance: missingCifIns,
+      }),
+    ])
+      .then(([docRes, riskRes]) => {
+        if (cancelled) return;
+        setLiveCheckResult(toExtendedResult(docRes));
+        setLiveHoldRisk(riskRes);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLiveCheckResult(null);
+        setLiveHoldRisk(null);
+        setSyncError(
+          err instanceof ApiError
+            ? `Live check unavailable (${err.status}): showing local preview.`
+            : "Live server unreachable: showing local preview."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsChecking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeInvoice, activePackingList]);
+
   const checkResult = useMemo(
-    () => mockRun8Checks(activeInvoice, activePackingList),
-    [activeInvoice, activePackingList]
+    () => liveCheckResult ?? mockRun8Checks(activeInvoice, activePackingList),
+    [liveCheckResult, activeInvoice, activePackingList]
   );
 
   const holdRisk = useMemo(
-    () => mockPredictHoldRisk(activeInvoice, activePackingList),
-    [activeInvoice, activePackingList]
+    () => liveHoldRisk ?? mockPredictHoldRisk(activeInvoice, activePackingList),
+    [liveHoldRisk, activeInvoice, activePackingList]
   );
 
-  function handleApplyFixes() {
-    const res = mockReconcileDocuments(invoice, packingList, {
+  async function handleApplyFixes() {
+    const fixes = {
       quantity: Number(invoice.quantity ?? 0),
       net_weight_kg: Number(invoice.net_weight_kg ?? 0),
       insurance_ref:
@@ -66,8 +154,17 @@ export default function DocumentDnaPage() {
           ? "DRAFT-MARITIME-POLICY-001"
           : undefined,
       generate_origin_declaration: true,
-    });
-    setReconciliation(res);
+    };
+    setSyncError(null);
+    try {
+      const res = await api.reconcileDocuments(invoice, packingList, fixes);
+      setReconciliation(res);
+      setLiveCheckResult(toExtendedResult(res.after));
+    } catch {
+      const fallback = mockReconcileDocuments(invoice, packingList, fixes);
+      setReconciliation(fallback);
+      setSyncError("Live server unreachable: draft fixes applied locally.");
+    }
   }
 
   function handleResetDraft() {
@@ -133,6 +230,18 @@ export default function DocumentDnaPage() {
           ))}
         </CardContent>
       </Card>
+
+      {syncError && (
+        <div className="rounded-lg border border-amber-500/30 bg-[#091020] px-4 py-2.5 text-xs text-amber-200">
+          {syncError}
+        </div>
+      )}
+
+      {isChecking && !syncError && (
+        <div className="rounded-lg border border-border bg-[#050912] px-4 py-2 text-xs text-slate-400">
+          Running live document cross-checks...
+        </div>
+      )}
 
       <ReadinessGauge
         result={checkResult}

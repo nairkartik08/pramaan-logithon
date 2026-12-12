@@ -53,6 +53,12 @@ def evaluate_shipment_endpoint(shipment_id: str):
     if not twin.hs_confirmed or not twin.confirmed_hs8:
         raise HTTPException(status_code=400, detail="HS code must be confirmed before BenefitIQ evaluation")
 
+    exporter_category: Optional[str] = None
+    if twin.input_sourcing == "Imported / AA":
+        exporter_category = "AA"
+    elif twin.input_sourcing or twin.exporter_type:
+        exporter_category = "DTA"
+
     return evaluate_benefits(
         shipment_id=twin.shipment_id,
         confirmed_hs8=twin.confirmed_hs8,
@@ -60,4 +66,6 @@ def evaluate_shipment_endpoint(shipment_id: str):
         fob_value_inr=twin.fob_value_inr,
         quantity=twin.quantity,
         shipment_date=twin.shipment_date or date.today(),
+        use_advance_authorisation=(twin.input_sourcing == "Imported / AA"),
+        exporter_category=exporter_category,
     )

@@ -310,9 +310,15 @@ def serialize_react_flow(
     confirmed_hs8: str,
     dest_country: str,
     shipment_date: date,
+    exporter_category: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Serialize relevant TradeGraph subgraph into React Flow-compatible nodes and edges."""
-    filtered = filter_active_rules(confirmed_hs8, dest_country, shipment_date)
+    filtered = filter_active_rules(
+        confirmed_hs8,
+        dest_country,
+        shipment_date,
+        exporter_category=exporter_category or "DTA",
+    )
     nodes: List[Dict[str, Any]] = [
         {
             "id": f"HS:{confirmed_hs8}",
@@ -366,12 +372,18 @@ def serialize_react_flow(
 def compare_market_routes(
     confirmed_hs8: str,
     shipment_date: date,
+    exporter_category: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Compare factual destination requirements across DE, AE, and US without declaring a winner."""
     routes: List[Dict[str, Any]] = []
     for dest in ("DE", "AE", "US"):
         profile = DESTINATION_PROFILES[dest]
-        filtered = filter_active_rules(confirmed_hs8, dest, shipment_date)
+        filtered = filter_active_rules(
+            confirmed_hs8,
+            dest,
+            shipment_date,
+            exporter_category=exporter_category or "DTA",
+        )
         routes.append(
             {
                 "destination_country": dest,
