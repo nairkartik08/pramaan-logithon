@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Calendar, Lock } from "lucide-react";
+import { AlertCircle, ArrowRight, Calendar, Lock } from "lucide-react";
 
 import { MarketRouteTable } from "@/components/tradegraph/market-route-table";
 import { RuleCitationCard } from "@/components/tradegraph/rule-citation-card";
@@ -11,30 +11,36 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import {
-  buildMockMarketRouteCompare,
-  buildMockTradeGraph,
-  HS_PRESET_OPTIONS,
-} from "@/lib/tradegraph-mock";
+import { api, ApiError } from "@/lib/api";
+import type {
+  MarketRouteCompareResponse,
+  TradeGraphResponse,
+} from "@/types/pramaan";
 
 export default function TradeGraphPage() {
   const { activeShipment } = useShipmentContext();
 
-  const initialHs = activeShipment?.confirmed_hs8 ?? "61091000";
+  const initialHs = activeShipment?.confirmed_hs8 ?? "";
   const initialDest = (
+    activeShipment?.destination_country === "DE" ||
     activeShipment?.destination_country === "AE" ||
     activeShipment?.destination_country === "US"
       ? activeShipment.destination_country
-      : "DE"
-  ) as "DE" | "AE" | "US";
-  const initialDate = activeShipment?.shipment_date ?? "2026-12-18";
+      : ""
+  ) as "" | "DE" | "AE" | "US";
+  const initialDate = activeShipment?.shipment_date ?? "";
 
   const [hsCode, setHsCode] = useState(initialHs);
-  const [destCountry, setDestCountry] = useState<"DE" | "AE" | "US">(
+  const [destCountry, setDestCountry] = useState<"" | "DE" | "AE" | "US">(
     initialDest
   );
   const [shipmentDate, setShipmentDate] = useState(initialDate);
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
+  const [graph, setGraph] = useState<TradeGraphResponse | null>(null);
+  const [comparison, setComparison] =
+    useState<MarketRouteCompareResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [routeError, setRouteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeShipment?.confirmed_hs8) {
@@ -46,10 +52,15 @@ export default function TradeGraphPage() {
       activeShipment?.destination_country === "US"
     ) {
       setDestCountry(activeShipment.destination_country);
+    } else {
+      setDestCountry("");
     }
     if (activeShipment?.shipment_date) {
       setShipmentDate(activeShipment.shipment_date);
+    } else {
+      setShipmentDate("");
     }
+    if (!activeShipment?.confirmed_hs8) setHsCode("");
   }, [
     activeShipment?.shipment_id,
     activeShipment?.confirmed_hs8,
@@ -57,15 +68,46 @@ export default function TradeGraphPage() {
     activeShipment?.shipment_date,
   ]);
 
-  const graph = useMemo(
-    () => buildMockTradeGraph(hsCode, destCountry, shipmentDate),
-    [hsCode, destCountry, shipmentDate]
-  );
+  useEffect(() => {
+    if (!hsCode || !destCountry || !shipmentDate) {
+      setGraph(null);
+      setComparison(null);
+      setRouteError(null);
+      return;
+    }
 
-  const comparison = useMemo(
-    () => buildMockMarketRouteCompare(hsCode, shipmentDate),
-    [hsCode, shipmentDate]
-  );
+    let cancelled = false;
+    setIsLoading(true);
+    setRouteError(null);
+    setSelectedRuleId(null);
+
+    void Promise.all([
+      api.getTradeGraph(hsCode, destCountry, shipmentDate),
+      api.compareMarketRoutes(hsCode, shipmentDate),
+    ])
+      .then(([graphResponse, comparisonResponse]) => {
+        if (cancelled) return;
+        setGraph(graphResponse);
+        setComparison(comparisonResponse);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setGraph(null);
+        setComparison(null);
+        setRouteError(
+          err instanceof ApiError
+            ? `API ${err.status}: ${err.detail}`
+            : "Could not reach the MarketRoute service. Check that the backend server is running."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hsCode, destCountry, shipmentDate]);
 
   const hsNotConfirmed = !activeShipment?.hs_confirmed;
 
@@ -106,8 +148,8 @@ export default function TradeGraphPage() {
                   HS Code Not Confirmed Yet
                 </p>
                 <p className="text-xs text-slate-400">
-                  Showing sample rules below. Confirm your 8-digit HS code in
-                  the HS Code Gate to lock rules for this shipment.
+                  Confirm your 8-digit HS code in the HS Code Gate before
+                  fetching shipment-specific rules.
                 </p>
               </div>
             </div>
@@ -132,17 +174,18 @@ export default function TradeGraphPage() {
               <select
                 id="tg-hs-select"
                 value={hsCode}
+                disabled={!hsCode}
                 onChange={(e) => {
                   setHsCode(e.target.value);
                   setSelectedRuleId(null);
                 }}
                 className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               >
-                {HS_PRESET_OPTIONS.map((opt) => (
-                  <option key={opt.hs_code} value={opt.hs_code}>
-                    {opt.label}
-                  </option>
-                ))}
+                {hsCode ? (
+                  <option value={hsCode}>{hsCode}</option>
+                ) : (
+                  <option value="">No confirmed HS code</option>
+                )}
               </select>
             </div>
 
@@ -156,11 +199,13 @@ export default function TradeGraphPage() {
               <select
                 id="tg-dest-select"
                 value={destCountry}
+                disabled={!destCountry}
                 onChange={(e) =>
                   setDestCountry(e.target.value as "DE" | "AE" | "US")
                 }
                 className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
               >
+                {!destCountry && <option value="">No shipment destination</option>}
                 <option value="DE">DE · Germany (EU)</option>
                 <option value="AE">AE · UAE (CEPA)</option>
                 <option value="US">US · United States (MFN)</option>
@@ -179,6 +224,7 @@ export default function TradeGraphPage() {
                 id="tg-date-input"
                 type="date"
                 value={shipmentDate}
+                disabled={!shipmentDate}
                 onChange={(e) => setShipmentDate(e.target.value)}
                 className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
               />
@@ -193,6 +239,7 @@ export default function TradeGraphPage() {
               type="button"
               size="sm"
               variant={shipmentDate === "2026-12-18" ? "cobalt" : "outline"}
+              disabled={!shipmentDate}
               onClick={() => setShipmentDate("2026-12-18")}
             >
               2026-12-18 (Active)
@@ -201,6 +248,7 @@ export default function TradeGraphPage() {
               type="button"
               size="sm"
               variant={shipmentDate === "2027-01-05" ? "destructive" : "outline"}
+              disabled={!shipmentDate}
               onClick={() => setShipmentDate("2027-01-05")}
             >
               2027-01-05 (Post-Expiry)
@@ -209,32 +257,64 @@ export default function TradeGraphPage() {
         </CardContent>
       </Card>
 
-      {/* React Flow TradeGraph + Citation Cards */}
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-7">
-          <TradeGraphCanvas
-            graph={graph}
-            selectedRuleId={selectedRuleId}
-            onSelectRule={setSelectedRuleId}
-          />
+      {isLoading && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-xs text-[#93C5FD]"
+        >
+          <span>Loading live route and policy data...</span>
         </div>
-        <div className="xl:col-span-5">
-          <RuleCitationCard
-            activeRules={graph.meta.active_rules}
-            expiredRules={graph.meta.expired_rules}
-            shipmentDate={shipmentDate}
-            selectedRuleId={selectedRuleId}
-            onSelectRule={setSelectedRuleId}
-          />
-        </div>
-      </div>
+      )}
 
-      {/* MarketRoute Side-by-Side Comparison */}
-      <MarketRouteTable
-        comparison={comparison}
-        selectedDest={destCountry}
-        onSelectDest={setDestCountry}
-      />
+      {routeError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <span>{routeError}</span>
+        </div>
+      )}
+
+      {!isLoading && !routeError && (!hsCode || !destCountry || !shipmentDate) && (
+        <Card className="border-dashed bg-[#050912]">
+          <CardContent className="p-5 text-xs text-slate-400">
+            Confirm a shipment HS code and ensure the shipment destination and
+            date are available before loading MarketRoute data.
+          </CardContent>
+        </Card>
+      )}
+
+      {/* React Flow TradeGraph + Citation Cards */}
+      {graph && comparison && (
+        <>
+          <div className="grid gap-6 xl:grid-cols-12">
+            <div className="xl:col-span-7">
+              <TradeGraphCanvas
+                graph={graph}
+                selectedRuleId={selectedRuleId}
+                onSelectRule={setSelectedRuleId}
+              />
+            </div>
+            <div className="xl:col-span-5">
+              <RuleCitationCard
+                activeRules={graph.meta.active_rules}
+                expiredRules={graph.meta.expired_rules}
+                shipmentDate={shipmentDate}
+                selectedRuleId={selectedRuleId}
+                onSelectRule={setSelectedRuleId}
+              />
+            </div>
+          </div>
+
+          {/* MarketRoute Side-by-Side Comparison */}
+          <MarketRouteTable
+            comparison={comparison}
+            selectedDest={destCountry as "DE" | "AE" | "US"}
+            onSelectDest={(dest) => setDestCountry(dest)}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -13,14 +13,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { UserRole } from "@/types/pramaan";
+import type { AuthRole } from "@/types/pramaan";
 
 interface ConfirmHSDialogProps {
   selectedHs: string;
   confirmedHs: string | null;
   hsConfirmed: boolean;
   escalateToExpert: boolean;
-  userRole: UserRole;
+  authRole: AuthRole | null;
+  authUsername: string | null;
+  isConfirming?: boolean;
   onConfirm: (params: {
     hsCode: string;
     confirmedBy: string;
@@ -33,20 +35,23 @@ export function ConfirmHSDialog({
   confirmedHs,
   hsConfirmed,
   escalateToExpert,
-  userRole,
+  authRole,
+  authUsername,
+  isConfirming = false,
   onConfirm,
 }: ConfirmHSDialogProps) {
-  const [confirmedBy, setConfirmedBy] = useState<string>(userRole);
+  const [confirmedBy, setConfirmedBy] = useState<string>(authUsername ?? "");
   const [manualOverride, setManualOverride] = useState(false);
 
-  const isReviewer = userRole === "Compliance Reviewer";
+  const isReviewer = authRole === "Compliance Reviewer";
+  const isAuthenticated = Boolean(authUsername);
   const blockedByEscalation = escalateToExpert && !(manualOverride && isReviewer);
 
   function handleConfirm() {
     if (!selectedHs || blockedByEscalation) return;
     onConfirm({
       hsCode: selectedHs,
-      confirmedBy: confirmedBy.trim() || userRole,
+      confirmedBy: confirmedBy.trim() || authUsername || "",
       override: escalateToExpert && manualOverride,
     });
   }
@@ -80,6 +85,9 @@ export function ConfirmHSDialog({
         <CardDescription>
           Rules, incentive calculations, and export filings stay paused until
           you confirm the 8-digit ITC-HS code.
+          <span className="mt-1 block">
+            Final HS classification requires human approval.
+          </span>
         </CardDescription>
       </CardHeader>
 
@@ -118,10 +126,8 @@ export function ConfirmHSDialog({
               Escalation Gate Active — Standard Confirmation Disabled
             </p>
             <p className="text-amber-200/80">
-              Resolve the product attribute prompt above to raise confidence, or
-              switch Persona Role (top header) to{" "}
-              <strong className="text-white">Compliance Reviewer</strong> and
-              authorize an explicit override.
+              Resolve and save the requested product attributes, or ask an authenticated
+              Compliance Reviewer to authorize an audited override.{" "}
             </p>
             {isReviewer && (
               <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-white">
@@ -145,12 +151,14 @@ export function ConfirmHSDialog({
             type="button"
             variant="cobalt"
             size="lg"
-            disabled={!selectedHs || blockedByEscalation}
+            disabled={!isAuthenticated || !selectedHs || blockedByEscalation || isConfirming}
             onClick={handleConfirm}
           >
             <CheckCircle2 className="h-4 w-4" />
             <span>
-              {hsConfirmed && confirmedHs === selectedHs
+              {isConfirming
+                ? "Saving HS Confirmation..."
+                : hsConfirmed && confirmedHs === selectedHs
                 ? "HS Code Confirmed"
                 : `Confirm HS ${selectedHs || "Code"}`}
             </span>

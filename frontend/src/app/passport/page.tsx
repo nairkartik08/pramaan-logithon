@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
+import { api, ApiError } from "@/lib/api";
 import {
   mockApprovePassport,
   mockAssemblePassport,
@@ -21,8 +22,11 @@ import {
 import type { PassportApprovalRequest, PassportResponse } from "@/types/pramaan";
 
 export default function PassportPage() {
-  const { activeShipment, userRole, updateActiveShipmentFields } =
-    useShipmentContext();
+  const {
+    activeShipment,
+    authUser,
+    ingestShipmentRecord,
+  } = useShipmentContext();
 
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() =>
     activeShipment ? "active-twin" : PASSPORT_SCENARIO_PRESETS[0].id
@@ -48,19 +52,65 @@ export default function PassportPage() {
       auditLog: [assembled.initialAudit],
     };
   });
+  const [isLoadingPassport, setIsLoadingPassport] = useState(false);
+  const [passportError, setPassportError] = useState<string | null>(null);
+  const [loadedBackendAssessment, setLoadedBackendAssessment] = useState(false);
+
+  const isPersistedActiveShipment = Boolean(
+    activeShipment &&
+      !activeShipment.shipment_id.startsWith("SHP-PASSPORT-") &&
+      !activeShipment.shipment_id.startsWith("PREVIEW-")
+  );
 
   useEffect(() => {
     if (!activeShipment) return;
     setSelectedPresetId("active-twin");
-    const assembled = mockAssemblePassport(activeShipment);
-    setPassportState({
-      passport: assembled.passport,
-      auditLog: [assembled.initialAudit],
-    });
+    if (
+      activeShipment.shipment_id.startsWith("SHP-PASSPORT-") ||
+      activeShipment.shipment_id.startsWith("PREVIEW-")
+    ) {
+      const assembled = mockAssemblePassport(activeShipment);
+      setLoadedBackendAssessment(false);
+      setPassportState({
+        passport: assembled.passport,
+        auditLog: [assembled.initialAudit],
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingPassport(true);
+    setPassportError(null);
+    void api
+      .getPassport(activeShipment.shipment_id)
+      .then((passport) => {
+        if (cancelled) return;
+        setPassportState({
+          passport,
+          auditLog: passport.audit_log ?? [],
+        });
+        setLoadedBackendAssessment(true);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setPassportError(
+          error instanceof ApiError
+            ? `API ${error.status}: ${error.detail}`
+            : "Could not load the persisted approval assessment."
+        );
+        setLoadedBackendAssessment(false);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPassport(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [activeShipment?.shipment_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function loadFromPreset(preset: PassportScenarioPreset) {
     setSelectedPresetId(preset.id);
+    setLoadedBackendAssessment(false);
     const assembled = mockAssemblePassport(preset.shipment, {
       invoice: preset.invoice,
       packingList: preset.packingList,
@@ -71,19 +121,40 @@ export default function PassportPage() {
     });
   }
 
-  function loadFromActiveTwin() {
+  async function loadFromActiveTwin() {
     if (!activeShipment) return;
     setSelectedPresetId("active-twin");
-    const assembled = mockAssemblePassport(activeShipment);
-    setPassportState({
-      passport: assembled.passport,
-      auditLog: [assembled.initialAudit],
-    });
+    if (!isPersistedActiveShipment) {
+      const assembled = mockAssemblePassport(activeShipment);
+      setPassportState({
+        passport: assembled.passport,
+        auditLog: [assembled.initialAudit],
+      });
+      setLoadedBackendAssessment(false);
+      return;
+    }
+
+    setIsLoadingPassport(true);
+    setPassportError(null);
+    try {
+      const passport = await api.getPassport(activeShipment.shipment_id);
+      setPassportState({ passport, auditLog: passport.audit_log ?? [] });
+      setLoadedBackendAssessment(true);
+    } catch (error) {
+      setLoadedBackendAssessment(false);
+      setPassportError(
+        error instanceof ApiError
+          ? `API ${error.status}: ${error.detail}`
+          : "Could not load the persisted approval assessment."
+      );
+    } finally {
+      setIsLoadingPassport(false);
+    }
   }
 
-  function handleReassemble() {
+  async function handleReassemble() {
     if (selectedPresetId === "active-twin" && activeShipment) {
-      loadFromActiveTwin();
+      await loadFromActiveTwin();
       return;
     }
     const preset =
@@ -92,7 +163,30 @@ export default function PassportPage() {
     loadFromPreset(preset);
   }
 
-  function handleDecision(req: PassportApprovalRequest) {
+  async function handleDecision(req: PassportApprovalRequest) {
+    if (
+      selectedPresetId === "active-twin" &&
+      isPersistedActiveShipment &&
+      activeShipment
+    ) {
+      const updated = await api.approvePassport(
+        activeShipment.shipment_id,
+        req
+      );
+      setPassportState({
+        passport: updated,
+        auditLog: updated.audit_log ?? [],
+      });
+      setLoadedBackendAssessment(true);
+      if (authUser?.role !== "Compliance Reviewer") {
+        const persistedRecord = await api.getOwnedShipment(
+          activeShipment.shipment_id
+        );
+        ingestShipmentRecord(persistedRecord);
+      }
+      return;
+    }
+
     const { passport: updated, auditEntry } = mockApprovePassport(
       passportState.passport,
       req
@@ -101,15 +195,6 @@ export default function PassportPage() {
       passport: updated,
       auditLog: [auditEntry, ...prev.auditLog],
     }));
-
-    if (
-      activeShipment &&
-      activeShipment.shipment_id === updated.shipment.shipment_id
-    ) {
-      updateActiveShipmentFields({
-        status: updated.approval_status === "approved" ? "approved" : "escalated",
-      });
-    }
   }
 
   return (
@@ -138,7 +223,12 @@ export default function PassportPage() {
               <span>Back to Cockpit</span>
             </Link>
           </Button>
-          <Button variant="cobalt" size="sm" onClick={handleReassemble}>
+          <Button
+            variant="cobalt"
+            size="sm"
+            disabled={isLoadingPassport}
+            onClick={() => void handleReassemble()}
+          >
             <RefreshCw className="h-4 w-4" />
             <span>Refresh Summary</span>
           </Button>
@@ -159,7 +249,7 @@ export default function PassportPage() {
                 variant={
                   selectedPresetId === "active-twin" ? "cobalt" : "outline"
                 }
-                onClick={loadFromActiveTwin}
+                onClick={() => void loadFromActiveTwin()}
               >
                 Active Twin: {activeShipment.shipment_id}
               </Button>
@@ -179,16 +269,45 @@ export default function PassportPage() {
         </CardContent>
       </Card>
 
-      <PassportSummaryCards passport={passportState.passport} />
+      {isLoadingPassport && (
+        <p role="status" className="text-sm text-slate-400">
+          Loading the persisted shipment assessment...
+        </p>
+      )}
+      {passportError && (
+        <p role="alert" className="text-sm text-red-300">
+          {passportError}
+        </p>
+      )}
 
-      <ApprovalGatePanel
-        passport={passportState.passport}
-        defaultActor={`${userRole} Reviewer`}
-        auditLog={passportState.auditLog}
-        onDecision={handleDecision}
-      />
-
-      <LiveImpexExportPanel passport={passportState.passport} />
+      {selectedPresetId !== "active-twin" ||
+      !isPersistedActiveShipment ||
+      loadedBackendAssessment ? (
+        <>
+          <PassportSummaryCards passport={passportState.passport} />
+          <ApprovalGatePanel
+            passport={passportState.passport}
+            defaultActor={authUser?.username ?? "Compliance Reviewer"}
+            canReview={authUser?.role === "Compliance Reviewer"}
+            auditLog={passportState.auditLog}
+            onDecision={handleDecision}
+          />
+          <LiveImpexExportPanel
+            passport={passportState.passport}
+            backendMode={
+              selectedPresetId === "active-twin" && isPersistedActiveShipment
+            }
+          />
+        </>
+      ) : (
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-slate-400">
+            {passportError
+              ? "The persisted assessment could not be loaded. Retry before making a decision."
+              : "Loading the backend assessment; sample data cannot approve this shipment."}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

@@ -17,3 +17,5 @@ google-genai
 groq
 pytest
 httpx
+python-jose[cryptography]
+passlib[bcrypt]

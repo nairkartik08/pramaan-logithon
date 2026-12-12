@@ -22,7 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { ExtendedTradeGraphResponse } from "@/lib/tradegraph-mock";
+import type { TradeGraphResponse } from "@/types/pramaan";
 
 interface TradeNodeData extends Record<string, unknown> {
   label: string;
@@ -146,7 +146,7 @@ const NODE_TYPES = {
 };
 
 interface TradeGraphCanvasProps {
-  graph: ExtendedTradeGraphResponse;
+  graph: TradeGraphResponse;
   selectedRuleId: string | null;
   onSelectRule: (ruleId: string) => void;
 }
@@ -164,8 +164,23 @@ export function TradeGraphCanvas({
         position: n.position,
         data: {
           ...n.data,
+          rule_id: n.id.startsWith("RULE:")
+            ? n.id.slice("RULE:".length)
+            : undefined,
+          sublabel: n.data.notification_no
+            ? n.data.rate_pct !== undefined
+              ? `${n.data.rate_pct}% · ${n.data.notification_no}`
+              : n.data.notification_no
+            : undefined,
+          status: n.id.startsWith("RULE:")
+            ? graph.meta.expired_rules.some(
+                (rule) => `RULE:${rule.rule_id}` === n.id
+              )
+              ? "expired"
+              : "active"
+            : undefined,
           selected: Boolean(
-            selectedRuleId && n.data.rule_id === selectedRuleId
+            selectedRuleId && n.id === `RULE:${selectedRuleId}`
           ),
         },
       })),
@@ -175,20 +190,21 @@ export function TradeGraphCanvas({
   const flowEdges = useMemo<Edge[]>(
     () =>
       graph.edges.map((e) => {
-        const isExpired = e.edgeType === "EXPIRED";
-        const isDoc = e.edgeType === "REQUIRES_DOC";
+        const edgeLabel = e.label.toUpperCase();
+        const isExpired = edgeLabel === "EXPIRED" || edgeLabel === "INACTIVE";
+        const isDoc = edgeLabel === "REQUIRES_DOC";
         return {
           id: e.id,
           source: e.source,
           target: e.target,
           label: e.label,
-          animated: Boolean(e.animated),
+          animated: !isExpired,
           style: {
             stroke: isExpired
               ? "#EF4444"
               : isDoc
               ? "#64748B"
-              : e.edgeType === "APPLIES_IN"
+              : edgeLabel === "APPLIES_IN"
               ? "#FF6B1A"
               : "#14B8A6",
             strokeWidth: isExpired ? 1.5 : 2,

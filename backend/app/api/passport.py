@@ -1,15 +1,17 @@
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from app.auth import AuthUser, get_current_user
 from app.services.impex_export import (
     approve_passport,
     assemble_passport,
     export_live_impex_json,
     export_passport_pdf,
 )
+from app.services.intake_hs import authorize_shipment_access
 
 router = APIRouter()
 
@@ -21,31 +23,55 @@ class PassportApprovalRequest(BaseModel):
 
 
 @router.get("/{shipment_id}")
-def get_passport_endpoint(shipment_id: str):
+def get_passport_endpoint(
+    shipment_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
     try:
+        authorize_shipment_access(shipment_id, user.id, user.role)
         return assemble_passport(shipment_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.post("/{shipment_id}/approve")
-def approve_passport_endpoint(shipment_id: str, req: PassportApprovalRequest):
+def approve_passport_endpoint(
+    shipment_id: str,
+    req: PassportApprovalRequest,
+    user: AuthUser = Depends(get_current_user),
+):
+    if user.role != "Compliance Reviewer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Compliance Reviewer role required for final approval.",
+        )
     try:
         return approve_passport(
             shipment_id=shipment_id,
-            actor=req.actor,
+            actor=user.username,
             decision=req.decision,
+            authenticated_role=user.role,
             notes=req.notes,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.get("/{shipment_id}/export/json")
-def export_json_endpoint(shipment_id: str):
+def export_json_endpoint(
+    shipment_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
     try:
+        authorize_shipment_access(shipment_id, user.id, user.role)
         return export_live_impex_json(shipment_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -54,8 +80,12 @@ def export_json_endpoint(shipment_id: str):
 
 
 @router.get("/{shipment_id}/export/pdf")
-def export_pdf_endpoint(shipment_id: str):
+def export_pdf_endpoint(
+    shipment_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
     try:
+        authorize_shipment_access(shipment_id, user.id, user.role)
         pdf_path = export_passport_pdf(shipment_id)
         return FileResponse(pdf_path, media_type="application/pdf", filename=f"{shipment_id}_passport.pdf")
     except KeyError as exc:

@@ -1,39 +1,47 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileUp } from "lucide-react";
+import { AlertCircle, FileUp } from "lucide-react";
 
 import {
   DocumentUploader,
   type AttachedDocumentItem,
 } from "@/components/intake/document-uploader";
 import { MissingFieldsForm } from "@/components/intake/missing-fields-form";
+import { ShipmentDetailsForm } from "@/components/intake/shipment-details-form";
 import { ShipmentPrompt } from "@/components/intake/shipment-prompt";
 import { ShipmentSummary } from "@/components/intake/shipment-summary";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import {
-  mockParseIntake,
-  type IntakeScenarioPreset,
-} from "@/lib/intake-mock";
+import { api, ApiError } from "@/lib/api";
+import type { IntakeScenarioPreset } from "@/lib/intake-mock";
 
 export default function SmartIntakePage() {
   const {
     activeShipment,
     hsCandidates,
     missingFields,
+    requiredFields,
     extractionSource,
+    extractionConflicts,
+    extractionWarnings,
+    shipmentSyncError,
     ingestIntakeResult,
+    ingestShipmentRecord,
     updateActiveShipmentFields,
+    confirmInferredOriginCountry,
   } = useShipmentContext();
 
   const [prompt, setPrompt] = useState(
     "5,000 cotton knit T-shirts from Tirupur to Germany, FOB ₹50,00,000, LC, shipment date 2026-12-18"
   );
-  const [shipmentDate, setShipmentDate] = useState("2026-12-18");
+  const [shipmentDate, setShipmentDate] = useState("");
   const [documents, setDocuments] = useState<AttachedDocumentItem[]>([]);
   const [isParsing, setIsParsing] = useState(false);
+  const [isReconcilingDocuments, setIsReconcilingDocuments] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
 
   function handleAddFiles(
     files: File[],
@@ -77,23 +85,70 @@ export default function SmartIntakePage() {
     setDocuments(staged);
   }
 
-  function handleParse() {
+  async function handleParse() {
     setIsParsing(true);
+    setParseError(null);
     try {
-      const realFiles = documents
-        .map((d) => d.file)
-        .filter((f): f is File => Boolean(f));
+      const invoice = documents.find(
+        (document) =>
+          document.docType === "Commercial Invoice" && document.file
+      )?.file;
+      const packingList = documents.find(
+        (document) => document.docType === "Packing List" && document.file
+      )?.file;
 
-      // Frontend-only mock parsing matching exact backend IntakeResponse schema.
-      // Swap with api.parseIntake(...) during backend integration.
-      const res = mockParseIntake({
+      const res = await api.parseIntake({
         prompt,
-        files: realFiles,
-        selectedDate: shipmentDate,
+        shipmentDate: shipmentDate || undefined,
+        commercialInvoice: invoice,
+        packingList,
       });
       ingestIntakeResult(res);
+      setDocuments([]);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setParseError(`API ${err.status}: ${err.detail}`);
+      } else {
+        setParseError(
+          "Could not reach the intake service. Check that the backend server is running."
+        );
+      }
     } finally {
       setIsParsing(false);
+    }
+  }
+
+  async function handleAddDocumentsToShipment() {
+    if (!activeShipment) return;
+    const invoice = documents.find(
+      (document) =>
+        document.docType === "Commercial Invoice" && document.file
+    )?.file;
+    const packingList = documents.find(
+      (document) => document.docType === "Packing List" && document.file
+    )?.file;
+    if (!invoice && !packingList) {
+      setParseError("Attach a Commercial Invoice or Packing List PDF to continue.");
+      return;
+    }
+
+    setIsReconcilingDocuments(true);
+    setParseError(null);
+    try {
+      const record = await api.addShipmentDocuments(activeShipment.shipment_id, {
+        commercialInvoice: invoice,
+        packingList,
+      });
+      ingestShipmentRecord(record);
+      setDocuments([]);
+    } catch (error) {
+      setParseError(
+        error instanceof ApiError
+          ? `API ${error.status}: ${error.detail}`
+          : "Could not reconcile the uploaded documents. Check the backend service and retry."
+      );
+    } finally {
+      setIsReconcilingDocuments(false);
     }
   }
 
@@ -127,13 +182,49 @@ export default function SmartIntakePage() {
             onDateChange={setShipmentDate}
             onSelectPreset={handleSelectPreset}
             onParse={handleParse}
+            canSubmit={Boolean(
+              prompt.trim() || documents.some((document) => document.file)
+            )}
             isParsing={isParsing}
           />
+          {parseError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+                strokeWidth={1.5}
+              />
+              <span>{parseError}</span>
+            </div>
+          )}
+          {shipmentSyncError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+            >
+              Saved shipment synchronization failed: {shipmentSyncError}
+            </div>
+          )}
           <DocumentUploader
             documents={documents}
             onAddFiles={handleAddFiles}
             onRemoveDocument={handleRemoveDocument}
           />
+          {activeShipment &&
+            documents.some((document) => document.file) && (
+              <Button
+                type="button"
+                variant="cobalt"
+                disabled={isReconcilingDocuments || isParsing}
+                onClick={() => void handleAddDocumentsToShipment()}
+              >
+                {isReconcilingDocuments
+                  ? "Reconciling Documents..."
+                  : `Add Documents to ${activeShipment.shipment_id}`}
+              </Button>
+            )}
         </div>
 
         {/* Right Column: Shipment Twin Summary & Slot-Filling */}
@@ -144,11 +235,22 @@ export default function SmartIntakePage() {
                 shipment={activeShipment}
                 hsCandidates={hsCandidates}
                 extractionSource={extractionSource}
+                extractionConflicts={extractionConflicts}
+                extractionWarnings={extractionWarnings}
+                missingFields={missingFields}
+                requiredFields={requiredFields}
+                onConfirmInferredOriginCountry={confirmInferredOriginCountry}
               />
               <MissingFieldsForm
                 shipment={activeShipment}
                 missingFields={missingFields}
+                requiredFields={requiredFields}
                 onApplySlots={updateActiveShipmentFields}
+              />
+              <ShipmentDetailsForm
+                shipment={activeShipment}
+                extractionConflicts={extractionConflicts}
+                onSave={updateActiveShipmentFields}
               />
             </>
           ) : (

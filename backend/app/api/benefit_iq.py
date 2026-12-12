@@ -59,5 +59,5 @@ def evaluate_shipment_endpoint(shipment_id: str):
         dest_country=twin.destination_country,
         fob_value_inr=twin.fob_value_inr,
         quantity=twin.quantity,
-        shipment_date=twin.shipment_date,
+        shipment_date=twin.shipment_date or date.today(),
     )

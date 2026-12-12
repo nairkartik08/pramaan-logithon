@@ -554,16 +554,16 @@ Base URL: `http://localhost:8000/api/v1`
 
 Accept:
 - Free-text shipment prompt.
-- Invoice PDF.
-- Packing List PDF.
+- Optional Commercial Invoice PDF.
+- Optional Packing List PDF.
 - Or supported combinations.
 
-Use `multipart/form-data` when files are uploaded. Return:
-- `shipment_id`
-- partially populated Shipment Twin
-- missing required fields
-- slot-filling questions
-- extraction warnings
+Use `multipart/form-data`; `shipment_date` may be supplied separately and
+overrides a date in the description (the difference is returned as a conflict).
+If no valid shipment date can be extracted or selected, the endpoint returns
+HTTP 422 rather than substituting today's date. The response includes the
+backend-created Shipment Twin, missing compliance fields, source conflicts,
+and extraction warnings. Uploaded originals are retained with the shipment.
 
 Do not run downstream incentive calculations if mandatory intake data or HS confirmation is missing.
 
@@ -666,10 +666,9 @@ Only an authorized reviewer action should unlock PDF and JSON export. Record the
 
 Core file: `backend/app/services/intake_hs.py`
 
-The SRS requires:
-- Slot-filling LLM extraction.
-- BM25 + embedding hybrid HS retrieval.
-- Constrained re-ranking.
+The current intake implementation uses deterministic extraction and field
+reconciliation; it does not send shipment descriptions to an external LLM.
+HS retrieval continues to use BM25 and constrained re-ranking.
 
 ## 8.1 Intake processing pipeline
 
@@ -677,15 +676,15 @@ The SRS requires:
 User prompt / uploaded PDFs
           |
           v
-Native PDF text extraction (PyMuPDF)
+Independent prompt, invoice, and packing-list extraction
           |
-          +---- scanned/image PDF ----> Vision LLM extraction
-          |
-          v
-Normalize extracted fields
+          +---- scanned PDF ----> PyMuPDF OCR (requires Tesseract on the host)
           |
           v
-Pydantic Shipment Twin validation
+Normalize fields and report source conflicts
+          |
+          v
+Validate date and persist actual source values
           |
           v
 Check mandatory slots
@@ -699,10 +698,22 @@ Check mandatory slots
 ```
 
 The SRS identifies mandatory slot-filling inputs including:
+- `exporter_name`
 - `exporter_type`
-- `iec`
+- `iec_code`
 - `gst_route`
 - `input_sourcing`
+
+Non-INR FOB amounts retain their original amount and currency. No exchange rate
+is guessed; INR-denominated BenefitIQ calculations require an INR value.
+
+Incoterm and payment terms are extracted, stored, and displayed separately;
+FOB is treated only as an Incoterm, and absent payment terms display as
+`Not provided`. When a selected date differs from the description, the selected
+date is persisted and the override is shown in the Shipment Summary. An origin
+country inferred from the Indian-export context is labeled unverified until the
+user confirms it. Extracted trade-agreement references (for example, CEPA, FTA,
+or ECTA) are retained on the Shipment Twin and in the shipment record.
 
 ## 8.2 Suggested service interface
 

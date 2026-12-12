@@ -11,18 +11,24 @@ import type {
   HoldRiskRequest,
   HoldRiskResponse,
   IntakeResponse,
+  AuthUser,
+  LoginResponse,
   LiveImpexExportResponse,
   MarketRouteCompareResponse,
   PassportApprovalRequest,
   PassportResponse,
+  RegistrationRequest,
   RuleSimulateRequest,
   RuleSimulateResponse,
   ShipmentTwin,
+  ShipmentRecordResponse,
+  ShipmentUpdate,
   TradeGraphResponse,
   WhatIfRequest,
 } from "@/types/pramaan";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
+const REQUEST_TIMEOUT_MS = 15_000;
 
 export class ApiError extends Error {
   status: number;
@@ -42,61 +48,257 @@ function getApiBaseUrl(): string {
   return base.replace(/\/+$/, "");
 }
 
+function requiredAuthHeaders(): Record<string, string> {
+  const token =
+    typeof window === "undefined"
+      ? null
+      : window.localStorage.getItem("pramaan.auth.token");
+  if (!token) {
+    throw new ApiError(401, "Sign in to access your saved shipments.");
+  }
+  return { Authorization: `Bearer ${token}` };
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
-  const response = await fetch(url, init);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const externalSignal = init?.signal;
+  const abortFromCaller = () => controller.abort();
 
-  if (!response.ok) {
-    let detail = response.statusText || "Request failed";
-    try {
-      const errBody = (await response.json()) as { detail?: unknown };
-      if (typeof errBody.detail === "string") {
-        detail = errBody.detail;
-      } else if (errBody.detail !== undefined) {
-        detail = JSON.stringify(errBody.detail);
-      }
-    } catch {
-      // Fall back to statusText if body is not JSON
-    }
-    throw new ApiError(response.status, detail);
+  if (externalSignal?.aborted) {
+    abortFromCaller();
+  } else {
+    externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
   }
 
-  return (await response.json()) as T;
+  try {
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, signal: controller.signal });
+    } catch (error) {
+      if (timedOut) {
+        throw new ApiError(
+          408,
+          `The request to ${getApiBaseUrl()} timed out. Check that the backend is running and try again.`
+        );
+      }
+      if (error instanceof TypeError) {
+        throw new ApiError(
+          0,
+          `Could not reach the backend at ${getApiBaseUrl()}. Check the API URL and backend service.`
+        );
+      }
+      throw error;
+    }
+
+    if (!response.ok) {
+      let detail = response.statusText || "Request failed";
+      try {
+        const errBody = (await response.json()) as { detail?: unknown };
+        if (typeof errBody.detail === "string") {
+          detail = errBody.detail;
+        } else if (Array.isArray(errBody.detail)) {
+          const messages = errBody.detail
+            .map((issue: unknown) => {
+              if (!issue || typeof issue !== "object") return "";
+              const validationError = issue as { loc?: unknown; msg?: unknown };
+              if (typeof validationError.msg !== "string") return "";
+              const location = Array.isArray(validationError.loc)
+                ? validationError.loc
+                    .filter(
+                      (part): part is string | number =>
+                        typeof part === "string" || typeof part === "number"
+                    )
+                    .slice(1)
+                    .join(" ")
+                : "";
+              return location
+                ? `${location}: ${validationError.msg}`
+                : validationError.msg;
+            })
+            .filter(Boolean);
+          if (messages.length > 0) detail = messages.join("; ");
+        } else if (errBody.detail !== undefined) {
+          detail = JSON.stringify(errBody.detail);
+        }
+      } catch {
+        if (timedOut) {
+          throw new ApiError(
+            408,
+            `The request to ${getApiBaseUrl()} timed out. Check that the backend is running and try again.`
+          );
+        }
+      }
+      throw new ApiError(response.status, detail);
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch (error) {
+      if (timedOut) {
+        throw new ApiError(
+          408,
+          `The request to ${getApiBaseUrl()} timed out. Check that the backend is running and try again.`
+        );
+      }
+      throw error;
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
+  }
 }
 
 export const api = {
   getApiBaseUrl,
 
-  health(): Promise<HealthResponse> {
-    return requestJson<HealthResponse>("/health");
-  },
-
-  parseIntake(params: { prompt?: string; file?: File }): Promise<IntakeResponse> {
-    const formData = new FormData();
-    if (params.prompt) {
-      formData.append("prompt", params.prompt);
-    }
-    if (params.file) {
-      formData.append("file", params.file);
-    }
-    return requestJson<IntakeResponse>("/api/v1/intake/parse", {
+  login(username: string, password: string): Promise<LoginResponse> {
+    return requestJson<LoginResponse>("/api/v1/auth/login", {
       method: "POST",
-      body: formData,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
     });
   },
 
-  classifyHs(req: HSClassifyRequest): Promise<HSClassifyResponse> {
-    return requestJson<HSClassifyResponse>("/api/v1/hs/classify", {
+  register(req: RegistrationRequest): Promise<AuthUser> {
+    return requestJson<AuthUser>("/api/v1/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
     });
   },
 
+  me(token: string): Promise<AuthUser> {
+    return requestJson<AuthUser>("/api/v1/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  health(): Promise<HealthResponse> {
+    return requestJson<HealthResponse>("/health");
+  },
+
+  parseIntake(params: {
+    prompt?: string;
+    shipmentDate?: string;
+    commercialInvoice?: File;
+    packingList?: File;
+    file?: File;
+  }): Promise<IntakeResponse> {
+    const formData = new FormData();
+    if (params.prompt) {
+      formData.append("prompt", params.prompt);
+    }
+    if (params.shipmentDate) {
+      formData.append("shipment_date", params.shipmentDate);
+    }
+    if (params.commercialInvoice) {
+      formData.append("commercial_invoice", params.commercialInvoice);
+    }
+    if (params.packingList) {
+      formData.append("packing_list", params.packingList);
+    }
+    if (params.file) {
+      formData.append("file", params.file);
+    }
+    const token =
+      typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem("pramaan.auth.token");
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return requestJson<IntakeResponse>("/api/v1/intake/parse", {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+  },
+
+  addShipmentDocuments(
+    shipmentId: string,
+    params: {
+      prompt?: string;
+      commercialInvoice?: File;
+      packingList?: File;
+    }
+  ): Promise<ShipmentRecordResponse> {
+    const formData = new FormData();
+    if (params.prompt?.trim()) formData.append("prompt", params.prompt.trim());
+    if (params.commercialInvoice) {
+      formData.append("commercial_invoice", params.commercialInvoice);
+    }
+    if (params.packingList) {
+      formData.append("packing_list", params.packingList);
+    }
+    return requestJson<ShipmentRecordResponse>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}/documents`,
+      {
+        method: "POST",
+        headers: requiredAuthHeaders(),
+        body: formData,
+      }
+    );
+  },
+
+  listOwnedShipments(): Promise<ShipmentRecordResponse[]> {
+    return requestJson<ShipmentRecordResponse[]>("/api/v1/intake/shipments", {
+      headers: requiredAuthHeaders(),
+    });
+  },
+
+  getOwnedShipment(shipmentId: string): Promise<ShipmentRecordResponse> {
+    return requestJson<ShipmentRecordResponse>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}`,
+      { headers: requiredAuthHeaders() }
+    );
+  },
+
+  updateOwnedShipment(
+    shipmentId: string,
+    patch: ShipmentUpdate
+  ): Promise<ShipmentRecordResponse> {
+    return requestJson<ShipmentRecordResponse>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...requiredAuthHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patch),
+      }
+    );
+  },
+
+  confirmOriginCountry(shipmentId: string): Promise<ShipmentRecordResponse> {
+    return requestJson<ShipmentRecordResponse>(
+      `/api/v1/intake/${encodeURIComponent(shipmentId)}/confirm-origin-country`,
+      { method: "POST", headers: requiredAuthHeaders() }
+    );
+  },
+
+  classifyHs(req: HSClassifyRequest): Promise<HSClassifyResponse> {
+    return requestJson<HSClassifyResponse>("/api/v1/hs/classify", {
+      method: "POST",
+      headers: { ...requiredAuthHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    });
+  },
+
   confirmHs(req: HSConfirmationRequest): Promise<ShipmentTwin> {
+    const token = window.localStorage.getItem("pramaan.auth.token");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
     return requestJson<ShipmentTwin>("/api/v1/hs/confirm", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(req),
     });
   },
@@ -183,7 +385,8 @@ export const api = {
 
   getPassport(shipmentId: string): Promise<PassportResponse> {
     return requestJson<PassportResponse>(
-      `/api/v1/passport/${encodeURIComponent(shipmentId)}`
+      `/api/v1/passport/${encodeURIComponent(shipmentId)}`,
+      { headers: requiredAuthHeaders() }
     );
   },
 
@@ -195,7 +398,10 @@ export const api = {
       `/api/v1/passport/${encodeURIComponent(shipmentId)}/approve`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...requiredAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(req),
       }
     );
@@ -203,8 +409,29 @@ export const api = {
 
   exportPassportJson(shipmentId: string): Promise<LiveImpexExportResponse> {
     return requestJson<LiveImpexExportResponse>(
-      `/api/v1/passport/${encodeURIComponent(shipmentId)}/export/json`
+      `/api/v1/passport/${encodeURIComponent(shipmentId)}/export/json`,
+      { headers: requiredAuthHeaders() }
     );
+  },
+
+  async exportPassportPdf(shipmentId: string): Promise<Blob> {
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/v1/passport/${encodeURIComponent(
+        shipmentId
+      )}/export/pdf`,
+      { headers: requiredAuthHeaders() }
+    );
+    if (!response.ok) {
+      let detail = response.statusText || "Request failed";
+      try {
+        const body = (await response.json()) as { detail?: unknown };
+        if (typeof body.detail === "string") detail = body.detail;
+      } catch {
+        // The server may return a non-JSON error body.
+      }
+      throw new ApiError(response.status, detail);
+    }
+    return response.blob();
   },
 
   getPassportPdfUrl(shipmentId: string): string {

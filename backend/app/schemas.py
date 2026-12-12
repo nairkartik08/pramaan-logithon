@@ -2,8 +2,9 @@
 
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
+import re
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HSCandidate(BaseModel):
@@ -12,6 +13,13 @@ class HSCandidate(BaseModel):
     score: float
     confidence: float = 0.0
     matched_keywords: List[str] = Field(default_factory=list)
+
+
+class HSAttributeQuestion(BaseModel):
+    field: Literal["construction", "material", "end_use", "fuel_type", "condition"]
+    label: str
+    question: str
+    options: List[str] = Field(default_factory=list)
 
 
 class HSClassifyRequest(BaseModel):
@@ -26,6 +34,7 @@ class HSClassifyResponse(BaseModel):
     disambiguation_prompt: Optional[str] = None
     escalate_to_expert: bool = False
     escalation_reason: Optional[str] = None
+    attribute_questions: List[HSAttributeQuestion] = Field(default_factory=list)
 
 
 class HSConfirmationRequest(BaseModel):
@@ -33,6 +42,22 @@ class HSConfirmationRequest(BaseModel):
     hs_code: str
     confirmed_by: str = "exporter"
     override: bool = False
+
+
+class ExtractionConflict(BaseModel):
+    field: str
+    source_a: str
+    value_a: str
+    source_b: str
+    value_b: str
+    message: str
+
+
+class ShipmentDocumentSource(BaseModel):
+    doc_type: Literal["commercial_invoice", "packing_list"]
+    original_filename: str
+    uploaded_at: str
+    extracted_fields: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ShipmentTwin(BaseModel):
@@ -43,19 +68,146 @@ class ShipmentTwin(BaseModel):
     gst_route: Optional[str] = None
     input_sourcing: Optional[str] = None
     product_description: str
+    classification_attributes: Dict[str, str] = Field(default_factory=dict)
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[date] = None
+    importer_name: Optional[str] = None
+    importer_country: Optional[str] = None
     hs_code: Optional[str] = None
     confirmed_hs8: Optional[str] = None
     hs_confirmed: bool = False
+    hs_override: bool = False
+    origin_city: Optional[str] = None
     origin_country: str = "IN"
-    destination_country: str
-    incoterm: str = "FOB"
+    origin_country_inferred: bool = False
+    origin_country_verified: bool = False
+    destination_country: str = ""
+    incoterm: str = ""
+    payment_terms: Optional[str] = None
+    trade_agreement: Optional[str] = None
+    fob_value: float = 0.0
+    fob_currency: Optional[str] = None
     fob_value_inr: float = 0.0
-    quantity: float = 1.0
-    unit: str = "PCS"
+    quantity: float = 0.0
+    unit: str = ""
     gross_weight_kg: float = 0.0
     net_weight_kg: float = 0.0
-    shipment_date: date
+    shipment_date: Optional[date] = None
     status: str = "draft"
+    field_sources: Dict[str, str] = Field(default_factory=dict)
+    extraction_conflicts: List[ExtractionConflict] = Field(default_factory=list)
+    extraction_warnings: List[str] = Field(default_factory=list)
+    source_documents: List[ShipmentDocumentSource] = Field(default_factory=list)
+
+
+class ShipmentUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    exporter_name: Optional[str] = Field(default=None, max_length=200)
+    exporter_type: Optional[
+        Literal["Manufacturer Exporter", "Merchant Exporter", "Status Holder"]
+    ] = None
+    iec_code: Optional[str] = None
+    gst_route: Optional[Literal["LUT", "IGST"]] = None
+    input_sourcing: Optional[Literal["Domestic", "Imported / AA", "Mixed"]] = None
+    product_description: Optional[str] = Field(default=None, max_length=400)
+    classification_attributes: Optional[Dict[str, str]] = None
+    invoice_number: Optional[str] = Field(default=None, max_length=80)
+    invoice_date: Optional[date] = None
+    importer_name: Optional[str] = Field(default=None, max_length=200)
+    importer_country: Optional[str] = Field(default=None, max_length=100)
+    origin_city: Optional[str] = Field(default=None, max_length=120)
+    origin_country: Optional[str] = Field(default=None, max_length=100)
+    destination_country: Optional[str] = Field(default=None, max_length=100)
+    incoterm: Optional[str] = Field(default=None, max_length=12)
+    payment_terms: Optional[str] = Field(default=None, max_length=100)
+    trade_agreement: Optional[str] = Field(default=None, max_length=160)
+    fob_value: Optional[float] = Field(default=None, ge=0)
+    fob_currency: Optional[str] = Field(default=None, max_length=3)
+    quantity: Optional[float] = Field(default=None, ge=0)
+    unit: Optional[str] = Field(default=None, max_length=40)
+    gross_weight_kg: Optional[float] = Field(default=None, ge=0)
+    net_weight_kg: Optional[float] = Field(default=None, ge=0)
+    shipment_date: Optional[date] = None
+
+    @field_validator(
+        "exporter_name",
+        "product_description",
+        "invoice_number",
+        "importer_name",
+        "importer_country",
+        "origin_city",
+        "origin_country",
+        "destination_country",
+        "incoterm",
+        "payment_terms",
+        "trade_agreement",
+        "unit",
+        mode="before",
+    )
+    @classmethod
+    def trim_text_fields(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("classification_attributes")
+    @classmethod
+    def validate_classification_attributes(
+        cls, value: Optional[Dict[str, str]]
+    ) -> Optional[Dict[str, str]]:
+        if value is None:
+            raise ValueError("Classification attributes must be an object.")
+        allowed = {"construction", "material", "end_use", "fuel_type", "condition"}
+        if set(value) - allowed:
+            raise ValueError("Unsupported product classification attribute.")
+        cleaned: Dict[str, str] = {}
+        for key, item in value.items():
+            if not isinstance(item, str) or len(item.strip()) > 120:
+                raise ValueError("Classification attribute values must be 120 characters or fewer.")
+            if item.strip():
+                cleaned[key] = item.strip()
+        return cleaned
+
+    @field_validator("iec_code", mode="before")
+    @classmethod
+    def validate_iec_code(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip().upper()
+        if normalized and not re.fullmatch(r"[A-Z0-9]{10}", normalized):
+            raise ValueError("IEC must be a 10-character alphanumeric code.")
+        return normalized or None
+
+    @field_validator("fob_currency", mode="before")
+    @classmethod
+    def normalize_fob_currency(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip().upper()
+        if normalized and not re.fullmatch(r"[A-Z]{3}", normalized):
+            raise ValueError("Currency must be a three-letter ISO code.")
+        return normalized or None
+
+    @field_validator("unit", mode="after")
+    @classmethod
+    def normalize_unit_label(cls, value: Optional[str]) -> Optional[str]:
+        return value.upper() if value else value
+
+
+class RequiredFieldDefinition(BaseModel):
+    field: str
+    label: str
+    question: str
+    kind: Literal["text", "select"]
+    options: List[str] = Field(default_factory=list)
+    placeholder: Optional[str] = None
+    helper: str
+
+
+class ShipmentRecordResponse(BaseModel):
+    shipment: ShipmentTwin
+    missing_fields: List[str] = Field(default_factory=list)
+    slot_questions: List[str] = Field(default_factory=list)
+    required_fields: List[RequiredFieldDefinition] = Field(default_factory=list)
 
 
 class IntakeRequest(BaseModel):
@@ -80,7 +232,10 @@ class IntakeResponse(BaseModel):
     hs_candidates: List[HSCandidate] = Field(default_factory=list)
     missing_fields: List[str] = Field(default_factory=list)
     slot_questions: List[str] = Field(default_factory=list)
+    required_fields: List[RequiredFieldDefinition] = Field(default_factory=list)
     extraction_source: str = "deterministic"
+    extraction_conflicts: List[ExtractionConflict] = Field(default_factory=list)
+    extraction_warnings: List[str] = Field(default_factory=list)
 
 
 class RuleCitation(BaseModel):

@@ -3,7 +3,6 @@
 import React from "react";
 import { Check, Layers, Sparkles } from "lucide-react";
 
-import { ConfidenceBadge } from "@/components/hs/confidence-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -48,13 +47,12 @@ export function HSCandidateList({
       <CardContent className="space-y-3">
         {candidates.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-[#020408] p-6 text-center text-sm text-slate-400">
-            Enter a product description above to see suggested ITC-HS codes.
+            No compatible catalog entries matched the persisted shipment description.
           </div>
         ) : (
           candidates.map((cand, index) => {
             const isSelected = selectedHs === cand.hs_code;
             const isConfirmed = confirmedHs === cand.hs_code;
-            const confPct = Math.round(cand.confidence * 100);
 
             return (
               <button
@@ -90,25 +88,10 @@ export function HSCandidateList({
                     <p className="text-sm text-slate-200">{cand.description}</p>
                   </div>
 
-                  <ConfidenceBadge confidence={cand.confidence} />
+                  <Badge variant="outline" className="font-mono">Master catalog match</Badge>
                 </div>
 
-                {/* Confidence Progress & Lexical Score */}
                 <div className="mt-3 space-y-2">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#091020]">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-[width] duration-200",
-                        cand.confidence >= 0.75
-                          ? "bg-[#14B8A6]"
-                          : cand.confidence >= 0.55
-                          ? "bg-[#F59E0B]"
-                          : "bg-[#EF4444]"
-                      )}
-                      style={{ width: `${confPct}%` }}
-                    />
-                  </div>
-
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-400">
@@ -132,7 +115,7 @@ export function HSCandidateList({
                     </div>
 
                     <span className="font-mono text-xs text-slate-400 tabular-nums">
-                      Match Score: {cand.score.toFixed(2)}
+                      BM25 retrieval score: {cand.score.toFixed(2)} (ranking signal, not confidence)
                     </span>
                   </div>
                 </div>

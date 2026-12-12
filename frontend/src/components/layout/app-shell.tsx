@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   ArrowLeft,
@@ -28,7 +28,6 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { cn, formatInr } from "@/lib/utils";
-import type { UserRole } from "@/types/pramaan";
 
 interface NavItem {
   href: string;
@@ -123,25 +122,36 @@ const GROUP_LABELS: Record<NavItem["group"], string> = {
   "Monitor & Export": "3. Updates & Export",
 };
 
-const ROLES: UserRole[] = [
-  "MSME Exporter",
-  "CHA / Freight Forwarder",
-  "Compliance Reviewer",
-];
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const {
     activeShipment,
     recentShipments,
-    userRole,
-    setUserRole,
+    authUser,
+    authLoading,
+    logout,
     selectShipmentById,
     backendHealth,
     refreshHealth,
   } = useShipmentContext();
+
+  useEffect(() => {
+    if (
+      pathname !== "/login" &&
+      pathname !== "/" &&
+      !authLoading &&
+      !authUser
+    ) {
+      router.replace("/login");
+    }
+  }, [pathname, authLoading, authUser, router]);
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   // Preserve the approved full-bleed 3D Maritime Ledger landing page at `/`
   if (pathname === "/") {
@@ -218,11 +228,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     const isActive = pathname.startsWith(item.href);
                     const isGated =
                       item.requiresHs && !activeShipment?.hs_confirmed;
+                    const href =
+                      item.href === "/cockpit" && !authUser
+                        ? "/login"
+                        : item.href;
 
                     return (
                       <Link
                         key={item.href}
-                        href={item.href}
+                        href={href}
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileNavOpen(false)}
                         className={cn(
@@ -336,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Button>
 
               {/* Active Page Breadcrumb */}
-              <div className="flex items-center gap-2">
+              <div className="relative flex items-center gap-2">
                 <Link
                   href="/"
                   className="font-[family-name:var(--font-display)] text-xs font-semibold tracking-[0.08em] text-slate-400 uppercase hover:text-white lg:hidden"
@@ -410,27 +424,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {/* Role Switcher & Live Connection Status */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
-                <span className="font-mono text-xs text-slate-500">
-                  Role
-                </span>
-                <select
-                  aria-label="Select active persona role"
-                  value={userRole}
-                  onChange={(e) => setUserRole(e.target.value as UserRole)}
-                  className="bg-transparent text-xs font-medium text-slate-100 focus:outline-none"
-                >
-                  {ROLES.map((role) => (
-                    <option
-                      key={role}
-                      value={role}
-                      className="bg-[#050912] text-slate-100"
-                    >
-                      {role}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {authUser ? (
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
+                  <span className="font-mono text-xs text-slate-400">
+                    {authUser.username}
+                  </span>
+                  <Badge variant={authUser.role === "Compliance Reviewer" ? "emerald" : "outline"} className="font-mono">
+                    {authUser.role}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      router.replace("/login");
+                    }}
+                    className="text-xs text-slate-400 hover:text-slate-100"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              ) : (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/login">
+                    <Lock className="h-3.5 w-3.5" />
+                    Sign in
+                  </Link>
+                </Button>
+              )}
 
               <div className="flex items-center gap-1">
                 <Badge variant={healthBadgeVariant} className="font-mono">

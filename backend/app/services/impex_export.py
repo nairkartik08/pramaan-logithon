@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -15,10 +15,49 @@ from app.schemas import ShipmentTwin
 from app.services.benefit_iq import evaluate_benefits
 from app.services.doc_dna import run_8_checks
 from app.services.hold_risk import predict_hold_risk
+from app.services.intake_hs import validate_shipment_for_approval
 
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _audit_entries(conn, shipment_id: str) -> list[Dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT id, actor, action, details_json, created_at
+        FROM audit_logs WHERE shipment_id = ? ORDER BY id DESC
+        """,
+        (shipment_id,),
+    ).fetchall()
+    entries = []
+    for row in rows:
+        details = json.loads(row["details_json"] or "{}")
+        notes = details.get("notes")
+        if not notes:
+            notes = ", ".join(
+                f"{key}: {value}"
+                for key, value in details.items()
+                if key != "assessment_id"
+            )
+        entries.append(
+            {
+                "id": f"AUD-{row['id']}",
+                "action": row["action"],
+                "actor": row["actor"],
+                "notes": notes or None,
+                "created_at": row["created_at"],
+            }
+        )
+    return entries
+
+
+def _with_audit_entries(
+    conn, shipment_id: str, passport: Dict[str, Any]
+) -> Dict[str, Any]:
+    result = dict(passport)
+    result["audit_log"] = _audit_entries(conn, shipment_id)
+    return result
 
 
 def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
@@ -32,6 +71,24 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         if not row:
             raise KeyError(f"Shipment {shipment_id} not found.")
         twin = ShipmentTwin.model_validate_json(row["twin_json"])
+        latest = conn.execute(
+            """
+            SELECT passport_json, approval_status FROM assessments
+            WHERE shipment_id = ? ORDER BY created_at DESC LIMIT 1
+            """,
+            (shipment_id,),
+        ).fetchone()
+        if latest and latest["approval_status"] != "stale":
+            existing_passport = json.loads(latest["passport_json"])
+            snapshot = dict(existing_passport.get("shipment") or {})
+            current = twin.model_dump(mode="json")
+            snapshot.pop("status", None)
+            current.pop("status", None)
+            if snapshot == current:
+                existing_passport["approval_requirements"] = (
+                    validate_shipment_for_approval(twin)
+                )
+                return _with_audit_entries(conn, shipment_id, existing_passport)
     finally:
         conn.close()
 
@@ -44,7 +101,7 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         dest_country=twin.destination_country,
         fob_value_inr=twin.fob_value_inr,
         quantity=twin.quantity,
-        shipment_date=twin.shipment_date,
+        shipment_date=twin.shipment_date or date.today(),
     )
 
     doc_payload = {
@@ -52,9 +109,9 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         "hs_code": twin.confirmed_hs8,
         "quantity": twin.quantity,
         "uqc": twin.unit,
-        "net_weight_kg": twin.net_weight_kg or 100.0,
+        "net_weight_kg": twin.net_weight_kg,
         "incoterm": twin.incoterm,
-        "currency": "INR",
+        "currency": twin.fob_currency or "",
         "fob_value_inr": twin.fob_value_inr,
         "origin_country": twin.origin_country,
         "origin_declaration": "Indian Origin",
@@ -72,6 +129,7 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         "hold_risk": hold_risk,
         "rule_snapshot_id": benefit_iq.rule_snapshot_id,
         "approval_status": "pending",
+        "approval_requirements": validate_shipment_for_approval(twin),
         "created_at": now,
     }
 
@@ -94,7 +152,21 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
                 now,
             ),
         )
+        conn.execute(
+            """
+            INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                shipment_id,
+                "pramaan-engine",
+                "PASSPORT_ASSEMBLED",
+                json.dumps({"assessment_id": assessment_id}),
+                now,
+            ),
+        )
         conn.commit()
+        passport["audit_log"] = _audit_entries(conn, shipment_id)
     finally:
         conn.close()
 
@@ -105,27 +177,64 @@ def approve_passport(
     shipment_id: str,
     actor: str,
     decision: str,
+    authenticated_role: str,
     notes: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Record human reviewer APPROVE or ESCALATE decision in assessments and audit_logs."""
+    if authenticated_role != "Compliance Reviewer":
+        raise PermissionError("Compliance Reviewer role required for final approval.")
     normalized = "approved" if decision.upper() in ("APPROVE", "APPROVED") else "escalated"
-    now = _now_iso()
+    if decision.upper() not in ("APPROVE", "APPROVED", "ESCALATE", "ESCALATED"):
+        raise ValueError("Decision must be APPROVE or ESCALATE.")
 
     conn = get_connection(db_path)
     try:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            "SELECT id, passport_json FROM assessments WHERE shipment_id = ? ORDER BY created_at DESC LIMIT 1",
+            "SELECT id, passport_json, approval_status FROM assessments WHERE shipment_id = ? ORDER BY created_at DESC LIMIT 1",
             (shipment_id,),
         ).fetchone()
         if not row:
             raise KeyError(f"No assessment found for shipment {shipment_id}.")
+        if row["approval_status"] == "stale":
+            raise ValueError(
+                "Shipment data changed after this assessment. Reassemble the passport before approval."
+            )
 
+        shipment_row = conn.execute(
+            "SELECT twin_json, status FROM shipments WHERE id = ?",
+            (shipment_id,),
+        ).fetchone()
+        if not shipment_row:
+            raise KeyError(f"Shipment {shipment_id} not found.")
+        shipment = ShipmentTwin.model_validate_json(shipment_row["twin_json"])
+        if normalized == "approved":
+            remaining = validate_shipment_for_approval(shipment)
+            if remaining:
+                raise ValueError(
+                    "Approval is blocked. Remaining requirements: "
+                    + "; ".join(remaining)
+                    + "."
+                )
+
+        now = _now_iso()
         passport = json.loads(row["passport_json"])
         passport["approval_status"] = normalized
         passport["approved_by"] = actor
         passport["approved_at"] = now
+        passport["approval_requirements"] = validate_shipment_for_approval(shipment)
 
+        if normalized == "approved":
+            shipment.status = "approved"
+            passport["shipment"] = shipment.model_dump(mode="json")
+            conn.execute(
+                """
+                UPDATE shipments SET status = 'approved', twin_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (shipment.model_dump_json(), now, shipment_id),
+            )
         conn.execute(
             """
             UPDATE assessments
@@ -134,11 +243,6 @@ def approve_passport(
             """,
             (normalized, actor, now, json.dumps(passport), row["id"]),
         )
-        if normalized == "approved":
-            conn.execute(
-                "UPDATE shipments SET status = 'approved', updated_at = ? WHERE id = ?",
-                (now, shipment_id),
-            )
         conn.execute(
             """
             INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at)
@@ -153,7 +257,7 @@ def approve_passport(
             ),
         )
         conn.commit()
-        return passport
+        return _with_audit_entries(conn, shipment_id, passport)
     finally:
         conn.close()
 

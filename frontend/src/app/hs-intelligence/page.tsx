@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ScanSearch, Search } from "lucide-react";
+import { AlertCircle, ArrowLeft, ScanSearch } from "lucide-react";
 
 import { ConfirmHSDialog } from "@/components/hs/confirm-hs-dialog";
 import { DisambiguationQuestions } from "@/components/hs/disambiguation-questions";
@@ -17,103 +17,169 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import {
-  HS_QUICK_PRESETS,
-  mockClassifyHS,
-  type AttributeAnswers,
-} from "@/lib/hs-mock";
-import type { ShipmentTwin } from "@/types/pramaan";
+import { api, ApiError } from "@/lib/api";
+import type { AttributeAnswers, HSClassifyResponse } from "@/types/pramaan";
 
 export default function HSIntelligencePage() {
   const {
     activeShipment,
-    userRole,
-    setActiveShipment,
+    authUser,
     setHsCandidates,
     updateActiveShipmentFields,
+    ingestShipmentRecord,
   } = useShipmentContext();
 
-  const [queryDesc, setQueryDesc] = useState(
-    activeShipment?.product_description ??
-      "5,000 cotton knit T-shirts from Tirupur to Germany"
+  const [attributes, setAttributes] = useState<AttributeAnswers>(
+    activeShipment?.classification_attributes ?? {}
   );
-  const [attributes, setAttributes] = useState<AttributeAnswers>({
-    construction: "",
-    material: "",
-    endUse: "",
+  const [classifyResult, setClassifyResult] = useState<HSClassifyResponse>({
+    shipment_id: activeShipment?.shipment_id ?? "",
+    candidates: [],
+    explanation: activeShipment
+      ? "Ready to classify the active shipment."
+      : "Create or load a shipment before classifying an HS code.",
+    disambiguation_prompt: null,
+    escalate_to_expert: false,
+    escalation_reason: null,
+    attribute_questions: [],
   });
+  const [isClassifying, setIsClassifying] = useState(false);
+  const [classifyError, setClassifyError] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (activeShipment?.product_description) {
-      setQueryDesc(activeShipment.product_description);
-    }
-  }, [activeShipment?.shipment_id, activeShipment?.product_description]);
-
-  const classifyResult = useMemo(
-    () =>
-      mockClassifyHS({
-        shipmentId: activeShipment?.shipment_id ?? "PREVIEW-HS-SESSION",
-        productDescription: queryDesc,
-        attributes,
-      }),
-    [activeShipment?.shipment_id, queryDesc, attributes]
-  );
+    setAttributes(activeShipment?.classification_attributes ?? {});
+  }, [activeShipment?.shipment_id, activeShipment?.classification_attributes]);
 
   const [selectedHs, setSelectedHs] = useState<string>(
-    activeShipment?.confirmed_hs8 ??
-      classifyResult.candidates[0]?.hs_code ??
-      ""
+    activeShipment?.confirmed_hs8 ?? ""
   );
 
   useEffect(() => {
-    setHsCandidates(classifyResult.candidates);
-    if (
-      !selectedHs ||
-      !classifyResult.candidates.some((c) => c.hs_code === selectedHs)
-    ) {
-      setSelectedHs(classifyResult.candidates[0]?.hs_code ?? "");
+    if (!activeShipment) {
+      setHsCandidates([]);
+      setClassifyResult({
+        shipment_id: "",
+        candidates: [],
+        explanation: "Create or load a shipment before classifying an HS code.",
+        disambiguation_prompt: null,
+        escalate_to_expert: false,
+        escalation_reason: null,
+        attribute_questions: [],
+      });
+      setSelectedHs("");
+      return;
     }
-  }, [classifyResult.candidates, selectedHs, setHsCandidates]);
 
-  function handleConfirmHS(params: {
+    let cancelled = false;
+    if (!activeShipment.product_description.trim()) {
+      setClassifyResult({
+        shipment_id: activeShipment.shipment_id,
+        candidates: [],
+        explanation: "Enter a product description to classify the shipment.",
+        disambiguation_prompt: null,
+        escalate_to_expert: false,
+        escalation_reason: null,
+        attribute_questions: [],
+      });
+      setHsCandidates([]);
+      setSelectedHs("");
+      return;
+    }
+
+    setIsClassifying(true);
+    setClassifyError(null);
+    void api
+      .classifyHs({
+        shipment_id: activeShipment.shipment_id,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setClassifyResult(res);
+        setHsCandidates(res.candidates);
+        setSelectedHs((current) =>
+          activeShipment.confirmed_hs8 ??
+          (res.candidates.some((candidate) => candidate.hs_code === current)
+            ? current
+            : res.candidates[0]?.hs_code ?? "")
+        );
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setHsCandidates([]);
+        setClassifyResult({
+          shipment_id: activeShipment.shipment_id,
+          candidates: [],
+          explanation: "HS classification could not be loaded.",
+          disambiguation_prompt: null,
+          escalate_to_expert: false,
+          escalation_reason: null,
+          attribute_questions: [],
+        });
+        setSelectedHs("");
+        setClassifyError(
+          err instanceof ApiError
+            ? `API ${err.status}: ${err.detail}`
+            : "Could not reach the HS classification service. Check that the backend server is running."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsClassifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeShipment?.shipment_id,
+    activeShipment?.product_description,
+    JSON.stringify(activeShipment?.classification_attributes ?? {}),
+    setHsCandidates,
+  ]);
+
+  async function handleSaveAttributes() {
+    if (!activeShipment) return;
+    try {
+      await updateActiveShipmentFields({
+        classification_attributes: Object.fromEntries(
+          Object.entries(attributes).filter(([, value]) => Boolean(value?.trim()))
+        ),
+      });
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async function handleConfirmHS(params: {
     hsCode: string;
     confirmedBy: string;
     override: boolean;
   }) {
-    if (activeShipment) {
-      updateActiveShipmentFields({
-        hs_code: params.hsCode,
-        confirmed_hs8: params.hsCode,
-        hs_confirmed: true,
-        status: "hs_confirmed",
-      });
+    if (!activeShipment) {
+      setConfirmError("Create or load a shipment before confirming an HS code.");
       return;
     }
 
-    // Create a local session twin if user entered directly on /hs-intelligence
-    const sessionTwin: ShipmentTwin = {
-      shipment_id: `SHP-${Math.random().toString(16).slice(2, 10).toUpperCase()}`,
-      exporter_name: "Demo Exporter Pvt Ltd",
-      exporter_type: "Manufacturer Exporter",
-      iec_code: null,
-      gst_route: "LUT",
-      input_sourcing: "Domestic",
-      product_description: queryDesc,
-      hs_code: params.hsCode,
-      confirmed_hs8: params.hsCode,
-      hs_confirmed: true,
-      origin_country: "IN",
-      destination_country: "DE",
-      incoterm: "FOB",
-      fob_value_inr: 5000000,
-      quantity: 5000,
-      unit: "PCS",
-      gross_weight_kg: 1320,
-      net_weight_kg: 1250,
-      shipment_date: "2026-12-18",
-      status: "hs_confirmed",
-    };
-    setActiveShipment(sessionTwin);
+    setIsConfirming(true);
+    setConfirmError(null);
+    try {
+      const returnedShipment = await api.confirmHs({
+        shipment_id: activeShipment.shipment_id,
+        hs_code: params.hsCode,
+        confirmed_by: params.confirmedBy,
+        override: params.override,
+      });
+      ingestShipmentRecord(await api.getOwnedShipment(returnedShipment.shipment_id));
+    } catch (err) {
+      setConfirmError(
+        err instanceof ApiError
+          ? `API ${err.status}: ${err.detail}`
+          : "Could not reach the HS confirmation service. Check that the backend server is running."
+      );
+    } finally {
+      setIsConfirming(false);
+    }
   }
 
   return (
@@ -129,8 +195,8 @@ export default function HSIntelligencePage() {
             HS Code Classification
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            Review suggested 8-digit ITC-HS codes, verify product attributes
-            (such as knit vs. woven), and confirm your HS code to unlock rules
+            Review suggested 8-digit ITC-HS codes, resolve relevant product attributes,
+            and confirm your HS code to unlock rules
             and incentive calculations.
           </p>
         </div>
@@ -143,58 +209,63 @@ export default function HSIntelligencePage() {
         </Button>
       </div>
 
-      {/* Product Query & Quick Scenario Selector */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ScanSearch className="h-4 w-4 text-[#FF6B1A]" />
-              <CardTitle>Product Description</CardTitle>
+              <CardTitle>Selected Shipment Product</CardTitle>
             </div>
             <Badge variant="outline" className="font-mono">
-              Auto-Approve ≥ 75% Confidence
+              Persisted Shipment
             </Badge>
           </div>
           <CardDescription>
-            Pulled from your active shipment or editable below to check HS
-            classification.
+            Classification uses the persisted description and saved product attributes.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" strokeWidth={1.5} />
-            <input
-              type="text"
-              value={queryDesc}
-              onChange={(e) => setQueryDesc(e.target.value)}
-              aria-label="Product description for HS classification"
-              placeholder="Describe the exported product (e.g. cotton shirt for men)"
-              className="h-10 w-full rounded-lg border border-border bg-[#020408] pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-500">
-              Sample products:
-            </span>
-            {HS_QUICK_PRESETS.map((preset) => (
-              <Button
-                key={preset.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setQueryDesc(preset.description);
-                  setAttributes({ construction: "", material: "", endUse: "" });
-                }}
-              >
-                {preset.label}
-              </Button>
-            ))}
-          </div>
+          <p className="rounded-lg border border-border bg-[#020408] px-4 py-3 text-sm text-slate-100">
+            {activeShipment?.product_description || "Select a saved shipment in Intake."}
+          </p>
+          {Object.keys(activeShipment?.classification_attributes ?? {}).length > 0 && (
+            <p className="text-xs text-slate-400">
+              Saved attributes: {Object.entries(activeShipment?.classification_attributes ?? {}).map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join(" · ")}
+            </p>
+          )}
         </CardContent>
       </Card>
+
+      {isClassifying && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-xs text-[#93C5FD]"
+        >
+          <ScanSearch className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+          <span>Classifying the active shipment against the HS catalog...</span>
+        </div>
+      )}
+
+      {classifyError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <span>{classifyError}</span>
+        </div>
+      )}
+
+      {confirmError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <span>{confirmError}</span>
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-6 xl:col-span-7">
@@ -210,10 +281,12 @@ export default function HSIntelligencePage() {
         <div className="space-y-6 xl:col-span-5">
           <DisambiguationQuestions
             disambiguationPrompt={classifyResult.disambiguation_prompt}
+            questions={classifyResult.attribute_questions}
             escalateToExpert={classifyResult.escalate_to_expert}
             escalationReason={classifyResult.escalation_reason}
             attributes={attributes}
             onAttributeChange={setAttributes}
+            onSave={handleSaveAttributes}
           />
 
           <ConfirmHSDialog
@@ -221,7 +294,9 @@ export default function HSIntelligencePage() {
             confirmedHs={activeShipment?.confirmed_hs8 ?? null}
             hsConfirmed={Boolean(activeShipment?.hs_confirmed)}
             escalateToExpert={classifyResult.escalate_to_expert}
-            userRole={userRole}
+            authRole={authUser?.role ?? null}
+            authUsername={authUser?.username ?? null}
+            isConfirming={isConfirming}
             onConfirm={handleConfirmHS}
           />
         </div>

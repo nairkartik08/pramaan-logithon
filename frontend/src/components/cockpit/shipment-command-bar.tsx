@@ -40,7 +40,6 @@ export function ShipmentCommandBar({
     missingFields,
     extractionSource,
     setActiveShipment,
-    updateActiveShipmentFields,
     clearWorkspaceSession,
   } = useShipmentContext();
 
@@ -82,7 +81,6 @@ export function ShipmentCommandBar({
     setLookupError(null);
     onPassportLoaded(null);
     setActiveShipment(sample.twin);
-    updateActiveShipmentFields({});
   }
 
   function handleClear() {

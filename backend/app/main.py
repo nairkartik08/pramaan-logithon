@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    auth,
     benefit_iq,
     documents,
     hs,
@@ -32,7 +33,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -45,6 +49,7 @@ def health_check():
 
 
 app.include_router(intake.router, prefix="/api/v1/intake", tags=["intake"])
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["authentication"])
 app.include_router(hs.router, prefix="/api/v1/hs", tags=["hs"])
 app.include_router(passport.router, prefix="/api/v1/passport", tags=["passport"])
 app.include_router(benefit_iq.router, prefix="/api/v1/benefitiq", tags=["benefit-iq"])

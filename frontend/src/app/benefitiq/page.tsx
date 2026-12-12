@@ -62,7 +62,7 @@ export default function BenefitIQPage() {
       dest_country: activeShipment.destination_country,
       fob_value_inr: activeShipment.fob_value_inr,
       quantity: activeShipment.quantity,
-      shipment_date: activeShipment.shipment_date,
+      shipment_date: activeShipment.shipment_date ?? undefined,
       use_advance_authorisation:
         activeShipment.input_sourcing?.toLowerCase().includes("aa") ?? false,
       forced_schemes: null,

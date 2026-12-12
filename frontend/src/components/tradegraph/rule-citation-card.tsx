@@ -17,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { SEEDED_RULES } from "@/lib/tradegraph-mock";
 import { cn } from "@/lib/utils";
 import type { ActiveRuleCitation } from "@/types/pramaan";
 
@@ -67,9 +66,6 @@ export function RuleCitationCard({
           </div>
         ) : (
           combined.map(({ rule, expired }) => {
-            const seedDetails = SEEDED_RULES.find(
-              (s) => s.rule_id === rule.rule_id
-            );
             const isSelected = selectedRuleId === rule.rule_id;
 
             return (
@@ -123,12 +119,6 @@ export function RuleCitationCard({
                     </div>
                   </div>
                 </div>
-
-                {seedDetails?.rule_text && (
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
-                    {seedDetails.rule_text}
-                  </p>
-                )}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-mono text-slate-400 tabular-nums">

@@ -133,7 +133,7 @@ export function PipelineArchitecture({
               )}
             </div>
             <CardDescription>
-              Review suggested 8-digit ITC-HS codes, answer fabric or product
+              Review the suggested ITC-HS codes, answer relevant product
               questions, and confirm your code before running checks.
             </CardDescription>
           </CardHeader>

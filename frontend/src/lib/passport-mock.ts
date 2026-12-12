@@ -140,7 +140,7 @@ export function mockAssemblePassport(
     dest_country: shipment.destination_country,
     fob_value_inr: shipment.fob_value_inr,
     quantity: shipment.quantity,
-    shipment_date: shipment.shipment_date,
+    shipment_date: shipment.shipment_date ?? "",
     use_advance_authorisation:
       shipment.input_sourcing?.toLowerCase().includes("aa") ?? false,
     forced_schemes: null,

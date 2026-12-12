@@ -24,6 +24,7 @@ interface ShipmentPromptProps {
   onDateChange: (value: string) => void;
   onSelectPreset: (preset: IntakeScenarioPreset) => void;
   onParse: () => void;
+  canSubmit: boolean;
   isParsing: boolean;
 }
 
@@ -34,6 +35,7 @@ export function ShipmentPrompt({
   onDateChange,
   onSelectPreset,
   onParse,
+  canSubmit,
   isParsing,
 }: ShipmentPromptProps) {
   return (
@@ -84,13 +86,17 @@ export function ShipmentPrompt({
               onChange={(e) => onDateChange(e.target.value)}
               className="h-10 rounded-lg border border-border bg-[#020408] px-3.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
+            <p className="max-w-52 text-xs text-slate-500">
+              Required if no shipment date is included above. This selection
+              takes precedence.
+            </p>
           </div>
 
           <Button
             type="button"
             variant="cobalt"
             size="lg"
-            disabled={isParsing || !prompt.trim()}
+            disabled={isParsing || !canSubmit}
             onClick={onParse}
           >
             <Sparkles className="h-4 w-4" />

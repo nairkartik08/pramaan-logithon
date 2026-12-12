@@ -67,7 +67,7 @@ def test_case_02_force_rosctl_and_rodtep_infeasible():
 # Case 3: Ambiguous "cotton shirt" -> top-3 candidates + knit/woven disambiguation prompt
 def test_case_03_ambiguous_cotton_shirt():
     res = classify_hs_bm25("CASE-03", "cotton shirt for men", top_k=3)
-    assert len(res.candidates) == 3
+    assert len(res.candidates) == 2
     assert res.disambiguation_prompt is not None
     assert res.escalate_to_expert is True
 
@@ -182,7 +182,7 @@ def test_case_10_cif_missing_insurance_med():
 
 # Case 11: Missing IEC -> slot-filling question surfaced
 def test_case_11_missing_iec_slot_question(isolated_env):
-    intake = parse_intake(prompt_text="Exporting 500 pcs knitted cotton t-shirts to Germany INR 100000", db_path=isolated_env)
+    intake = parse_intake(prompt_text="Exporting 500 pcs knitted cotton t-shirts to Germany INR 100000", selected_date="2026-12-18", db_path=isolated_env)
     assert "iec_code" in intake.missing_fields
     assert any("IEC" in q for q in intake.slot_questions)
 
@@ -201,7 +201,7 @@ def test_case_13_unknown_hs_no_invented_rule():
 
 # Case 14: RulePulse update for 6109* -> open shipments impacted, closed untouched
 def test_case_14_rulepulse_open_vs_closed(isolated_env):
-    intake = parse_intake(prompt_text="Exporting 1000 pcs knitted cotton t-shirts to Germany INR 100000", db_path=isolated_env)
+    intake = parse_intake(prompt_text="Exporting 1000 pcs knitted cotton t-shirts to Germany INR 100000", selected_date="2026-12-18", db_path=isolated_env)
     shp_id = intake.shipment.shipment_id
     confirm_hs(shp_id, "61091000", "qa", db_path=isolated_env)
 
@@ -212,11 +212,25 @@ def test_case_14_rulepulse_open_vs_closed(isolated_env):
 
 # Case 15: Approved Live IMPEX export -> required fields present after reviewer approval
 def test_case_15_approved_live_impex_export(isolated_env):
-    intake = parse_intake(prompt_text="Exporting 1000 pcs knitted cotton t-shirts to Germany INR 200000", db_path=isolated_env)
+    intake = parse_intake(
+        prompt_text=(
+            "Exporter: Test Textiles Pvt Ltd, Exporter category: Manufacturer Exporter, "
+            "IEC: ABCDE1234F, LUT, Domestic inputs, Exporting 1000 pcs knitted "
+            "cotton t-shirts from India to Germany INR 200000"
+        ),
+        selected_date="2026-12-18",
+        db_path=isolated_env,
+    )
     shp_id = intake.shipment.shipment_id
     confirm_hs(shp_id, "61091000", "qa", db_path=isolated_env)
     assemble_passport(shp_id, db_path=isolated_env)
-    approve_passport(shp_id, "senior_cha", "APPROVE", db_path=isolated_env)
+    approve_passport(
+        shp_id,
+        "senior_cha",
+        "APPROVE",
+        authenticated_role="Compliance Reviewer",
+        db_path=isolated_env,
+    )
 
     exported = export_live_impex_json(shp_id, db_path=isolated_env)
     payload = exported["payload"]

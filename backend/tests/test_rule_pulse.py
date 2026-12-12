@@ -11,14 +11,22 @@ client = TestClient(app)
 
 def test_rulepulse_simulate_open_shipment_delta():
     # Create and confirm an open shipment
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"username": "exporter-test", "password": "secure-password-123"},
+    )
+    assert login_resp.status_code == 200
+    headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
     intake = client.post(
         "/api/v1/intake/parse",
-        data={"prompt": "Exporting 1000 pcs knitted cotton t-shirts to Germany INR 100000"},
+        data={"prompt": "Exporting 1000 pcs knitted cotton t-shirts to Germany INR 100000, shipment date 2026-12-18"},
+        headers=headers,
     ).json()
     shp_id = intake["shipment"]["shipment_id"]
     client.post(
         "/api/v1/hs/confirm",
         json={"shipment_id": shp_id, "hs_code": "61091000", "confirmed_by": "qa"},
+        headers=headers,
     )
 
     resp = client.post(

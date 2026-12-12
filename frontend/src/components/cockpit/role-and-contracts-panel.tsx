@@ -17,8 +17,13 @@ import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { BACKEND_CONTRACTS, ROLE_CAPABILITIES } from "@/lib/cockpit-data";
 
 export function RoleAndContractsPanel() {
-  const { userRole, backendHealth } = useShipmentContext();
-  const roleSpec = ROLE_CAPABILITIES[userRole];
+  const { authUser, backendHealth } = useShipmentContext();
+  const roleSpec =
+    ROLE_CAPABILITIES[
+      authUser?.role === "Compliance Reviewer"
+        ? "Compliance Reviewer"
+        : "MSME Exporter"
+    ];
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -30,7 +35,9 @@ export function RoleAndContractsPanel() {
               <UserCheck className="h-4 w-4 text-[#FF6B1A]" strokeWidth={1.5} />
               <CardTitle>Your Role &amp; Permissions</CardTitle>
             </div>
-            <Badge variant="orange">{roleSpec.role}</Badge>
+            <Badge variant="orange">
+              {authUser?.role ?? "Authentication required"}
+            </Badge>
           </div>
           <CardDescription>{roleSpec.operationalGoals}</CardDescription>
         </CardHeader>

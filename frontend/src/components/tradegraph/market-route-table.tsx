@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { DESTINATION_PROFILES } from "@/lib/tradegraph-mock";
 import type { MarketRouteCompareResponse } from "@/types/pramaan";
 
 interface MarketRouteTableProps {
@@ -54,7 +53,6 @@ export function MarketRouteTable({
           {comparison.routes.map((route) => {
             const destCode = route.destination_country as "DE" | "AE" | "US";
             const isSelected = selectedDest === destCode;
-            const profile = DESTINATION_PROFILES[destCode];
 
             return (
               <div
@@ -95,9 +93,6 @@ export function MarketRouteTable({
                   <div>
                     <p className="font-mono text-xs text-slate-500">
                       Origin &amp; Destination Rules
-                    </p>
-                    <p className="mt-1 leading-relaxed text-slate-300">
-                      {profile.origin_rule}
                     </p>
                     <p className="mt-1 leading-relaxed text-slate-400">
                       {route.compliance_notes}

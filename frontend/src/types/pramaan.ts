@@ -4,6 +4,28 @@
  */
 
 export type UserRole = "MSME Exporter" | "CHA / Freight Forwarder" | "Compliance Reviewer";
+export type AuthRole = "Exporter" | "Compliance Reviewer";
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: AuthRole;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  user: AuthUser;
+}
+
+export interface RegistrationRequest {
+  full_name: string;
+  company_name: string;
+  email: string;
+  username: string;
+  password: string;
+  confirm_password: string;
+}
 
 export interface HealthResponse {
   status: string;
@@ -18,6 +40,13 @@ export interface HSCandidate {
   matched_keywords: string[];
 }
 
+export interface HSAttributeQuestion {
+  field: "construction" | "material" | "end_use" | "fuel_type" | "condition";
+  label: string;
+  question: string;
+  options: string[];
+}
+
 export interface HSClassifyRequest {
   shipment_id: string;
   product_description?: string | null;
@@ -30,6 +59,7 @@ export interface HSClassifyResponse {
   disambiguation_prompt: string | null;
   escalate_to_expert: boolean;
   escalation_reason: string | null;
+  attribute_questions: HSAttributeQuestion[];
 }
 
 export interface HSConfirmationRequest {
@@ -39,6 +69,8 @@ export interface HSConfirmationRequest {
   override?: boolean;
 }
 
+export type AttributeAnswers = Partial<Record<HSAttributeQuestion["field"], string>>;
+
 export interface ShipmentTwin {
   shipment_id: string;
   exporter_name: string;
@@ -47,19 +79,90 @@ export interface ShipmentTwin {
   gst_route: string | null;
   input_sourcing: string | null;
   product_description: string;
+  classification_attributes?: Record<string, string>;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  importer_name?: string | null;
+  importer_country?: string | null;
   hs_code: string | null;
   confirmed_hs8: string | null;
   hs_confirmed: boolean;
+  hs_override?: boolean;
+  origin_city?: string | null;
   origin_country: string;
+  origin_country_inferred?: boolean;
+  origin_country_verified?: boolean;
   destination_country: string;
   incoterm: string;
+  payment_terms?: string | null;
+  trade_agreement?: string | null;
+  fob_value?: number;
+  fob_currency?: string | null;
   fob_value_inr: number;
   quantity: number;
   unit: string;
   gross_weight_kg: number;
   net_weight_kg: number;
-  shipment_date: string;
+  shipment_date: string | null;
   status: string;
+  field_sources?: Record<string, string>;
+  extraction_conflicts?: ExtractionConflict[];
+  extraction_warnings?: string[];
+  source_documents?: ShipmentDocumentSource[];
+}
+
+export interface ShipmentDocumentSource {
+  doc_type: "commercial_invoice" | "packing_list";
+  original_filename: string;
+  uploaded_at: string;
+  extracted_fields: Record<string, unknown>;
+}
+
+export interface RequiredFieldDefinition {
+  field: string;
+  label: string;
+  question: string;
+  kind: "text" | "select";
+  options: string[];
+  placeholder?: string | null;
+  helper: string;
+}
+
+export type ShipmentUpdate = Partial<
+  Pick<
+    ShipmentTwin,
+    | "exporter_name"
+    | "exporter_type"
+    | "iec_code"
+    | "gst_route"
+    | "input_sourcing"
+    | "product_description"
+    | "classification_attributes"
+    | "invoice_number"
+    | "invoice_date"
+    | "importer_name"
+    | "importer_country"
+    | "origin_city"
+    | "origin_country"
+    | "destination_country"
+    | "incoterm"
+    | "payment_terms"
+    | "trade_agreement"
+    | "fob_value"
+    | "fob_currency"
+    | "quantity"
+    | "unit"
+    | "gross_weight_kg"
+    | "net_weight_kg"
+    | "shipment_date"
+  >
+>;
+
+export interface ShipmentRecordResponse {
+  shipment: ShipmentTwin;
+  missing_fields: string[];
+  slot_questions: string[];
+  required_fields: RequiredFieldDefinition[];
 }
 
 export interface IntakeResponse {
@@ -67,7 +170,19 @@ export interface IntakeResponse {
   hs_candidates: HSCandidate[];
   missing_fields: string[];
   slot_questions: string[];
+  required_fields: RequiredFieldDefinition[];
   extraction_source: string;
+  extraction_conflicts?: ExtractionConflict[];
+  extraction_warnings?: string[];
+}
+
+export interface ExtractionConflict {
+  field: string;
+  source_a: string;
+  value_a: string;
+  source_b: string;
+  value_b: string;
+  message: string;
 }
 
 export interface RuleCitation {
@@ -277,6 +392,16 @@ export interface PassportResponse {
   approval_status: string;
   approved_by?: string;
   approved_at?: string;
+  created_at: string;
+  approval_requirements?: string[];
+  audit_log?: PassportAuditEntry[];
+}
+
+export interface PassportAuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  notes?: string | null;
   created_at: string;
 }
 

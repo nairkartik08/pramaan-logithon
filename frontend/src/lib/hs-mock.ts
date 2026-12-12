@@ -236,9 +236,9 @@ export function mockClassifyHS(params: {
         ", "
       )}) forces mandatory Compliance Reviewer escalation.`
     : top
-    ? `Ranked ITC-HS candidates via BM25 lexical overlap. Top match ${
+    ? `Ranked ITC-HS candidates via lexical overlap. Top catalog match ${
         top.hs_code
-      } (${Math.round(top.confidence * 100)}% confidence) matched: ${
+      } matched: ${
         top.matched_keywords.join(", ") || "fallback similarity"
       }.`
     : "No ITC-HS candidates matched.";
@@ -250,5 +250,6 @@ export function mockClassifyHS(params: {
     disambiguation_prompt: disambiguationPrompt,
     escalate_to_expert: escalateToExpert,
     escalation_reason: escalationReason,
+    attribute_questions: [],
   };
 }

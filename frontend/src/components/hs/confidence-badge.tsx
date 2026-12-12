@@ -20,7 +20,7 @@ export function ConfidenceBadge({
     return (
       <Badge variant="red" className="font-mono">
         <ShieldAlert className="h-3 w-3" />
-        <span>{pct}% · ESCALATE</span>
+        <span>{pct}% · BM25 Match Score · ESCALATE</span>
       </Badge>
     );
   }
@@ -29,7 +29,7 @@ export function ConfidenceBadge({
     return (
       <Badge variant="amber" className="font-mono">
         <AlertTriangle className="h-3 w-3" />
-        <span>{pct}% · REVIEW</span>
+        <span>{pct}% · BM25 Match Score · REVIEW</span>
       </Badge>
     );
   }
@@ -37,7 +37,7 @@ export function ConfidenceBadge({
   return (
     <Badge variant="emerald" className="font-mono">
       <CheckCircle2 className="h-3 w-3" />
-      <span>{pct}% · HIGH</span>
+      <span>{pct}% · BM25 Match Score · HIGH</span>
     </Badge>
   );
 }

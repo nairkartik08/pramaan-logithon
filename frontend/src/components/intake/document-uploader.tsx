@@ -46,8 +46,9 @@ export function DocumentUploader({
           </div>
         </div>
         <CardDescription>
-          Attach PDFs or images of your Commercial Invoice and Packing List.
-          Your original files are kept untouched.
+          Attach optional digital, text-based Commercial Invoice and Packing
+          List PDFs. Original files are preserved. Scanned/image-only PDFs are
+          not supported because OCR is not enabled.
         </CardDescription>
       </CardHeader>
 
@@ -57,7 +58,7 @@ export function DocumentUploader({
             <input
               ref={invoiceInputRef}
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg"
+              accept=".pdf,application/pdf"
               className="hidden"
               onChange={(e) => {
                 const list = e.target.files ? Array.from(e.target.files) : [];
@@ -87,7 +88,7 @@ export function DocumentUploader({
             <input
               ref={packingInputRef}
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg"
+              accept=".pdf,application/pdf"
               className="hidden"
               onChange={(e) => {
                 const list = e.target.files ? Array.from(e.target.files) : [];

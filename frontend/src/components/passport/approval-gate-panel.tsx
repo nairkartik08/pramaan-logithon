@@ -27,13 +27,15 @@ import type {
 interface ApprovalGatePanelProps {
   passport: PassportResponse;
   defaultActor: string;
+  canReview: boolean;
   auditLog: PassportAuditEntry[];
-  onDecision: (req: PassportApprovalRequest) => void;
+  onDecision: (req: PassportApprovalRequest) => Promise<void> | void;
 }
 
 export function ApprovalGatePanel({
   passport,
   defaultActor,
+  canReview,
   auditLog,
   onDecision,
 }: ApprovalGatePanelProps) {
@@ -41,11 +43,32 @@ export function ApprovalGatePanel({
   const [notes, setNotes] = useState(
     "Verified ITC-HS8, BenefitIQ bundle citations, and commercial invoice vs packing list parity."
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   const isApproved = passport.approval_status === "approved";
   const isEscalated = passport.approval_status === "escalated";
   const isHsConfirmed =
     passport.shipment.hs_confirmed && Boolean(passport.shipment.confirmed_hs8);
+  const approvalRequirements = passport.approval_requirements ?? [];
+
+  async function submitDecision(decision: "APPROVE" | "ESCALATE") {
+    setIsSubmitting(true);
+    setDecisionError(null);
+    try {
+      await onDecision({
+        actor: actor.trim() || defaultActor || "Compliance Reviewer",
+        decision,
+        notes,
+      });
+    } catch (error) {
+      setDecisionError(
+        error instanceof Error ? error.message : "The reviewer decision could not be saved."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <Card>
@@ -75,15 +98,19 @@ export function ApprovalGatePanel({
               htmlFor="passport-actor"
               className="block font-mono text-xs text-slate-400"
             >
-              Reviewer / CHA Name
+              Reviewer display name
             </label>
             <input
               id="passport-actor"
               type="text"
               value={actor}
               onChange={(e) => setActor(e.target.value)}
+              aria-describedby="passport-reviewer-identity"
               className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
             />
+            <p id="passport-reviewer-identity" className="text-xs text-slate-500">
+              The audit identity is your authenticated account.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -121,36 +148,52 @@ export function ApprovalGatePanel({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() =>
-                onDecision({
-                  actor: actor.trim() || "Compliance Reviewer",
-                  decision: "ESCALATE",
-                  notes,
-                })
-              }
+              disabled={!canReview || isSubmitting || isApproved}
+              onClick={() => void submitDecision("ESCALATE")}
             >
               <AlertOctagon className="h-4 w-4 text-amber-400" />
-              <span>Escalate to Compliance Lead</span>
+              <span>{isSubmitting ? "Saving..." : "Escalate to Compliance Lead"}</span>
             </Button>
 
             <Button
               type="button"
               variant="emerald"
               size="sm"
-              disabled={!isHsConfirmed || !actor.trim()}
-              onClick={() =>
-                onDecision({
-                  actor: actor.trim() || "Senior CHA Reviewer",
-                  decision: "APPROVE",
-                  notes,
-                })
+              disabled={
+                !isHsConfirmed ||
+                !actor.trim() ||
+                approvalRequirements.length > 0 ||
+                !canReview ||
+                isSubmitting ||
+                isApproved
               }
+              onClick={() => void submitDecision("APPROVE")}
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Approve &amp; Unlock Exports</span>
             </Button>
           </div>
         </div>
+        {!canReview && (
+          <p role="status" className="text-xs text-amber-300">
+            Only an authenticated Compliance Reviewer can record a decision.
+          </p>
+        )}
+        {approvalRequirements.length > 0 && (
+          <div role="status" className="text-xs text-amber-300">
+            <p>Final approval requirements:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {approvalRequirements.map((requirement) => (
+                <li key={requirement}>{requirement}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {decisionError && (
+          <p role="alert" className="text-xs text-red-300">
+            {decisionError}
+          </p>
+        )}
 
         {/* Immutable Audit Log */}
         <div className="space-y-2.5 border-t border-border pt-4">
