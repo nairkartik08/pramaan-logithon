@@ -1,9 +1,18 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Lock } from "lucide-react";
 
+import { CalculationEngineOverlay } from "@/components/benefitiq/calculation-engine-overlay";
 import { IncentiveBreakdown } from "@/components/benefitiq/incentive-breakdown";
 import { IncentiveChart } from "@/components/benefitiq/incentive-chart";
 import { SchemeEligibilityTable } from "@/components/benefitiq/scheme-eligibility-table";
@@ -12,45 +21,154 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
-import { mockRunBenefitIQ } from "@/lib/benefitiq-mock";
-import type { WhatIfRequest } from "@/types/pramaan";
+import { api, ApiError } from "@/lib/api";
+import {
+  mockRunBenefitIQ,
+  type BenefitIQSimulationOutput,
+} from "@/lib/benefitiq-mock";
+import type { BenefitIQResult, WhatIfRequest } from "@/types/pramaan";
 
-export default function BenefitIQPage() {
+function toSimulationOutput(
+  result: BenefitIQResult,
+  fobValueInr: number
+): BenefitIQSimulationOutput {
+  const rawUncappedTotalInr = result.optimal_bundle.reduce(
+    (sum, s) => sum + Math.round(fobValueInr * (s.rate_pct / 100)),
+    0
+  );
+  const capReductionInr = Math.max(
+    0,
+    rawUncappedTotalInr - result.total_benefit_inr
+  );
+  const isInfeasible = result.solver_status === "INFEASIBLE";
+  const allSchemes = [...result.optimal_bundle, ...result.excluded_schemes];
+  const schemeDetails = allSchemes.map((s) => ({
+    scheme: s.scheme,
+    code: s.code,
+    rawUncappedInr: Math.round(fobValueInr * (s.rate_pct / 100)),
+    cappedPotentialInr: s.amount_inr,
+    selected: s.eligible,
+  }));
+  return {
+    result,
+    rawUncappedTotalInr: isInfeasible ? 0 : rawUncappedTotalInr,
+    capReductionInr: isInfeasible ? 0 : capReductionInr,
+    infeasibilityReason: isInfeasible
+      ? "Selected scheme combination violates statutory mutual exclusion constraints."
+      : null,
+    schemeDetails,
+  };
+}
+
+function BenefitIQContent() {
   const { activeShipment } = useShipmentContext();
+  const searchParams = useSearchParams();
+  const autoRunParam = searchParams.get("run") === "1";
 
-  const buildFromTwin = (): WhatIfRequest => ({
-    shipment_id: activeShipment?.shipment_id ?? "WHATIF-SIM",
-    hs_code: activeShipment?.confirmed_hs8 ?? "61091000",
-    dest_country: activeShipment?.destination_country ?? "DE",
-    fob_value_inr:
-      activeShipment && activeShipment.fob_value_inr > 0
-        ? activeShipment.fob_value_inr
-        : 5000000,
-    quantity:
-      activeShipment && activeShipment.quantity > 0
-        ? activeShipment.quantity
-        : 5000,
-    shipment_date: activeShipment?.shipment_date ?? "2026-12-18",
-    use_advance_authorisation:
-      activeShipment?.input_sourcing?.toLowerCase().includes("aa") ?? false,
-    forced_schemes: null,
-  });
+  const buildFromTwin = useCallback(
+    (): WhatIfRequest => ({
+      shipment_id: activeShipment?.shipment_id ?? "WHATIF-SIM",
+      hs_code: activeShipment?.confirmed_hs8 ?? "61091000",
+      dest_country: activeShipment?.destination_country ?? "DE",
+      fob_value_inr:
+        activeShipment && activeShipment.fob_value_inr > 0
+          ? activeShipment.fob_value_inr
+          : 5000000,
+      quantity:
+        activeShipment && activeShipment.quantity > 0
+          ? activeShipment.quantity
+          : 5000,
+      shipment_date: activeShipment?.shipment_date ?? "2026-12-18",
+      use_advance_authorisation:
+        activeShipment?.input_sourcing?.toLowerCase().includes("aa") ?? false,
+      forced_schemes: null,
+    }),
+    [activeShipment]
+  );
 
   const [params, setParams] = useState<WhatIfRequest>(buildFromTwin);
+  const [liveOutput, setLiveOutput] =
+    useState<BenefitIQSimulationOutput | null>(null);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [apiDone, setApiDone] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [verifiedTotal, setVerifiedTotal] = useState<number | null>(null);
+  const [revealKey, setRevealKey] = useState(0);
+
+  const inFlightRef = useRef(false);
+  const autoTriggeredRef = useRef(false);
 
   useEffect(() => {
     setParams(buildFromTwin());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    activeShipment?.shipment_id,
-    activeShipment?.confirmed_hs8,
-    activeShipment?.destination_country,
-    activeShipment?.fob_value_inr,
-    activeShipment?.quantity,
-    activeShipment?.shipment_date,
-  ]);
+  }, [buildFromTwin]);
 
-  const simulation = useMemo(() => mockRunBenefitIQ(params), [params]);
+  const fallbackSimulation = useMemo(
+    () => mockRunBenefitIQ(params),
+    [params]
+  );
+
+  const simulation = liveOutput ?? fallbackSimulation;
+
+  const triggerCalculation = useCallback(
+    async (reqParams: WhatIfRequest, showOverlay: boolean) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      setApiDone(false);
+      setApiError(null);
+      setVerifiedTotal(null);
+      if (showOverlay) {
+        setOverlayOpen(true);
+      }
+
+      try {
+        const res = await api.whatIfBenefits(reqParams);
+        const output = toSimulationOutput(res, reqParams.fob_value_inr);
+        setLiveOutput(output);
+        setVerifiedTotal(res.total_benefit_inr);
+        setApiDone(true);
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setApiError(err.detail);
+        } else {
+          // Backend unreachable offline: fall back gracefully to deterministic local solver
+          const local = mockRunBenefitIQ(reqParams);
+          setLiveOutput(local);
+          setVerifiedTotal(local.result.total_benefit_inr);
+          setApiDone(true);
+        }
+      } finally {
+        inFlightRef.current = false;
+      }
+    },
+    []
+  );
+
+  // Trigger cinematic calculation on entry via "Continue to Incentive Calculator" (?run=1)
+  useEffect(() => {
+    if (autoRunParam && !autoTriggeredRef.current) {
+      autoTriggeredRef.current = true;
+      triggerCalculation(params, true);
+    }
+  }, [autoRunParam, params, triggerCalculation]);
+
+  // Keep live API results synced silently when user adjusts What-If controls
+  useEffect(() => {
+    if (overlayOpen) return;
+    let cancelled = false;
+    api
+      .whatIfBenefits(params)
+      .then((res) => {
+        if (!cancelled) {
+          setLiveOutput(toSimulationOutput(res, params.fob_value_inr));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLiveOutput(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [params, overlayOpen]);
 
   const baselineResult = useMemo(() => {
     if (!activeShipment?.hs_confirmed || !activeShipment.confirmed_hs8) {
@@ -73,6 +191,28 @@ export default function BenefitIQPage() {
 
   return (
     <div className="space-y-6">
+      <CalculationEngineOverlay
+        open={overlayOpen}
+        shipmentId={params.shipment_id ?? "WHATIF-SIM"}
+        exporterName={activeShipment?.exporter_name ?? "PRAMAAN Exporter"}
+        destination={params.dest_country ?? "DE"}
+        hsCode={params.hs_code}
+        fobValueInr={params.fob_value_inr}
+        quantity={params.quantity ?? 1}
+        apiDone={apiDone}
+        verifiedTotalInr={verifiedTotal}
+        error={apiError}
+        onComplete={() => {
+          setOverlayOpen(false);
+          setRevealKey((k) => k + 1);
+        }}
+        onRetry={() => triggerCalculation(params, true)}
+        onDismissError={() => {
+          setOverlayOpen(false);
+          setApiError(null);
+        }}
+      />
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -120,20 +260,25 @@ export default function BenefitIQPage() {
         </Card>
       )}
 
-      <WhatIfControls
-        params={params}
-        onChange={setParams}
-        onResetToBaseline={() => setParams(buildFromTwin())}
-        hasActiveBaseline={Boolean(activeShipment?.hs_confirmed)}
-      />
+      <div
+        key={`reveal-top-${revealKey}`}
+        className={revealKey > 0 ? "animate-pramaan-reveal" : undefined}
+      >
+        <IncentiveBreakdown
+          simulation={simulation}
+          baselineTotalInr={baselineResult}
+          fobValueInr={params.fob_value_inr}
+          revealKey={revealKey}
+        />
+      </div>
 
-      <IncentiveBreakdown
-        simulation={simulation}
-        baselineTotalInr={baselineResult}
-        fobValueInr={params.fob_value_inr}
-      />
-
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div
+        key={`reveal-grid-${revealKey}`}
+        style={revealKey > 0 ? { animationDelay: "120ms" } : undefined}
+        className={`grid gap-6 xl:grid-cols-12 ${
+          revealKey > 0 ? "animate-pramaan-reveal" : ""
+        }`}
+      >
         <div className="xl:col-span-5">
           <IncentiveChart simulation={simulation} />
         </div>
@@ -141,6 +286,21 @@ export default function BenefitIQPage() {
           <SchemeEligibilityTable result={simulation.result} />
         </div>
       </div>
+
+      <WhatIfControls
+        params={params}
+        onChange={setParams}
+        onResetToBaseline={() => setParams(buildFromTwin())}
+        hasActiveBaseline={Boolean(activeShipment?.hs_confirmed)}
+      />
     </div>
+  );
+}
+
+export default function BenefitIQPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-slate-400">Loading Incentive Calculator...</div>}>
+      <BenefitIQContent />
+    </Suspense>
   );
 }

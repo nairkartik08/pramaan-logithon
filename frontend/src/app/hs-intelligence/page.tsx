@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, ScanSearch } from "lucide-react";
 import { ConfirmHSDialog } from "@/components/hs/confirm-hs-dialog";
 import { DisambiguationQuestions } from "@/components/hs/disambiguation-questions";
 import { HSCandidateList } from "@/components/hs/hs-candidate-list";
+import { RoDTEPEligibilityPanel } from "@/components/hs/rodtep-eligibility-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +19,11 @@ import {
 } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { api, ApiError } from "@/lib/api";
-import type { AttributeAnswers, HSClassifyResponse } from "@/types/pramaan";
+import type {
+  AttributeAnswers,
+  HSClassifyResponse,
+  RoDTEPCheckResponse,
+} from "@/types/pramaan";
 
 export default function HSIntelligencePage() {
   const {
@@ -55,6 +60,49 @@ export default function HSIntelligencePage() {
   const [selectedHs, setSelectedHs] = useState<string>(
     activeShipment?.confirmed_hs8 ?? ""
   );
+  const [rodtepLoading, setRodtepLoading] = useState(false);
+  const [rodtepError, setRodtepError] = useState<string | null>(null);
+  const [rodtepResult, setRodtepResult] = useState<RoDTEPCheckResponse | null>(
+    null
+  );
+
+  async function handleCheckRodtep() {
+    const hsCode =
+      activeShipment?.hs_confirmed && activeShipment.confirmed_hs8 === selectedHs
+        ? activeShipment.confirmed_hs8
+        : selectedHs;
+    if (!hsCode) return;
+    setRodtepLoading(true);
+    setRodtepError(null);
+    try {
+      const res = await api.checkRodtep({
+        shipment_id:
+          activeShipment?.confirmed_hs8 === hsCode
+            ? activeShipment.shipment_id
+            : null,
+        hs_code: hsCode,
+        exporter_category:
+          activeShipment?.exporter_type ??
+          (activeShipment?.input_sourcing?.toLowerCase().includes("aa")
+            ? "AA / EOU / SEZ"
+            : "DTA"),
+        shipment_date: activeShipment?.shipment_date ?? null,
+        product_description: activeShipment?.product_description,
+      });
+      setRodtepResult(res);
+    } catch (err) {
+      setRodtepResult(null);
+      if (err instanceof ApiError) {
+        setRodtepError(err.detail);
+      } else if (err instanceof Error) {
+        setRodtepError(err.message);
+      } else {
+        setRodtepError("Failed to reach RoDTEP eligibility service.");
+      }
+    } finally {
+      setRodtepLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!activeShipment) {
@@ -137,6 +185,11 @@ export default function HSIntelligencePage() {
     JSON.stringify(activeShipment?.classification_attributes ?? {}),
     setHsCandidates,
   ]);
+
+  useEffect(() => {
+    setRodtepResult(null);
+    setRodtepError(null);
+  }, [activeShipment?.confirmed_hs8, selectedHs]);
 
   async function handleSaveAttributes() {
     if (!activeShipment) return;
@@ -298,9 +351,17 @@ export default function HSIntelligencePage() {
             authUsername={authUser?.username ?? null}
             isConfirming={isConfirming}
             onConfirm={handleConfirmHS}
+            onCheckRodtep={handleCheckRodtep}
+            rodtepLoading={rodtepLoading}
           />
         </div>
       </div>
+
+      <RoDTEPEligibilityPanel
+        loading={rodtepLoading}
+        error={rodtepError}
+        result={rodtepResult}
+      />
     </div>
   );
 }

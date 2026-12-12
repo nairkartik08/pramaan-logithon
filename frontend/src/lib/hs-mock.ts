@@ -34,6 +34,16 @@ export const HS_QUICK_PRESETS: HSQuickPreset[] = [
     description: "400 instantaneous gas water heaters for domestic use",
   },
   {
+    id: "denim-fabric",
+    label: "Denim Fabric (52094200)",
+    description: "2,000 m2 woven cotton denim fabric export",
+  },
+  {
+    id: "basmati-rice",
+    label: "Basmati Rice (10063012)",
+    description: "10,000 kg basmati rice export",
+  },
+  {
     id: "mangoes",
     label: "Alphonso Mangoes (08045020)",
     description: "2,500 kg fresh Alphonso mangoes produce export",
@@ -66,6 +76,18 @@ interface MasterEntry {
 }
 
 const ITC_HS_MASTER: MasterEntry[] = [
+  {
+    hs_code: "52094200",
+    chapter: "52",
+    description: "Denim — woven fabrics of cotton",
+    keywords: ["denim", "fabric", "woven", "cotton", "52094200"],
+  },
+  {
+    hs_code: "10063012",
+    chapter: "10",
+    description: "Basmati rice",
+    keywords: ["basmati", "rice", "10063012"],
+  },
   {
     hs_code: "61091000",
     chapter: "61",

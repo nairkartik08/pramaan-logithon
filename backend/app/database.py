@@ -1,6 +1,8 @@
 """SQLite database initialization and connection helper (WAL mode)."""
 
+import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -34,9 +36,18 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 updated_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS exporters (
+                id TEXT PRIMARY KEY,
+                exporter_name TEXT NOT NULL,
+                exporter_category TEXT NOT NULL,
+                registered_hs_codes_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS shipments (
                 id TEXT PRIMARY KEY,
                 owner_user_id TEXT REFERENCES users(id),
+                exporter_id TEXT,
                 exporter_name TEXT NOT NULL,
                 iec_code TEXT,
                 hs_code TEXT,
@@ -120,6 +131,53 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 details_json TEXT,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS policies (
+                version_id TEXT PRIMARY KEY,
+                policy_id TEXT NOT NULL,
+                version_number INTEGER NOT NULL DEFAULT 1,
+                policy_name TEXT NOT NULL,
+                scheme TEXT NOT NULL,
+                code TEXT NOT NULL,
+                hs_prefix TEXT NOT NULL,
+                rate_pct REAL NOT NULL DEFAULT 0.0,
+                cap_inr_per_unit REAL,
+                valid_from TEXT NOT NULL,
+                valid_to TEXT,
+                notification_no TEXT NOT NULL,
+                notification_date TEXT,
+                source_url TEXT NOT NULL,
+                verification_status TEXT NOT NULL DEFAULT 'unverified',
+                status TEXT NOT NULL DEFAULT 'draft',
+                mutually_exclusive_with TEXT NOT NULL DEFAULT '[]',
+                supersedes_version_id TEXT,
+                created_by TEXT NOT NULL DEFAULT 'admin',
+                verified_by TEXT,
+                verified_at TEXT,
+                published_by TEXT,
+                published_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS exporter_notifications (
+                id TEXT PRIMARY KEY,
+                exporter_id TEXT NOT NULL,
+                shipment_id TEXT NOT NULL,
+                policy_id TEXT NOT NULL,
+                old_version_id TEXT,
+                new_version_id TEXT NOT NULL,
+                hs_code TEXT NOT NULL,
+                scheme TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                effective_date TEXT NOT NULL,
+                source_reference TEXT NOT NULL,
+                potential_impact_inr REAL NOT NULL DEFAULT 0.0,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                UNIQUE(exporter_id, shipment_id, new_version_id)
+            );
             """
         )
         user_columns = {
@@ -133,6 +191,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
         }
         for column, column_type in (
             ("owner_user_id", "TEXT REFERENCES users(id)"),
+            ("exporter_id", "TEXT"),
             ("origin_city", "TEXT"),
             ("origin_country_inferred", "INTEGER NOT NULL DEFAULT 0"),
             ("origin_country_verified", "INTEGER NOT NULL DEFAULT 0"),
@@ -154,6 +213,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 CREATE TABLE shipments_nullable_date (
                     id TEXT PRIMARY KEY,
                     owner_user_id TEXT REFERENCES users(id),
+                    exporter_id TEXT,
                     exporter_name TEXT NOT NULL,
                     iec_code TEXT,
                     hs_code TEXT,
@@ -206,6 +266,8 @@ def init_db(db_path: Optional[Path] = None) -> None:
             WHERE email IS NOT NULL AND email != ''
             """
         )
+
+        _seed_default_exporters(conn)
         conn.commit()
 
         try:
@@ -245,3 +307,57 @@ def init_db(db_path: Optional[Path] = None) -> None:
             raise
     finally:
         conn.close()
+
+
+def _seed_default_exporters(conn: sqlite3.Connection) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    default_exporters = [
+        ("EXP-TIRUPUR-01", "Tirupur Knitwear Exports", "DTA", ["61091000", "52094200"]),
+        ("EXP-SURAT-02", "Surat Denim & Textiles SEZ", "AA / EOU / SEZ", ["52094200", "62052000"]),
+        ("EXP-KOCHI-03", "Kochi Spice & Agro Exports", "DTA", ["09041130", "10063012", "08045020"]),
+    ]
+    for exp_id, name, category, hs_list in default_exporters:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO exporters (id, exporter_name, exporter_category, registered_hs_codes_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (exp_id, name, category, json.dumps(hs_list), now),
+        )
+
+    default_shipments = [
+        ("SHP-TIRUPUR-101", "EXP-TIRUPUR-01", "Tirupur Knitwear Exports", "DTA", "61091000", "DE", 5000000.0, 5000, "PCS", "2026-12-18", "5,000 cotton knit T-shirts from Tirupur to Germany"),
+        ("SHP-SURAT-201", "EXP-SURAT-02", "Surat Denim & Textiles SEZ", "AA / EOU / SEZ", "52094200", "US", 3200000.0, 4000, "m2", "2026-11-20", "4,000 m2 woven cotton denim fabric to USA"),
+        ("SHP-KOCHI-301", "EXP-KOCHI-03", "Kochi Spice & Agro Exports", "DTA", "10063012", "AE", 1800000.0, 10000, "kg", "2026-10-15", "10,000 kg Basmati rice to UAE"),
+    ]
+    for shp_id, exp_id, exp_name, exp_type, hs8, dest, fob, qty, unit, sdate, desc in default_shipments:
+        twin = {
+            "shipment_id": shp_id,
+            "exporter_id": exp_id,
+            "exporter_name": exp_name,
+            "exporter_type": exp_type,
+            "product_description": desc,
+            "hs_code": hs8,
+            "confirmed_hs8": hs8,
+            "hs_confirmed": True,
+            "origin_country": "IN",
+            "destination_country": dest,
+            "incoterm": "FOB",
+            "fob_value_inr": fob,
+            "quantity": qty,
+            "unit": unit,
+            "gross_weight_kg": qty * 1.05,
+            "net_weight_kg": qty,
+            "shipment_date": sdate,
+            "status": "hs_confirmed",
+        }
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO shipments (
+                id, exporter_id, exporter_name, hs_code, hs_confirmed, origin_country,
+                destination_country, incoterm, fob_value_inr, shipment_date, status,
+                twin_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 1, 'IN', ?, 'FOB', ?, ?, 'hs_confirmed', ?, ?, ?)
+            """,
+            (shp_id, exp_id, exp_name, hs8, dest, fob, sdate, json.dumps(twin), now, now),
+        )

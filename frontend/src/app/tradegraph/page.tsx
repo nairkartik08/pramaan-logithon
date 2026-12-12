@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Calendar, Lock } from "lucide-react";
+import { AlertCircle, ArrowRight, Building2, Calendar, Lock, Network } from "lucide-react";
 
 import { MarketRouteTable } from "@/components/tradegraph/market-route-table";
 import { RuleCitationCard } from "@/components/tradegraph/rule-citation-card";
@@ -13,6 +13,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useShipmentContext } from "@/hooks/use-shipment-context";
 import { api, ApiError } from "@/lib/api";
 import type {
+  ExporterShipmentSummary,
+  ExporterSummary,
+  ExporterTradeGraphResponse,
   MarketRouteCompareResponse,
   TradeGraphResponse,
 } from "@/types/pramaan";
@@ -24,11 +27,16 @@ export default function TradeGraphPage() {
   const initialDest = (
     activeShipment?.destination_country === "DE" ||
     activeShipment?.destination_country === "AE" ||
-    activeShipment?.destination_country === "US"
+      activeShipment?.destination_country === "US"
       ? activeShipment.destination_country
       : ""
   ) as "" | "DE" | "AE" | "US";
   const initialDate = activeShipment?.shipment_date ?? "";
+
+  const [exporters, setExporters] = useState<ExporterSummary[]>([]);
+  const [selectedExporterId, setSelectedExporterId] = useState<string>("EXP-TIRUPUR-01");
+  const [shipments, setShipments] = useState<ExporterShipmentSummary[]>([]);
+  const [selectedShipmentId, setSelectedShipmentId] = useState<string>("");
 
   const [hsCode, setHsCode] = useState(initialHs);
   const [destCountry, setDestCountry] = useState<"" | "DE" | "AE" | "US">(
@@ -42,6 +50,54 @@ export default function TradeGraphPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
 
+  const [liveGraph, setLiveGraph] = useState<ExporterTradeGraphResponse | null>(null);
+  const [liveCompare, setLiveCompare] = useState<MarketRouteCompareResponse | null>(null);
+  const [graphError, setGraphError] = useState<string | null>(null);
+
+  // Load exporters on mount
+  useEffect(() => {
+    api
+      .listExporters()
+      .then((res) => {
+        if (res.exporters.length > 0) {
+          setExporters(res.exporters);
+        }
+      })
+      .catch(() => {
+        // Offline fallback handled below
+      });
+  }, []);
+
+  // Load exporter-scoped shipments when logged-in exporter changes
+  useEffect(() => {
+    if (!selectedExporterId) return;
+    api
+      .listExporterShipments(selectedExporterId)
+      .then((res) => {
+        setShipments(res.shipments);
+        const first = res.shipments[0];
+        if (first) {
+          setSelectedShipmentId(first.shipment_id);
+          if (first.hs_code) setHsCode(first.hs_code);
+          if (
+            first.destination_country === "DE" ||
+            first.destination_country === "AE" ||
+            first.destination_country === "US"
+          ) {
+            setDestCountry(first.destination_country);
+          }
+          if (first.shipment_date) setShipmentDate(first.shipment_date);
+        } else {
+          setSelectedShipmentId("");
+        }
+      })
+      .catch(() => {
+        setShipments([]);
+        setSelectedShipmentId("");
+      });
+  }, [selectedExporterId]);
+
+  // Sync with activeShipment from HS Intelligence if set
   useEffect(() => {
     if (activeShipment?.confirmed_hs8) {
       setHsCode(activeShipment.confirmed_hs8);
@@ -119,26 +175,35 @@ export default function TradeGraphPage() {
             <Badge variant="blue" className="font-mono">
               Step 03
             </Badge>
+            {liveGraph ? (
+              <Badge variant="emerald" className="font-mono">
+                <Network className="h-3 w-3" />
+                Shared Graph · {liveGraph.meta.shared_graph_stats.total_central_nodes} nodes
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="font-mono">
+                Local Preview
+              </Badge>
+            )}
           </div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Export Rules &amp; Market Comparison
           </h1>
           <p className="max-w-3xl text-sm text-slate-400">
-            View active export policies for your shipment date, check official
-            notification citations, and compare Germany, UAE, and US
-            requirements side by side.
+            Centralized shared knowledge graph with dynamically filtered
+            exporter- and shipment-specific policy views.
           </p>
         </div>
 
         <Button asChild variant="default" size="sm">
-          <Link href="/benefitiq">
+          <Link href="/benefitiq?run=1">
             <span>Continue to Incentive Calculator</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
       </div>
 
-      {hsNotConfirmed && (
+      {hsNotConfirmed && !liveGraph && (
         <Card className="border-amber-500/30 bg-[#091020]">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3">
@@ -160,10 +225,73 @@ export default function TradeGraphPage() {
         </Card>
       )}
 
-      {/* Temporal & Corridor Control Bar */}
+      {/* Exporter, Shipment & Corridor Control Bar */}
       <Card>
         <CardContent className="flex flex-wrap items-end justify-between gap-4 p-5">
           <div className="flex flex-wrap items-end gap-4">
+            {exporters.length > 0 && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="tg-exporter-select"
+                  className="flex items-center gap-1.5 font-mono text-xs text-slate-400"
+                >
+                  <Building2 className="h-3.5 w-3.5 text-purple-400" strokeWidth={1.5} />
+                  <span>Logged-in Exporter</span>
+                </label>
+                <select
+                  id="tg-exporter-select"
+                  value={selectedExporterId}
+                  onChange={(e) => {
+                    setSelectedExporterId(e.target.value);
+                    setSelectedRuleId(null);
+                  }}
+                  className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                >
+                  {exporters.map((exp) => (
+                    <option key={exp.exporter_id} value={exp.exporter_id}>
+                      {exp.exporter_name} ({exp.exporter_category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {shipments.length > 0 && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="tg-shipment-select"
+                  className="block font-mono text-xs text-slate-400"
+                >
+                  Exporter Shipment
+                </label>
+                <select
+                  id="tg-shipment-select"
+                  value={selectedShipmentId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedShipmentId(id);
+                    const found = shipments.find((s) => s.shipment_id === id);
+                    if (found?.hs_code) setHsCode(found.hs_code);
+                    if (
+                      found?.destination_country === "DE" ||
+                      found?.destination_country === "AE" ||
+                      found?.destination_country === "US"
+                    ) {
+                      setDestCountry(found.destination_country);
+                    }
+                    if (found?.shipment_date) setShipmentDate(found.shipment_date);
+                  }}
+                  className="h-9 rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                >
+                  {shipments.map((s) => (
+                    <option key={s.shipment_id} value={s.shipment_id}>
+                      {s.shipment_id} ({s.hs_code} → {s.destination_country})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label
                 htmlFor="tg-hs-select"

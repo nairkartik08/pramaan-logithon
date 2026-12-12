@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ interface ConfirmHSDialogProps {
     confirmedBy: string;
     override: boolean;
   }) => void;
+  onCheckRodtep?: () => void;
+  rodtepLoading?: boolean;
 }
 
 export function ConfirmHSDialog({
@@ -39,6 +41,8 @@ export function ConfirmHSDialog({
   authUsername,
   isConfirming = false,
   onConfirm,
+  onCheckRodtep,
+  rodtepLoading = false,
 }: ConfirmHSDialogProps) {
   const [confirmedBy, setConfirmedBy] = useState<string>(authUsername ?? "");
   const [manualOverride, setManualOverride] = useState(false);
@@ -163,6 +167,22 @@ export function ConfirmHSDialog({
                 : `Confirm HS ${selectedHs || "Code"}`}
             </span>
           </Button>
+
+          {hsConfirmed && confirmedHs === selectedHs && onCheckRodtep && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={rodtepLoading}
+              onClick={onCheckRodtep}
+            >
+              {rodtepLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-[#FF6B1A]" />
+              )}
+              <span>Check RoDTEP Eligibility</span>
+            </Button>
+          )}
 
           {hsConfirmed && (
             <Button asChild variant="default">
