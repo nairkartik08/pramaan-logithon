@@ -217,9 +217,11 @@ class UsaComplianceAdapter(CountryComplianceAdapter):
         ambiguous = bool(hts_lookup.get("ambiguous"))
         effective_from = hts_lookup.get("effective_from")
 
-        for cand in local_cands[:3]:
+        for idx, cand in enumerate(local_cands[:3]):
+            page_tag = cand.get("page_number")
+            doc_suffix = f"p{page_tag}-{idx}" if page_tag is not None else f"{idx}"
             citations.append({
-                "document_id": f"USA-HTS-{cand.get('hs8', 'DOC')}",
+                "document_id": f"USA-HTS-{cand.get('hs8', 'DOC')}-{doc_suffix}",
                 "document_title": f"Harmonized Tariff Schedule ({hts_lookup.get('revision', '2026 Revision 24')})",
                 "issuing_authority": "U.S. International Trade Commission (USITC)",
                 "notification_no": f"HTS {cand.get('hts_code')}",

@@ -283,8 +283,8 @@ export function ImportEligibilityCard({
                   Required Permissions &amp; Certifications
                 </p>
                 <ul className="mt-1.5 space-y-1 text-slate-700">
-                  {data.required_permissions_and_certifications.map((item) => (
-                    <li key={item}>• {item}</li>
+                  {data.required_permissions_and_certifications.map((item, idx) => (
+                    <li key={`${item}-${idx}`}>• {item}</li>
                   ))}
                 </ul>
               </div>
@@ -295,9 +295,9 @@ export function ImportEligibilityCard({
                 <p className="font-mono text-[11px] text-slate-600">
                   Official Citations &amp; Notifications
                 </p>
-                {data.citations.map((c) => (
+                {data.citations.map((c, idx) => (
                   <div
-                    key={`${c.document_id}-${c.notification_no}`}
+                    key={`${c.document_id}-${c.notification_no}-${c.page_or_section ?? ""}-${idx}`}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-white p-3"
                   >
                     <div>
@@ -351,9 +351,9 @@ export function ImportEligibilityCard({
                   </div>
                 )}
                 <div className="grid gap-2 md:grid-cols-2">
-                  {data.rules_checks.map((chk) => (
+                  {data.rules_checks.map((chk, idx) => (
                     <div
-                      key={chk.rule}
+                      key={`${chk.rule}-${idx}`}
                       className="rounded-lg border border-border bg-white p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -375,9 +375,9 @@ export function ImportEligibilityCard({
                   RAG-Retrieved Regulatory &amp; Tariff Clauses
                 </p>
                 <div className="space-y-2">
-                  {data.rag_clauses.map((cl) => (
+                  {data.rag_clauses.map((cl, idx) => (
                     <div
-                      key={cl.chunk_id}
+                      key={`${cl.chunk_id}-${idx}`}
                       className="rounded-lg border border-border bg-white p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -404,9 +404,9 @@ export function ImportEligibilityCard({
                   Official Sources Checked
                 </p>
                 <div className="grid gap-2 md:grid-cols-2">
-                  {data.official_sources_checked.map((s) => (
+                  {data.official_sources_checked.map((s, idx) => (
                     <div
-                      key={s.name}
+                      key={`${s.name}-${idx}`}
                       className="rounded-lg border border-border bg-white p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -481,8 +481,8 @@ export function ImportEligibilityCard({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border text-slate-700">
-                        {sources.map((src) => (
-                          <tr key={`${src.source_name}-${src.source_type}`}>
+                        {sources.map((src, idx) => (
+                          <tr key={`${src.source_name}-${src.source_type}-${idx}`}>
                             <td className="px-3 py-2 font-medium">
                               {src.url ? (
                                 <a
@@ -578,8 +578,8 @@ export function ImportEligibilityCard({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border text-slate-700">
-                          {records.map((r) => (
-                            <tr key={r.id}>
+                          {records.map((r, idx) => (
+                            <tr key={`${r.id}-${idx}`}>
                               <td className="px-3 py-2 font-mono text-blue-800">
                                 {r.dest_tariff_formatted || r.dest_tariff_code}
                               </td>

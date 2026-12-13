@@ -35,9 +35,9 @@
   ],
   "data_retrieval_method": "official_rest_apis_and_portal_probe",
   "update_frequency": "daily",
-  "last_successful_retrieval": "2026-12-12T23:58:47.457725+00:00",
+  "last_successful_retrieval": "2026-12-13T08:58:06.455500+00:00",
   "verification_status": "EXTRACTED_UNVERIFIED",
-  "generated_at": "2026-12-12T23:58:47.457714+00:00",
+  "generated_at": "2026-12-13T08:58:06.455486+00:00",
   "revision": "2026 Revision 24",
   "effective_from": "2026-12-07",
   "documents": [
