@@ -51,12 +51,12 @@ export function DisambiguationQuestions({
   return (
     <div className="space-y-4">
       {escalateToExpert && (
-        <Card className="border-red-500/35 bg-[#091020]">
+        <Card className="border-red-500/35 bg-slate-50">
           <CardContent className="flex items-start gap-3 p-4">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
             <div className="space-y-1">
               <Badge variant="red" className="font-mono">HUMAN REVIEW REQUIRED</Badge>
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-xs leading-relaxed text-slate-600">
                 {escalationReason ?? "Review the product details and verify the tariff classification."}
               </p>
             </div>
@@ -81,13 +81,13 @@ export function DisambiguationQuestions({
           <CardContent className="space-y-4">
             {questions.map((question) => (
               <label key={question.field} className="block space-y-1.5">
-                <span className="block font-mono text-xs text-slate-300">{question.label}</span>
-                <span className="block text-xs text-slate-400">{question.question}</span>
+                <span className="block font-mono text-xs text-slate-600">{question.label}</span>
+                <span className="block text-xs text-slate-600">{question.question}</span>
                 {question.options.length > 0 ? (
                   <select
                     value={attributes[question.field] ?? ""}
                     onChange={(event) => onAttributeChange({ ...attributes, [question.field]: event.target.value })}
-                    className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-sm text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
                   >
                     <option value="">Choose an answer</option>
                     {question.options.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -97,12 +97,12 @@ export function DisambiguationQuestions({
                     value={attributes[question.field] ?? ""}
                     onChange={(event) => onAttributeChange({ ...attributes, [question.field]: event.target.value })}
                     maxLength={120}
-                    className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-sm text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
                   />
                 )}
               </label>
             ))}
-            {saveError && <p role="alert" className="text-xs text-red-300">{saveError}</p>}
+            {saveError && <p role="alert" className="text-xs text-red-800">{saveError}</p>}
             <Button type="button" size="sm" disabled={saving || questions.some((item) => !attributes[item.field]?.trim())} onClick={() => void saveAnswers()}>
               {saving ? "Saving attributes..." : "Save Attributes to Shipment"}
             </Button>
@@ -112,3 +112,5 @@ export function DisambiguationQuestions({
     </div>
   );
 }
+
+

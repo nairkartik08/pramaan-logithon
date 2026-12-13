@@ -67,7 +67,7 @@ export function LivePassportSnapshot({
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+            <ShieldCheck className="h-4 w-4 text-teal-700" strokeWidth={1.5} />
             <CardTitle>Shipment Readiness Summary</CardTitle>
           </div>
           <CardDescription>
@@ -98,7 +98,7 @@ export function LivePassportSnapshot({
 
       <CardContent className="space-y-4">
         {isPreview && (
-          <div className="rounded-lg border border-border bg-[#091020] px-4 py-3 text-xs text-slate-300">
+          <div className="rounded-lg border border-border bg-slate-50 px-4 py-3 text-xs text-slate-600">
             You are viewing a sample shipment (
             <code className="font-mono text-[#FF6B1A]">{activeShipment?.shipment_id}</code>).
             To generate a saved readiness summary, create a shipment in{" "}
@@ -110,41 +110,41 @@ export function LivePassportSnapshot({
         )}
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <div className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
             <span>{error}</span>
           </div>
         )}
 
         {livePassport ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-[#020408] p-4">
-              <p className="font-mono text-xs text-slate-500">
+            <div className="rounded-lg border border-border bg-white p-4">
+              <p className="font-mono text-xs text-slate-600">
                 Estimated Incentives
               </p>
-              <p className="mt-1.5 font-mono text-xl font-semibold text-teal-300 tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-semibold text-teal-800 tabular-nums">
                 {formatInr(livePassport.benefit_iq.total_benefit_inr)}
               </p>
-              <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
+              <p className="mt-1 font-mono text-xs text-slate-600 tabular-nums">
                 {livePassport.benefit_iq.optimal_bundle.length} eligible scheme(s)
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-[#020408] p-4">
-              <p className="font-mono text-xs text-slate-500">
+            <div className="rounded-lg border border-border bg-white p-4">
+              <p className="font-mono text-xs text-slate-600">
                 Document Check Score
               </p>
-              <p className="mt-1.5 font-mono text-xl font-semibold text-[#F8FAFC] tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-semibold text-[#111827] tabular-nums">
                 {livePassport.document_dna.readiness_score} / 100
               </p>
-              <p className="mt-1 font-mono text-xs text-slate-400">
+              <p className="mt-1 font-mono text-xs text-slate-600">
                 {livePassport.document_dna.status}
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-[#020408] p-4">
+            <div className="rounded-lg border border-border bg-white p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-xs text-slate-500">
+                <p className="font-mono text-xs text-slate-600">
                   Customs Hold Risk
                 </p>
                 <Badge variant="amber" className="px-1.5 py-0 text-xs">
@@ -152,16 +152,16 @@ export function LivePassportSnapshot({
                   Advisory
                 </Badge>
               </div>
-              <p className="mt-1.5 font-mono text-xl font-semibold text-amber-300 tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-semibold text-amber-900 tabular-nums">
                 {(livePassport.hold_risk.hold_probability * 100).toFixed(1)}%
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-600">
                 Advisory risk indicator only
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-[#020408] p-4">
-              <p className="font-mono text-xs text-slate-500">
+            <div className="rounded-lg border border-border bg-white p-4">
+              <p className="font-mono text-xs text-slate-600">
                 Approval &amp; Rule Version
               </p>
               <div className="mt-1.5 flex items-center gap-1.5">
@@ -177,16 +177,16 @@ export function LivePassportSnapshot({
                   {livePassport.approval_status}
                 </Badge>
               </div>
-              <p className="mt-1.5 truncate font-mono text-xs text-slate-400">
+              <p className="mt-1.5 truncate font-mono text-xs text-slate-600">
                 Rule: {livePassport.rule_snapshot_id}
               </p>
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-border bg-[#020408] px-4 py-4 text-xs text-slate-400">
+          <div className="rounded-lg border border-border bg-white px-4 py-4 text-xs text-slate-600">
             No readiness summary loaded yet. Once a shipment&apos;s HS code is
             confirmed and live sync is connected, click{" "}
-            <strong className="text-slate-200">Refresh Summary</strong> to view
+            <strong className="text-slate-700">Refresh Summary</strong> to view
             the full assessment.
           </div>
         )}
@@ -194,3 +194,6 @@ export function LivePassportSnapshot({
     </Card>
   );
 }
+
+
+

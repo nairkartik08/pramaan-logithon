@@ -9,18 +9,18 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-border bg-[#091020] text-slate-300",
-        outline: "border-border bg-[#020408] text-slate-300",
+        secondary: "border-border bg-slate-50 text-slate-600",
+        outline: "border-border bg-white text-slate-600",
         emerald:
-          "border-teal-500/25 bg-teal-500/8 text-teal-300",
+          "border-emerald-700/20 bg-emerald-50 text-emerald-800",
         amber:
-          "border-amber-500/25 bg-amber-500/8 text-amber-300",
+          "border-amber-700/25 bg-amber-50 text-amber-900",
         orange:
-          "border-[#FF6B1A]/30 bg-[#FF6B1A]/10 text-orange-300",
+          "border-orange-700/25 bg-orange-50 text-orange-900",
         red:
-          "border-red-500/25 bg-red-500/8 text-red-300",
+          "border-red-700/25 bg-red-50 text-red-800",
         blue:
-          "border-[#1864FF]/30 bg-[#1864FF]/10 text-[#60A5FA]",
+          "border-blue-500/25 bg-blue-50 text-blue-700",
       },
     },
     defaultVariants: {
@@ -38,3 +38,4 @@ export function Badge({ className, variant, ...props }: BadgeProps) {
     <span className={cn(badgeVariants({ variant }), className)} {...props} />
   );
 }
+

@@ -16,7 +16,6 @@ import { CalculationEngineOverlay } from "@/components/benefitiq/calculation-eng
 import { IncentiveBreakdown } from "@/components/benefitiq/incentive-breakdown";
 import { IncentiveChart } from "@/components/benefitiq/incentive-chart";
 import { SchemeEligibilityTable } from "@/components/benefitiq/scheme-eligibility-table";
-import { WhatIfControls } from "@/components/benefitiq/what-if-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -272,10 +271,10 @@ function BenefitIQContent() {
               Step 04
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Incentive Calculator
           </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
+          <p className="max-w-3xl text-sm text-slate-600">
             Calculate eligible export incentives (RoSCTL, RoDTEP, and Duty
             Drawback) with automatic per-unit cap limits and scheme exclusion
             rules applied.
@@ -291,15 +290,15 @@ function BenefitIQContent() {
       </div>
 
       {hsNotConfirmed && (
-        <Card className="border-amber-500/30 bg-[#091020]">
+        <Card className="border-amber-500/30 bg-slate-50">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3">
-              <Lock className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
+              <Lock className="h-4 w-4 shrink-0 text-amber-800" strokeWidth={1.5} />
               <div>
-                <p className="text-sm font-medium text-amber-200">
+                <p className="text-sm font-medium text-amber-900">
                   HS Code Not Confirmed Yet
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   Previewing an interactive estimate below. Confirm your 8-digit
                   HS code in the HS Code Gate to lock your shipment baseline.
                 </p>
@@ -315,7 +314,7 @@ function BenefitIQContent() {
       {isLoading && (
         <div
           role="status"
-          className="rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-xs text-[#93C5FD]"
+          className="rounded-lg border border-[#1864FF]/30 bg-slate-50 px-4 py-3 text-xs text-[#93C5FD]"
         >
           Calculating optimal scheme bundle from BenefitIQ backend...
         </div>
@@ -324,9 +323,9 @@ function BenefitIQContent() {
       {(apiError || isOffline) && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-500/35 bg-[#091020] px-4 py-3 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/35 bg-slate-50 px-4 py-3 text-xs text-red-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
           <span>{apiError}</span>
         </div>
       )}
@@ -347,32 +346,29 @@ function BenefitIQContent() {
       <div
         key={`reveal-grid-${revealKey}`}
         style={revealKey > 0 ? { animationDelay: "120ms" } : undefined}
-        className={`grid gap-6 xl:grid-cols-12 ${
+        className={`grid w-full min-w-0 gap-6 xl:grid-cols-12 ${
           revealKey > 0 ? "animate-pramaan-reveal" : ""
         }`}
       >
-        <div className="xl:col-span-5">
+        <div className="min-w-0 xl:col-span-5">
           <IncentiveChart simulation={simulation} />
         </div>
-        <div className="xl:col-span-7">
+        <div className="min-w-0 xl:col-span-7">
           <SchemeEligibilityTable result={simulation.result} />
         </div>
       </div>
 
-      <WhatIfControls
-        params={params}
-        onChange={setParams}
-        onResetToBaseline={() => setParams(buildFromTwin())}
-        hasActiveBaseline={Boolean(activeShipment?.hs_confirmed)}
-      />
     </div>
   );
 }
 
 export default function BenefitIQPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-slate-400">Loading Incentive Calculator...</div>}>
+    <Suspense fallback={<div className="p-6 text-sm text-slate-600">Loading Incentive Calculator...</div>}>
       <BenefitIQContent />
     </Suspense>
   );
 }
+
+
+

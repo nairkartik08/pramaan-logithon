@@ -383,10 +383,10 @@ export default function TradeGraphPage() {
               </Badge>
             )}
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Export Rules &amp; Market Comparison
           </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
+          <p className="max-w-3xl text-sm text-slate-600">
             Centralized shared knowledge graph with dynamically filtered
             exporter- and shipment-specific policy views.
           </p>
@@ -401,15 +401,15 @@ export default function TradeGraphPage() {
       </div>
 
       {hsNotConfirmed && !liveGraph && (
-        <Card className="border-amber-500/30 bg-[#091020]">
+        <Card className="border-amber-500/30 bg-slate-50">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3">
-              <Lock className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
+              <Lock className="h-4 w-4 shrink-0 text-amber-800" strokeWidth={1.5} />
               <div>
-                <p className="text-sm font-medium text-amber-200">
+                <p className="text-sm font-medium text-amber-900">
                   HS Code Not Confirmed Yet
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   Confirm your 8-digit HS code in the HS Code Gate before
                   fetching shipment-specific rules.
                 </p>
@@ -425,7 +425,7 @@ export default function TradeGraphPage() {
       {isLoading && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-xs text-[#93C5FD]"
+          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-slate-50 px-4 py-3 text-xs text-[#93C5FD]"
         >
           <span>Loading live route and policy data...</span>
         </div>
@@ -434,16 +434,16 @@ export default function TradeGraphPage() {
       {(routeError || graphError) && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
           <span>{routeError || graphError}</span>
         </div>
       )}
 
       {!isLoading && !routeError && (!hsCode || !destCountry || !shipmentDate) && (
-        <Card className="border-dashed bg-[#050912]">
-          <CardContent className="p-5 text-xs text-slate-400">
+        <Card className="border-dashed bg-white">
+          <CardContent className="p-5 text-xs text-slate-600">
             Confirm a shipment HS code and ensure the shipment destination and
             date are available before loading MarketRoute data.
           </CardContent>
@@ -482,10 +482,10 @@ export default function TradeGraphPage() {
                 <CardContent className="p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-[family-name:var(--font-display)] text-base font-medium text-[#F8FAFC]">
+                      <h2 className="font-[family-name:var(--font-display)] text-base font-medium text-[#111827]">
                         Scheme Applicability in {destCountry} (Country Regulations)
                       </h2>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-600">
                         Evaluated for HS {hsCode} under {destCountry} market regulations, FTA Rules of Origin, and exporter eligibility.
                       </p>
                     </div>
@@ -497,10 +497,10 @@ export default function TradeGraphPage() {
                     {graph.meta.country_scheme_applicability.map((item) => (
                       <div
                         key={item.scheme}
-                        className="rounded-lg border border-border bg-[#020408] p-3.5 text-xs"
+                        className="rounded-lg border border-border bg-white p-3.5 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-[#F8FAFC]">
+                          <span className="font-medium text-[#111827]">
                             {item.scheme}
                           </span>
                           <Badge
@@ -510,7 +510,7 @@ export default function TradeGraphPage() {
                             {item.applicable ? "Applicable" : "Not Applicable"}
                           </Badge>
                         </div>
-                        <p className="mt-1.5 leading-relaxed text-slate-400">
+                        <p className="mt-1.5 leading-relaxed text-slate-600">
                           {item.reason}
                         </p>
                       </div>
@@ -550,3 +550,6 @@ export default function TradeGraphPage() {
     </WorkflowGateGuard>
   );
 }
+
+
+

@@ -8,7 +8,7 @@ export type UserRole =
   | "CHA / Freight Forwarder"
   | "Compliance Reviewer"
   | "Policy Admin";
-export type AuthRole = "Exporter" | "Compliance Reviewer";
+export type AuthRole = "Exporter" | "Compliance Reviewer" | "Policy Admin" | "CHA";
 
 export interface AuthUser {
   id: string;

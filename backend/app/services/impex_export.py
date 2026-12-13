@@ -16,7 +16,11 @@ from app.services.benefit_iq import evaluate_benefits
 from app.services.doc_dna import evaluate_document_dna, run_8_checks
 from app.services.hold_risk import assess_document_risk, predict_hold_risk
 from app.services.intake_hs import _hydrate_twin_documents, validate_shipment_for_approval
-from app.services.workflow_gate import load_doc_dna_report, require_workflow_stage
+from app.services.workflow_gate import (
+    build_workflow_status_report,
+    load_doc_dna_report,
+    require_workflow_stage,
+)
 
 
 def _now_iso() -> str:
@@ -61,6 +65,32 @@ def _with_audit_entries(
     return result
 
 
+def _benefit_stage_passed(twin: ShipmentTwin, passport: Dict[str, Any], db_path: Optional[Path]) -> bool:
+    """Auto-approval requires the prior workflow gates and a feasible BenefitIQ run."""
+    workflow = build_workflow_status_report(
+        twin, doc_dna_report=load_doc_dna_report(twin.shipment_id, db_path=db_path)
+    )
+    stages = workflow.stages
+    benefit = passport.get("benefit_iq") or {}
+    return bool(
+        stages["passport"].unlocked
+        and stages["benefitiq"].status == "completed"
+        and benefit.get("solver_status") in {"OPTIMAL", "FEASIBLE"}
+    )
+
+
+def _apply_auto_approval(passport: Dict[str, Any], twin: ShipmentTwin) -> None:
+    now = _now_iso()
+    twin.status = "approved"
+    twin.workflow_state = "APPROVED"
+    passport["approval_status"] = "approved"
+    passport["approval_requirements"] = []
+    passport["approved_by"] = "PRAMAAN workflow"
+    passport["approved_at"] = now
+    passport["shipment"] = twin.model_dump(mode="json")
+    passport["created_at"] = passport.get("created_at") or now
+
+
 def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
     """Assemble ExportReadinessPassport snapshot and persist assessment in SQLite."""
     conn = get_connection(db_path)
@@ -81,7 +111,7 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         )
         latest = conn.execute(
             """
-            SELECT passport_json, approval_status FROM assessments
+            SELECT id, passport_json, approval_status FROM assessments
             WHERE shipment_id = ? ORDER BY created_at DESC LIMIT 1
             """,
             (shipment_id,),
@@ -94,8 +124,40 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
             current.pop("status", None)
             if snapshot == current:
                 existing_passport["approval_requirements"] = (
-                    validate_shipment_for_approval(twin, db_path=db_path)
+                    []
+                    if existing_passport.get("approval_status") == "approved"
+                    else validate_shipment_for_approval(twin, db_path=db_path)
                 )
+                if (
+                    existing_passport.get("approval_status") != "approved"
+                    and _benefit_stage_passed(twin, existing_passport, db_path)
+                ):
+                    _apply_auto_approval(existing_passport, twin)
+                    now = existing_passport["approved_at"]
+                    conn.execute(
+                        "UPDATE shipments SET status = 'approved', workflow_state = 'APPROVED', twin_json = ?, updated_at = ? WHERE id = ?",
+                        (twin.model_dump_json(), now, shipment_id),
+                    )
+                    conn.execute(
+                        "UPDATE assessments SET approval_status = 'approved', approved_by = ?, approved_at = ?, passport_json = ? WHERE id = ?",
+                        (
+                            existing_passport["approved_by"],
+                            now,
+                            json.dumps(existing_passport),
+                            latest["id"],
+                        ),
+                    )
+                    conn.execute(
+                        "INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (
+                            shipment_id,
+                            "pramaan-engine",
+                            "PASSPORT_AUTO_APPROVED",
+                            json.dumps({"assessment_id": existing_passport.get("assessment_id"), "reason": "Workflow gates and BenefitIQ passed."}),
+                            now,
+                        ),
+                    )
+                    conn.commit()
                 return _with_audit_entries(conn, shipment_id, existing_passport)
     finally:
         conn.close()
@@ -151,6 +213,11 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
         "created_at": now,
     }
 
+    auto_approved = _benefit_stage_passed(twin, passport, db_path)
+    if auto_approved:
+        _apply_auto_approval(passport, twin)
+        now = passport["approved_at"]
+
     conn = get_connection(db_path)
     try:
         conn.execute(
@@ -166,7 +233,7 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
                 benefit_iq.rule_snapshot_id,
                 json.dumps(passport),
                 doc_dna["readiness_score"],
-                "pending",
+                "approved" if auto_approved else "pending",
                 now,
             ),
         )
@@ -183,6 +250,21 @@ def assemble_passport(shipment_id: str, db_path: Optional[Path] = None) -> Dict[
                 now,
             ),
         )
+        if auto_approved:
+            conn.execute(
+                "UPDATE shipments SET status = 'approved', workflow_state = 'APPROVED', twin_json = ?, updated_at = ? WHERE id = ?",
+                (twin.model_dump_json(), now, shipment_id),
+            )
+            conn.execute(
+                "INSERT INTO audit_logs (shipment_id, actor, action, details_json, created_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    shipment_id,
+                    "pramaan-engine",
+                    "PASSPORT_AUTO_APPROVED",
+                    json.dumps({"assessment_id": assessment_id, "reason": "Workflow gates and BenefitIQ passed."}),
+                    now,
+                ),
+            )
         conn.commit()
         passport["audit_log"] = _audit_entries(conn, shipment_id)
     finally:
@@ -199,9 +281,9 @@ def approve_passport(
     notes: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Record human reviewer APPROVE or ESCALATE decision in assessments and audit_logs."""
-    if authenticated_role != "Compliance Reviewer":
-        raise PermissionError("Compliance Reviewer role required for final approval.")
+    """Record a Compliance Reviewer or CHA decision in assessments and audit_logs."""
+    if authenticated_role not in {"Compliance Reviewer", "CHA"}:
+        raise PermissionError("Compliance Reviewer or CHA role required for final approval.")
     normalized = "approved" if decision.upper() in ("APPROVE", "APPROVED") else "escalated"
     if decision.upper() not in ("APPROVE", "APPROVED", "ESCALATE", "ESCALATED"):
         raise ValueError("Decision must be APPROVE or ESCALATE.")
@@ -291,14 +373,14 @@ def _get_approved_passport(shipment_id: str, db_path: Optional[Path] = None) -> 
         if not row:
             raise KeyError(f"No assessment found for shipment {shipment_id}.")
         if row["approval_status"] != "approved":
-            raise PermissionError("Export is gated: human reviewer approval is required before export.")
+            raise PermissionError("Export is gated until the shipment passes workflow checks and BenefitIQ or is approved by a reviewer.")
         return json.loads(row["passport_json"])
     finally:
         conn.close()
 
 
 def export_live_impex_json(shipment_id: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Generate canonical Live IMPEX JSON payload (gated on human approval)."""
+    """Generate canonical Live IMPEX JSON payload for an approved shipment."""
     passport = _get_approved_passport(shipment_id, db_path)
     shipment = passport["shipment"]
     benefit_iq = passport["benefit_iq"]
@@ -335,7 +417,7 @@ def export_live_impex_json(shipment_id: str, db_path: Optional[Path] = None) -> 
 
 
 def export_passport_pdf(shipment_id: str, db_path: Optional[Path] = None) -> str:
-    """Generate clean PDF Export Readiness Passport using reportlab (gated on human approval)."""
+    """Generate a PDF Export Readiness Passport for an approved shipment."""
     passport = _get_approved_passport(shipment_id, db_path)
     shipment = passport["shipment"]
     benefit_iq = passport["benefit_iq"]

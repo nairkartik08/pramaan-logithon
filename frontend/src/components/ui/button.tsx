@@ -10,18 +10,18 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#F8FAFC] text-[#020408] hover:bg-[#CBD5E1]",
+          "bg-[#0F2942] text-white shadow-sm hover:bg-[#183b5d]",
         cobalt:
-          "bg-[#1864FF] text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-[#2563EB]",
+          "bg-[#1D4ED8] text-white shadow-sm hover:bg-[#1e40af]",
         secondary:
-          "bg-[#091020] text-slate-200 border border-border hover:bg-[#0F172A]",
+          "bg-slate-100 text-slate-700 border border-border hover:bg-slate-200",
         outline:
-          "border border-slate-700/70 bg-[#050912] text-slate-200 hover:border-slate-500/80 hover:bg-[#091020] hover:text-white",
-        ghost: "text-slate-400 hover:bg-[#091020] hover:text-slate-100",
+          "border border-border bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
+        ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
         destructive:
-          "bg-[#EF4444] text-white hover:bg-[#DC2626]",
+          "bg-red-600 text-white hover:bg-red-700",
         emerald:
-          "bg-[#0D9488] text-white hover:bg-[#14B8A6]",
+          "bg-emerald-600 text-white hover:bg-emerald-700",
       },
       size: {
         default: "h-9 px-4 py-2",
@@ -56,3 +56,5 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   }
 );
 Button.displayName = "Button";
+
+

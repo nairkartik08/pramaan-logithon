@@ -43,16 +43,16 @@ export function RoleAndContractsPanel() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div>
-            <p className="mb-2.5 font-mono text-xs text-slate-400">
+            <p className="mb-2.5 font-mono text-xs text-slate-600">
               What You Can Do
             </p>
             <ul className="space-y-2">
               {roleSpec.permittedActions.map((action) => (
                 <li
                   key={action}
-                  className="flex items-start gap-2 text-sm text-slate-200"
+                  className="flex items-start gap-2 text-sm text-slate-700"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" strokeWidth={1.5} />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" strokeWidth={1.5} />
                   <span>{action}</span>
                 </li>
               ))}
@@ -60,7 +60,7 @@ export function RoleAndContractsPanel() {
           </div>
 
           <div className="border-t border-border pt-4">
-            <p className="mb-2.5 font-mono text-xs text-slate-400">
+            <p className="mb-2.5 font-mono text-xs text-slate-600">
               Quick Links
             </p>
             <div className="flex flex-wrap gap-2">
@@ -82,7 +82,7 @@ export function RoleAndContractsPanel() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Server className="h-4 w-4 text-[#60A5FA]" strokeWidth={1.5} />
+              <Server className="h-4 w-4 text-blue-800" strokeWidth={1.5} />
               <CardTitle>Available Checks &amp; Tools</CardTitle>
             </div>
             <Badge
@@ -104,9 +104,9 @@ export function RoleAndContractsPanel() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-border bg-[#020408]">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-border bg-white">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 bg-[#091020] text-slate-400">
+              <thead className="sticky top-0 bg-slate-50 text-slate-600">
                 <tr className="border-b border-border">
                   <th className="px-3.5 py-2.5 font-mono font-medium">
                     Workspace
@@ -121,14 +121,14 @@ export function RoleAndContractsPanel() {
               </thead>
               <tbody className="divide-y divide-border">
                 {BACKEND_CONTRACTS.filter((row) => row.module !== "Health").map((row) => (
-                  <tr key={`${row.method}-${row.path}`} className="hover:bg-[#050912]">
-                    <td className="px-3.5 py-2.5 font-medium text-slate-200 whitespace-nowrap">
+                  <tr key={`${row.method}-${row.path}`} className="hover:bg-white">
+                    <td className="px-3.5 py-2.5 font-medium text-slate-700 whitespace-nowrap">
                       {row.module}
                     </td>
-                    <td className="px-3.5 py-2.5 text-slate-400">
+                    <td className="px-3.5 py-2.5 text-slate-600">
                       {row.purpose}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-teal-300 whitespace-nowrap">
+                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-teal-800 whitespace-nowrap">
                       Ready
                     </td>
                   </tr>
@@ -141,3 +141,6 @@ export function RoleAndContractsPanel() {
     </div>
   );
 }
+
+
+

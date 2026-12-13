@@ -21,19 +21,23 @@ def _login_as(username: str, password: str, role: str):
         conn.execute(
             """
             INSERT INTO users (
-                id, username, password_hash, role, active, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 1, ?, ?)
+                id, username, password_hash, role, full_name, company_name, email, active, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             """,
             (
                 f"USR-{uuid.uuid4().hex[:12]}",
                 username,
                 hash_password(password),
                 role,
+                username,
+                "PRAMAAN Test",
+                f"{username}@pramaan.test",
                 now,
                 now,
             ),
         )
         conn.commit()
+    conn.close()
     conn.close()
     response = client.post(
         "/api/v1/auth/login",

@@ -50,7 +50,7 @@ export function WhatIfControls({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <SlidersHorizontal className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <CardTitle>Adjust Shipment Parameters</CardTitle>
           </div>
           {hasActiveBaseline && (
@@ -76,7 +76,7 @@ export function WhatIfControls({
           <div className="space-y-1.5 lg:col-span-2">
             <label
               htmlFor="wi-hs"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               ITC-HS-8 Code
             </label>
@@ -92,7 +92,7 @@ export function WhatIfControls({
                 onChange({ ...params, hs_code: digits, forced_schemes: null });
               }}
               placeholder="8-digit HS code (e.g. 52094200)"
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
             />
             <datalist id="wi-hs-presets">
               {HS_PRESET_OPTIONS.filter((o) => o.hs_code !== "99999999").map(
@@ -108,7 +108,7 @@ export function WhatIfControls({
           <div className="space-y-1.5">
             <label
               htmlFor="wi-dest"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               Destination (ISO-2)
             </label>
@@ -125,7 +125,7 @@ export function WhatIfControls({
                 })
               }
               placeholder="DE, AE, US, AU..."
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs uppercase text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm uppercase text-slate-800 focus:border-[#60A5FA] focus:outline-none"
             />
             <datalist id="wi-dest-presets">
               <option value="DE">DE · Germany</option>
@@ -141,7 +141,7 @@ export function WhatIfControls({
           <div className="space-y-1.5">
             <label
               htmlFor="wi-fob"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               FOB Value (INR)
             </label>
@@ -157,14 +157,14 @@ export function WhatIfControls({
                   fob_value_inr: Math.max(0, Number(e.target.value) || 0),
                 })
               }
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="wi-qty"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               Quantity (Units)
             </label>
@@ -180,17 +180,17 @@ export function WhatIfControls({
                   quantity: Math.max(1, Number(e.target.value) || 1),
                 })
               }
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Date, Advance Authorisation & Forced Exclusion Toggles */}
-        <div className="grid gap-4 rounded-lg border border-border bg-[#020408] p-4 lg:grid-cols-12">
+        <div className="grid gap-4 rounded-lg border border-border bg-white p-4 lg:grid-cols-12">
           <div className="space-y-1.5 lg:col-span-3">
             <label
               htmlFor="wi-date"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               Shipment Date
             </label>
@@ -201,12 +201,12 @@ export function WhatIfControls({
               onChange={(e) =>
                 onChange({ ...params, shipment_date: e.target.value })
               }
-              className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
           <div className="flex items-center lg:col-span-4">
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-[#050912] px-3.5 py-2.5 text-xs text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-white px-3.5 py-2.5 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={Boolean(params.use_advance_authorisation)}
@@ -219,10 +219,10 @@ export function WhatIfControls({
                 className="h-4 w-4 accent-[#1864FF]"
               />
               <div>
-                <span className="font-medium text-[#F8FAFC]">
+                <span className="font-medium text-[#111827]">
                   Advance Authorisation
                 </span>
-                <p className="text-xs text-slate-400">
+                <p className="text-sm text-slate-600">
                   Claims Special AA (replaces standard RoSCTL &amp; Drawback)
                 </p>
               </div>
@@ -231,14 +231,14 @@ export function WhatIfControls({
 
           <div className="space-y-1.5 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-slate-400">
+              <span className="text-sm text-slate-600">
                 Test Specific Schemes Together
               </span>
               {forcedList.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onChange({ ...params, forced_schemes: null })}
-                  className="font-mono text-xs text-[#60A5FA] hover:text-slate-200"
+                  className="text-sm text-blue-800 hover:text-slate-700"
                 >
                   Clear Forced
                 </button>
@@ -252,10 +252,10 @@ export function WhatIfControls({
                     key={opt.code}
                     type="button"
                     onClick={() => toggleForcedScheme(opt.code)}
-                    className={`rounded-md border px-2.5 py-1 font-mono text-xs transition-[color,background-color,border-color] duration-150 cursor-pointer ${
+                    className={`rounded-md border px-2.5 py-1 text-sm transition-[color,background-color,border-color] duration-150 cursor-pointer ${
                       active
-                        ? "border-[#FF6B1A] bg-[#091020] text-orange-300"
-                        : "border-border bg-[#050912] text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                        ? "border-[#FF6B1A] bg-slate-50 text-orange-800"
+                        : "border-border bg-white text-slate-600 hover:border-slate-600 hover:text-slate-700"
                     }`}
                   >
                     {opt.label}
@@ -292,3 +292,6 @@ export function WhatIfControls({
     </Card>
   );
 }
+
+
+

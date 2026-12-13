@@ -23,6 +23,28 @@ class PassportApprovalRequest(BaseModel):
     notes: Optional[str] = None
 
 
+@router.get("/shipments/pending")
+def list_shipments_for_reviewer(
+    user: AuthUser = Depends(get_current_user),
+):
+    from app.database import get_connection
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, exporter_name, hs_code, hs_confirmed, destination_country,
+                   fob_value_inr, shipment_date, status, created_at
+            FROM shipments
+            ORDER BY created_at DESC
+            LIMIT 50
+            """
+        ).fetchall()
+        return {"shipments": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
 @router.get("/{shipment_id}")
 def get_passport_endpoint(
     shipment_id: str,
@@ -47,10 +69,10 @@ def approve_passport_endpoint(
     req: PassportApprovalRequest,
     user: AuthUser = Depends(get_current_user),
 ):
-    if user.role != "Compliance Reviewer":
+    if user.role not in ("Compliance Reviewer", "CHA"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Compliance Reviewer role required for final approval.",
+            detail="Compliance Reviewer or CHA role required for final approval.",
         )
     try:
         return approve_passport(

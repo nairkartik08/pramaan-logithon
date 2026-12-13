@@ -46,10 +46,13 @@ def register(req: RegistrationRequest):
                 detail="Email address is already registered.",
             )
 
+        selected_role = getattr(req, "role", "Exporter") or "Exporter"
+        if selected_role not in ("Exporter", "Compliance Reviewer", "Policy Admin"):
+            selected_role = "Exporter"
         user = AuthUser(
             id=f"USR-{uuid.uuid4().hex[:12].upper()}",
             username=req.username,
-            role="Exporter",
+            role=selected_role,
         )
         now = datetime.now(timezone.utc).isoformat()
         conn.execute(
@@ -57,12 +60,13 @@ def register(req: RegistrationRequest):
             INSERT INTO users (
                 id, username, password_hash, role, full_name, company_name, email,
                 active, created_at, updated_at
-            ) VALUES (?, ?, ?, 'Exporter', ?, ?, ?, 1, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             """,
             (
                 user.id,
                 req.username,
                 hash_password(req.password),
+                selected_role,
                 req.full_name,
                 req.company_name,
                 req.email,

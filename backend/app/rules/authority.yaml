@@ -1,0 +1,32 @@
+auto_approve_min_confidence: 0.85
+
+authority_order:
+  price:
+    - accepted_po
+    - approved_amendment
+    - invoice
+  currency:
+    - accepted_po
+    - approved_amendment
+    - invoice
+  incoterm:
+    - accepted_po
+    - approved_amendment
+    - invoice
+  quantity:
+    - dispatch_tally
+    - packing_list
+    - accepted_po
+  cartons:
+    - dispatch_tally
+    - packing_list
+    - accepted_po
+  gross_mass_g:
+    - weighbridge_slip
+    - packing_list_calc
+  container:
+    - photo
+    - shipping_instruction
+  seal:
+    - photo
+    - shipping_instruction

@@ -75,6 +75,29 @@ class PolicyEditRequest(BaseModel):
     source_url: Optional[str] = None
 
 
+@router.get("/shipments")
+def list_all_shipments_for_admin(
+    x_user_role: Optional[str] = Header(default=None),
+):
+    _require_policy_admin(x_user_role)
+    from app.database import get_connection
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, exporter_name, hs_code, destination_country, fob_value_inr,
+                   shipment_date, status, created_at
+            FROM shipments
+            ORDER BY created_at DESC
+            LIMIT 100
+            """
+        ).fetchall()
+        return {"shipments": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
 @router.get("")
 def list_policies_endpoint(
     search: Optional[str] = Query(default=None),

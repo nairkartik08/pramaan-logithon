@@ -110,10 +110,10 @@ export function ShipmentCommandBar({
               </Badge>
             )}
           </div>
-          <CardTitle className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <CardTitle className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Export Readiness Cockpit
           </CardTitle>
-          <CardDescription className="max-w-2xl text-slate-400">
+          <CardDescription className="max-w-2xl text-slate-600">
             Create a shipment record, confirm its HS code, review eligible
             incentives and documents, and prepare your filing for approval.
           </CardDescription>
@@ -131,7 +131,7 @@ export function ShipmentCommandBar({
               onClick={handleClear}
               title="Clear active shipment"
             >
-              <Trash2 className="h-4 w-4 text-slate-400" />
+              <Trash2 className="h-4 w-4 text-slate-600" />
               <span>Clear</span>
             </Button>
           )}
@@ -146,14 +146,14 @@ export function ShipmentCommandBar({
             className="flex flex-1 flex-wrap items-center gap-2"
           >
             <div className="relative min-w-60 flex-1 max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" strokeWidth={1.5} />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" strokeWidth={1.5} />
               <input
                 type="text"
                 value={lookupId}
                 onChange={(e) => setLookupId(e.target.value)}
                 placeholder="Enter shipment ID (e.g. SHP-...)"
                 aria-label="Load shipment by ID"
-                className="h-9 w-full rounded-lg border border-border bg-[#020408] pl-9 pr-4 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-4 font-mono text-xs text-slate-800 placeholder:text-slate-600 focus:border-[#60A5FA] focus:outline-none"
               />
             </div>
             <Button
@@ -177,7 +177,7 @@ export function ShipmentCommandBar({
           </form>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-500">
+            <span className="font-mono text-xs text-slate-600">
               Try a sample:
             </span>
             {SAMPLE_PREVIEW_TWINS.map((sample, idx) => (
@@ -195,29 +195,29 @@ export function ShipmentCommandBar({
         </div>
 
         {lookupError && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <div className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
             <span>{lookupError}</span>
           </div>
         )}
 
         {/* Active Shipment Summary Grid */}
         {activeShipment ? (
-          <div className="grid gap-4 rounded-lg border border-border bg-[#020408] p-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 rounded-lg border border-border bg-white p-4 sm:grid-cols-2 xl:grid-cols-5">
             <div>
-              <p className="font-mono text-xs text-slate-500">
+              <p className="font-mono text-xs text-slate-600">
                 Shipment
               </p>
-              <p className="mt-1 font-mono text-sm font-medium text-[#F8FAFC] tabular-nums">
+              <p className="mt-1 font-mono text-sm font-medium text-[#111827] tabular-nums">
                 {activeShipment.shipment_id}
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-400">
+              <p className="mt-0.5 truncate text-xs text-slate-600">
                 {activeShipment.exporter_name}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-xs text-slate-500">
+              <p className="font-mono text-xs text-slate-600">
                 HS Code
               </p>
               <div className="mt-1 flex items-center gap-1.5">
@@ -230,51 +230,51 @@ export function ShipmentCommandBar({
                   <Badge variant="amber">Needs Confirmation</Badge>
                 )}
               </div>
-              <p className="mt-1 truncate text-xs text-slate-400">
+              <p className="mt-1 truncate text-xs text-slate-600">
                 {activeShipment.product_description}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-xs text-slate-500">
+              <p className="font-mono text-xs text-slate-600">
                 Route &amp; Terms
               </p>
-              <p className="mt-1 font-mono text-sm font-medium text-[#60A5FA]">
+              <p className="mt-1 font-mono text-sm font-medium text-blue-800">
                 {activeShipment.origin_country} →{" "}
                 {activeShipment.destination_country} · {activeShipment.incoterm}
               </p>
-              <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
+              <p className="mt-0.5 font-mono text-xs text-slate-600 tabular-nums">
                 Date: {activeShipment.shipment_date}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-xs text-slate-500">
+              <p className="font-mono text-xs text-slate-600">
                 Value &amp; Quantity
               </p>
-              <p className="mt-1 font-mono text-sm font-medium text-[#F8FAFC] tabular-nums">
+              <p className="mt-1 font-mono text-sm font-medium text-[#111827] tabular-nums">
                 {formatInr(activeShipment.fob_value_inr)}
               </p>
-              <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
+              <p className="mt-0.5 font-mono text-xs text-slate-600 tabular-nums">
                 {activeShipment.quantity.toLocaleString("en-IN")}{" "}
                 {activeShipment.unit} · {activeShipment.net_weight_kg} kg net
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-xs text-slate-500">
+              <p className="font-mono text-xs text-slate-600">
                 Compliance Profile
               </p>
-              <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
+              <p className="mt-1 text-sm font-medium text-[#111827]">
                 {missingFields.length === 0 ? (
-                  <span className="text-teal-300">Complete</span>
+                  <span className="text-teal-800">Complete</span>
                 ) : (
-                  <span className="text-amber-300">
+                  <span className="text-amber-900">
                     {missingFields.length} detail(s) needed
                   </span>
                 )}
               </p>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-600">
                 {missingFields.length === 0
                   ? "All required exporter fields filled"
                   : `Missing: ${missingFields.join(", ")}`}
@@ -282,14 +282,14 @@ export function ShipmentCommandBar({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-dashed border-border bg-[#020408] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-dashed border-border bg-white px-5 py-4">
             <div className="flex items-center gap-3">
-              <Package className="h-5 w-5 text-slate-500" />
+              <Package className="h-5 w-5 text-slate-600" />
               <div>
-                <p className="text-sm font-medium text-slate-200">
+                <p className="text-sm font-medium text-slate-700">
                   No active shipment selected
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   Start a new shipment, load an existing ID above, or try one of
                   the sample shipments.
                 </p>
@@ -304,3 +304,6 @@ export function ShipmentCommandBar({
     </Card>
   );
 }
+
+
+

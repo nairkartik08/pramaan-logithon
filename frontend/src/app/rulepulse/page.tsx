@@ -63,10 +63,10 @@ export default function RulePulsePage() {
               Step 06
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Policy Updates &amp; Impact
           </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
+          <p className="max-w-3xl text-sm text-slate-600">
             Preview how new DGFT and CBIC circular rate updates change payouts on
             open shipments while keeping approved filings locked to their
             original rules.
@@ -82,13 +82,13 @@ export default function RulePulsePage() {
       </div>
 
       {simError && (
-        <div className="rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200">
+        <div className="rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900">
           {simError}
         </div>
       )}
 
       {isSimulating && (
-        <div className="rounded-lg border border-border bg-[#050912] px-4 py-2.5 text-xs text-slate-400">
+        <div className="rounded-lg border border-border bg-white px-4 py-2.5 text-xs text-slate-600">
           Running policy impact simulation against open shipments...
         </div>
       )}
@@ -104,3 +104,6 @@ export default function RulePulsePage() {
     </div>
   );
 }
+
+
+

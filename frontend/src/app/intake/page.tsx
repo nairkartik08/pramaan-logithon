@@ -585,10 +585,10 @@ export default function SmartIntakePage() {
               Mandatory Documents: {uploadedCategoriesCount}/8 Uploaded
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Shipment Intake
           </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
+          <p className="max-w-3xl text-sm text-slate-600">
             Describe your shipment in English, Hindi or Marathi, or upload your
             Commercial Invoice, Packing List, and six supporting documents to
             create and validate your shipment draft. Shipment description is
@@ -610,10 +610,10 @@ export default function SmartIntakePage() {
       {parseError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-200"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-900"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
+            className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
             strokeWidth={1.5}
           />
           <span>{parseError}</span>
@@ -622,7 +622,7 @@ export default function SmartIntakePage() {
       {shipmentSyncError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-200"
+          className="rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-900"
         >
           Saved shipment synchronization failed: {shipmentSyncError}
         </div>
@@ -677,24 +677,24 @@ export default function SmartIntakePage() {
               <Card
                 className={
                   stage2Unlocked
-                    ? "border-teal-500/40 bg-[#051217]"
-                    : "border-amber-500/35 bg-[#091020]"
+                    ? "border-teal-500/40 bg-emerald-50"
+                    : "border-amber-500/35 bg-slate-50"
                 }
               >
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div className="flex items-start gap-2.5">
                     {stage2Unlocked ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
                     ) : (
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
                     )}
                     <div className="space-y-1 text-xs">
-                      <p className="font-semibold text-white">
+                      <p className="font-semibold text-slate-900">
                         {stage2Unlocked
                           ? "Step 01 Complete · Ready for Document Check"
                           : "Step 02 Locked: Complete Shipment Intake First"}
                       </p>
-                      <p className="text-slate-400">
+                      <p className="text-slate-600">
                         {stage2Unlocked
                           ? "All 8 mandatory document categories and required shipment fields are complete. Continue to Step 02 Document Check."
                           : intakeBlockingReasons.length > 0
@@ -746,22 +746,22 @@ export default function SmartIntakePage() {
               />
             </>
           ) : (
-            <Card className="border-dashed bg-[#050912]">
+            <Card className="border-dashed bg-white">
               <CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center">
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-[#091020] text-[#60A5FA]">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-slate-50 text-blue-800">
                   <FileUp className="h-6 w-6" strokeWidth={1.5} />
                 </div>
-                <h2 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#F8FAFC]">
+                <h2 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#111827]">
                   No Shipment Created Yet
                 </h2>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600">
                   Upload your Commercial Invoice, Packing List, or supporting
                   documents on the left (description is optional) and click{" "}
-                  <strong className="text-slate-200">
+                  <strong className="text-slate-700">
                     Save Uploaded Documents
                   </strong>{" "}
                   or{" "}
-                  <strong className="text-slate-200">
+                  <strong className="text-slate-700">
                     Generate Shipment Fields
                   </strong>
                   , or open a manual draft right away.
@@ -785,3 +785,7 @@ export default function SmartIntakePage() {
     </div>
   );
 }
+
+
+
+

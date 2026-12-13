@@ -248,7 +248,7 @@ export function DocumentUploader({
     return (
       <div
         key={slot.docType}
-        className={`flex flex-col justify-between rounded-lg border bg-[#020408] p-3.5 ${
+        className={`flex flex-col justify-between rounded-lg border bg-white p-3.5 ${
           isSlotUploaded
             ? isSupporting
               ? "border-blue-500/35"
@@ -274,17 +274,17 @@ export function DocumentUploader({
 
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-0.5">
-              <p className="font-mono text-xs font-medium text-slate-100">
+              <p className="font-mono text-xs font-medium text-slate-800">
                 {slot.displayTitle}
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge
                   variant="outline"
-                  className="font-mono text-[9px] text-slate-300"
+                  className="font-mono text-[9px] text-slate-600"
                 >
                   Mandatory
                 </Badge>
-                <span className="font-mono text-[10px] text-slate-500">
+                <span className="font-mono text-[10px] text-slate-600">
                   PDF, JPG, JPEG, PNG
                   {slot.allowMultiple ? " · Multiple files" : ""}
                 </span>
@@ -298,7 +298,7 @@ export function DocumentUploader({
             </Badge>
           </div>
 
-          <p className="mt-2 text-xs leading-relaxed text-slate-400">
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
             {slot.description}
           </p>
 
@@ -315,7 +315,7 @@ export function DocumentUploader({
                 return (
                   <div
                     key={rowKey}
-                    className="rounded-md border border-border bg-[#050912] p-2.5 text-xs"
+                    className="rounded-md border border-border bg-white p-2.5 text-xs"
                   >
                     {docId && onReplacePersistedDocument && (
                       <input
@@ -340,14 +340,14 @@ export function DocumentUploader({
                     )}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-100">
+                        <p className="truncate font-medium text-slate-800">
                           {doc.original_filename}
                         </p>
-                        <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                        <p className="mt-0.5 font-mono text-[10px] text-slate-600">
                           {formatFileSize(doc.file_size)} ·{" "}
                           <span
                             className={
-                              isSupporting ? "text-blue-300" : "text-teal-300"
+                              isSupporting ? "text-blue-800" : "text-teal-800"
                             }
                           >
                             {getPersistedStatusLabel(doc)}
@@ -369,7 +369,7 @@ export function DocumentUploader({
                               doc.original_filename
                             )
                           }
-                          className="h-6 px-2 text-[10px] text-slate-300 hover:text-white"
+                          className="h-6 px-2 text-[10px] text-slate-600 hover:text-slate-900"
                         >
                           {doc.mime_type?.startsWith("image/") ? (
                             <Eye className="h-3 w-3" />
@@ -386,7 +386,7 @@ export function DocumentUploader({
                           size="sm"
                           disabled={disabled || isRemoving || isReplacing}
                           onClick={() => replaceInputRefs.current[docId]?.click()}
-                          className="h-6 px-2 text-[10px] text-blue-300 hover:text-blue-200"
+                          className="h-6 px-2 text-[10px] text-blue-800 hover:text-blue-900"
                         >
                           <RefreshCw className="h-3 w-3" />
                           <span>{isReplacing ? "Replacing..." : "Replace"}</span>
@@ -399,7 +399,7 @@ export function DocumentUploader({
                           size="sm"
                           disabled={disabled || isRemoving || isReplacing}
                           onClick={() => onRemovePersistedDocument(docId)}
-                          className="h-6 px-2 text-[10px] text-slate-400 hover:bg-red-950/40 hover:text-red-300"
+                          className="h-6 px-2 text-[10px] text-slate-600 hover:bg-red-950/40 hover:text-red-800"
                         >
                           <X className="h-3 w-3" />
                           <span>{isRemoving ? "Removing..." : "Remove"}</span>
@@ -418,15 +418,15 @@ export function DocumentUploader({
               {stagedForSlot.map((doc) => (
                 <div
                   key={doc.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-blue-500/30 bg-[#050912] px-2.5 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-md border border-blue-500/30 bg-white px-2.5 py-2 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" />
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-blue-800" />
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-100">
+                      <p className="truncate font-medium text-slate-800">
                         {doc.name}
                       </p>
-                      <p className="font-mono text-[10px] text-slate-400">
+                      <p className="font-mono text-[10px] text-slate-600">
                         {doc.sizeLabel} · Pending Upload
                       </p>
                     </div>
@@ -440,7 +440,7 @@ export function DocumentUploader({
                           const url = URL.createObjectURL(doc.file);
                           window.open(url, "_blank", "noopener,noreferrer");
                         }}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                        className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800"
                         aria-label={`Preview ${doc.name}`}
                       >
                         <Eye className="h-3 w-3" />
@@ -450,7 +450,7 @@ export function DocumentUploader({
                       type="button"
                       disabled={disabled}
                       onClick={() => onRemoveDocument(doc.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50"
+                      className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
                       aria-label={`Remove ${doc.name}`}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -491,7 +491,7 @@ export function DocumentUploader({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Upload className="h-4 w-4 text-blue-400" />
+            <Upload className="h-4 w-4 text-blue-800" />
             <CardTitle>Shipment Documents</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -528,7 +528,7 @@ export function DocumentUploader({
 
         {/* Completion Progress Bar */}
         <div className="pt-2">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#020408]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white">
             <div
               className={`h-full transition-all duration-300 ${
                 uploadedCategoryCount === 8 ? "bg-teal-500" : "bg-blue-500"
@@ -541,14 +541,14 @@ export function DocumentUploader({
 
       <CardContent className="space-y-6">
         {missingCategories.length > 0 && (
-          <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 p-3 text-xs text-amber-200">
+          <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 p-3 text-xs text-amber-900">
             <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
               <div className="space-y-1">
                 <p className="font-medium text-amber-100">
                   Upload the following mandatory documents before continuing:
                 </p>
-                <ul className="list-inside list-disc space-y-0.5 text-amber-200/90">
+                <ul className="list-inside list-disc space-y-0.5 text-amber-900/90">
                   {missingCategories.map((name) => (
                     <li key={name}>{name}</li>
                   ))}
@@ -560,7 +560,7 @@ export function DocumentUploader({
 
         {/* Primary Extraction Documents: Commercial Invoice & Packing List */}
         <div className="space-y-2.5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-600">
             Commercial Invoice &amp; Packing List (Auto-Extracted)
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -571,10 +571,10 @@ export function DocumentUploader({
         {/* Six Mandatory Supporting Documents (Upload & Storage Only) */}
         <div className="space-y-2.5 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-600">
               Mandatory Supporting Documents
             </p>
-            <span className="font-mono text-[10px] text-slate-500">
+            <span className="font-mono text-[10px] text-slate-600">
               Upload-only · Content not analyzed
             </span>
           </div>
@@ -586,15 +586,15 @@ export function DocumentUploader({
         </div>
 
         {saveSuccessMessage && (
-          <div className="flex items-center gap-2 rounded-lg border border-teal-500/40 bg-[#051217] px-3 py-2.5 text-xs text-teal-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" />
+          <div className="flex items-center gap-2 rounded-lg border border-teal-500/40 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
             <span>{saveSuccessMessage}</span>
           </div>
         )}
 
         {onSaveStagedDocuments && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               {documents.length > 0
                 ? `${documents.length} pending document${documents.length === 1 ? "" : "s"} selected — click Save All Documents to store them and extract available invoice/packing fields.`
                 : activePersisted.length > 0
@@ -616,3 +616,7 @@ export function DocumentUploader({
     </Card>
   );
 }
+
+
+
+

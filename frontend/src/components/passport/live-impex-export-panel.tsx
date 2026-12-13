@@ -82,6 +82,7 @@ export function LiveImpexExportPanel({
     return mockBuildLiveImpexPayload(passport);
   }, [backendExport, backendMode, isApproved, passport]);
 
+  const [showRawJson, setShowRawJson] = useState(false);
   const formattedJson = useMemo(() => {
     if (!impexExport) return "";
     return JSON.stringify(impexExport.payload, null, 2);
@@ -149,7 +150,7 @@ export function LiveImpexExportPanel({
             <FileJson
               strokeWidth={1.5}
               className={`h-4 w-4 ${
-                isApproved ? "text-teal-400" : "text-slate-400"
+                isApproved ? "text-teal-700" : "text-slate-600"
               }`}
             />
             <CardTitle>Filing Export (JSON &amp; Printable Report)</CardTitle>
@@ -174,7 +175,7 @@ export function LiveImpexExportPanel({
         <CardDescription>
           Generates the ICEGATE-ready filing JSON and printable readiness report
           using rule version{" "}
-          <code className="font-mono text-xs text-teal-300">
+          <code className="text-sm text-teal-800">
             {passport.rule_snapshot_id}
           </code>
           .
@@ -183,24 +184,24 @@ export function LiveImpexExportPanel({
 
       <CardContent>
         {exportError && (
-          <p role="alert" className="mb-3 text-xs text-red-300">
+          <p role="alert" className="mb-3 text-xs text-red-800">
             {exportError}
           </p>
         )}
         {!isApproved || !impexExport ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-[#020408] px-6 py-10 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-[#091020] text-amber-300">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-white px-6 py-10 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-slate-50 text-amber-900">
               <Lock className="h-4 w-4" strokeWidth={1.5} />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium text-[#F8FAFC]">
+              <p className="text-sm font-medium text-[#111827]">
                 Downloads Locked Pending Reviewer Approval
               </p>
-              <p className="max-w-lg text-xs text-slate-400">
+              <p className="max-w-lg text-sm text-slate-600">
                 {isExportLoading
                   ? "Loading the backend filing payload..."
                   : "Approve this shipment in Reviewer Sign-Off above to unlock"}{" "}
-                <code className="font-mono text-slate-200">
+                <code className="font-mono text-slate-700">
                   {passport.shipment.shipment_id}_live_impex.json
                 </code>{" "}
                 and printable PDF export.
@@ -210,7 +211,7 @@ export function LiveImpexExportPanel({
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
                 <Badge variant="outline" className="font-mono">
                   Scheme: {impexExport.payload.scheme_code}
                 </Badge>
@@ -230,7 +231,7 @@ export function LiveImpexExportPanel({
                   onClick={() => void handleCopyJson()}
                 >
                   {copied ? (
-                    <Check className="h-3.5 w-3.5 text-teal-400" />
+                    <Check className="h-3.5 w-3.5 text-teal-700" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -264,12 +265,97 @@ export function LiveImpexExportPanel({
               </div>
             </div>
 
-            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-[#020408] p-4 font-mono text-xs leading-relaxed text-teal-200">
-              {formattedJson}
-            </pre>
+            {/* Structured Filing Summary */}
+            <div className="space-y-4 rounded-lg border border-border bg-muted/20 p-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <div className="text-muted-foreground">Shipment ID</div>
+                  <div className="font-mono font-medium">{passport.shipment.shipment_id}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Assessment ID</div>
+                  <div className="font-mono font-medium">{passport.assessment_id}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Rule Snapshot</div>
+                  <div className="font-mono font-medium">{passport.rule_snapshot_id}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Approved By</div>
+                  <div className="font-medium">
+                    {passport.approved_by || "Reviewer"}
+                    {passport.approved_at ? ` · ${passport.approved_at.slice(0, 10)}` : ""}
+                  </div>
+                </div>
+              </div>
+
+              {Array.isArray((impexExport.payload as Record<string, unknown>).statement_table) && (
+                <div className="w-full max-w-full overflow-x-auto rounded border border-border bg-card">
+                  <table className="w-full min-w-[620px] text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/30 text-muted-foreground">
+                        <th className="p-2">Scheme</th>
+                        <th className="p-2">Code</th>
+                        <th className="p-2">Rate</th>
+                        <th className="p-2 text-right">Benefit (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {((impexExport.payload as Record<string, unknown>).statement_table as Array<Record<string, unknown>>).map((row, idx) => (
+                        <tr key={idx} className="border-b border-border/60">
+                          <td className="p-2 font-medium">{String(row.scheme || "")}</td>
+                          <td className="p-2 font-mono">{String(row.code || "")}</td>
+                          <td className="p-2 font-mono">{String(row.rate_pct ?? 0)}%</td>
+                          <td className="p-2 font-mono text-right">₹{Number(row.amount_inr ?? 0).toLocaleString("en-IN")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {Array.isArray((impexExport.payload as Record<string, unknown>).esanchit_docs) && (
+                <div className="w-full max-w-full overflow-x-auto rounded border border-border bg-card">
+                  <table className="w-full min-w-[520px] text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/30 text-muted-foreground">
+                        <th className="p-2">e-Sanchit Document</th>
+                        <th className="p-2 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {((impexExport.payload as Record<string, unknown>).esanchit_docs as string[]).map((doc, idx) => (
+                        <tr key={idx} className="border-b border-border/60">
+                          <td className="p-2">{doc}</td>
+                          <td className="p-2 text-right font-mono text-teal-800">READY</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowRawJson((prev) => !prev)}
+                  className="text-xs font-medium text-primary underline cursor-pointer"
+                >
+                  {showRawJson ? "Hide Raw JSON Payload" : "View Raw JSON Payload"}
+                </button>
+                {showRawJson && (
+                  <pre className="mt-2 max-h-96 overflow-auto rounded-lg border border-border bg-white p-4 text-sm leading-relaxed text-teal-900">
+                    {formattedJson}
+                  </pre>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </CardContent>
     </Card>
   );
 }
+
+
+

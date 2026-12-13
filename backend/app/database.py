@@ -27,7 +27,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 id TEXT PRIMARY KEY,
                 username TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('Exporter', 'Compliance Reviewer')),
+                role TEXT NOT NULL CHECK (role IN ('Exporter', 'Compliance Reviewer', 'Policy Admin')),
                 full_name TEXT,
                 company_name TEXT,
                 email TEXT,
@@ -276,6 +276,88 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 ON destination_tariff_records(destination_country, hs8);
             CREATE INDEX IF NOT EXISTS idx_dest_tariff_sha256
                 ON destination_tariff_records(source_sha256);
+            CREATE TABLE IF NOT EXISTS truth_ledger (
+                id TEXT PRIMARY KEY,
+                shipment_id TEXT NOT NULL,
+                field_name TEXT NOT NULL,
+                field_value TEXT NOT NULL,
+                source_doc TEXT NOT NULL,
+                source_page INTEGER NOT NULL DEFAULT 1,
+                ai_confidence REAL NOT NULL DEFAULT 1.0,
+                is_human_override INTEGER NOT NULL DEFAULT 0,
+                approved_by TEXT,
+                approved_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(shipment_id, field_name)
+            );
+
+            CREATE TABLE IF NOT EXISTS documents (
+                id TEXT PRIMARY KEY,
+                shipment_id TEXT NOT NULL,
+                type TEXT NOT NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                file_hash TEXT NOT NULL,
+                state TEXT NOT NULL DEFAULT 'draft',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS claims (
+                id TEXT PRIMARY KEY,
+                document_id TEXT NOT NULL,
+                shipment_id TEXT NOT NULL,
+                field TEXT NOT NULL,
+                line_item TEXT NOT NULL DEFAULT '1',
+                value TEXT NOT NULL,
+                unit TEXT NOT NULL DEFAULT '',
+                page INTEGER NOT NULL DEFAULT 1,
+                bbox TEXT NOT NULL DEFAULT '[]',
+                confidence REAL NOT NULL DEFAULT 1.0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS facts (
+                id TEXT PRIMARY KEY,
+                shipment_id TEXT NOT NULL,
+                field TEXT NOT NULL,
+                line_item TEXT NOT NULL DEFAULT '1',
+                value TEXT NOT NULL,
+                unit TEXT NOT NULL DEFAULT '',
+                source_claim_id TEXT NOT NULL,
+                approved_by TEXT,
+                approved_at TEXT,
+                version INTEGER NOT NULL DEFAULT 1,
+                UNIQUE(shipment_id, field, line_item)
+            );
+
+            CREATE TABLE IF NOT EXISTS findings (
+                id TEXT PRIMARY KEY,
+                shipment_id TEXT NOT NULL,
+                rule_id TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                claim_ids TEXT NOT NULL DEFAULT '[]',
+                message TEXT NOT NULL,
+                money_at_risk_cents INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS change_events (
+                id TEXT PRIMARY KEY,
+                shipment_id TEXT NOT NULL,
+                source_document_id TEXT,
+                field TEXT NOT NULL,
+                old_value TEXT,
+                new_value TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_documents_shipment_type_state
+                ON documents(shipment_id, type, state, created_at);
+            CREATE INDEX IF NOT EXISTS idx_claims_shipment_field
+                ON claims(shipment_id, field, document_id);
+            CREATE INDEX IF NOT EXISTS idx_facts_shipment_field
+                ON facts(shipment_id, field);
             """
         )
         user_columns = {
@@ -432,14 +514,17 @@ def init_db(db_path: Optional[Path] = None) -> None:
                     conn.execute(
                         """
                         INSERT INTO users (
-                            id, username, password_hash, role, active, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, 1, ?, ?)
+                            id, username, password_hash, role, full_name, company_name, email, active, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                         """,
                         (
                             f"USR-{uuid.uuid4().hex[:12].upper()}",
                             username,
                             hash_password(password),
                             role,
+                            username,
+                            "PRAMAAN Demo",
+                            f"{username}@pramaan.local",
                             now,
                             now,
                         ),

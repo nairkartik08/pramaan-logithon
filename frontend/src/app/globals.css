@@ -2,25 +2,25 @@
 @import "tailwindcss";
 
 :root {
-  --background: #020408;
-  --foreground: #f8fafc;
-  --card: #050912;
-  --card-foreground: #f8fafc;
-  --popover: #091020;
-  --popover-foreground: #f8fafc;
-  --primary: #f8fafc;
-  --primary-foreground: #020408;
-  --secondary: #091020;
-  --secondary-foreground: #cbd5e1;
-  --muted: #050912;
-  --muted-foreground: #94a3b8;
-  --accent: rgba(24, 100, 255, 0.14);
-  --accent-foreground: #60a5fa;
+  --background: #f6f8fb;
+  --foreground: #0f2942;
+  --card: #ffffff;
+  --card-foreground: #0f2942;
+  --popover: #ffffff;
+  --popover-foreground: #0f2942;
+  --primary: #0f2942;
+  --primary-foreground: #ffffff;
+  --secondary: #eff4f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
   --destructive: #ef4444;
   --destructive-foreground: #f8fafc;
-  --border: rgba(148, 163, 184, 0.16);
-  --input: rgba(148, 163, 184, 0.24);
-  --ring: #60a5fa;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #1d4ed8;
   --radius: 0.75rem;
 }
 
@@ -63,16 +63,31 @@
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  p, li { line-height: 1.55; }
+
+  button, a, input, select, textarea {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: 150ms;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+
+  .tabular-nums { font-variant-numeric: tabular-nums; }
 }
 
 @keyframes pramaan-scan {

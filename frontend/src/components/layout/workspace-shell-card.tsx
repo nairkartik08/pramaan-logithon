@@ -51,10 +51,10 @@ export function WorkspaceShellCard({
             </Badge>
             <Badge variant="outline">Pending Next Milestone</Badge>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {title}
           </h1>
-          <p className="text-sm text-slate-400">{subtitle}</p>
+          <p className="text-sm text-slate-600">{subtitle}</p>
         </div>
 
         {nextHref && nextLabel && (
@@ -71,12 +71,12 @@ export function WorkspaceShellCard({
         <Card className="border-amber-500/30 bg-amber-500/8">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="flex items-center gap-3">
-              <Lock className="h-5 w-5 shrink-0 text-amber-400" />
+              <Lock className="h-5 w-5 shrink-0 text-amber-800" />
               <div>
-                <p className="text-sm font-semibold text-amber-200">
+                <p className="text-sm font-semibold text-amber-900">
                   Human HS Confirmation Gate Required
                 </p>
-                <p className="text-xs text-amber-200/80">
+                <p className="text-xs text-amber-900">
                   Confirm an 8-digit ITC-HS code in HS Intelligence before
                   running downstream compliance or incentive evaluations.
                 </p>
@@ -92,7 +92,7 @@ export function WorkspaceShellCard({
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-800">
               <Icon className="h-5 w-5" />
             </div>
             <div>
@@ -103,14 +103,14 @@ export function WorkspaceShellCard({
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <p className="mb-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="mb-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-slate-600">
               Wired Backend API Contracts
             </p>
             <div className="flex flex-wrap gap-2">
               {endpoints.map((ep) => (
                 <code
                   key={ep}
-                  className="rounded-lg border border-border bg-[#020408] px-3 py-1.5 font-mono text-xs text-[#60A5FA]"
+                  className="rounded-lg border border-border bg-white px-3 py-1.5 font-mono text-xs text-blue-800"
                 >
                   {ep}
                 </code>
@@ -122,3 +122,6 @@ export function WorkspaceShellCard({
     </div>
   );
 }
+
+
+

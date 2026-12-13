@@ -250,7 +250,7 @@ export function ShipmentSummary({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <PackageCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+            <PackageCheck className="h-4 w-4 text-teal-700" strokeWidth={1.5} />
             <CardTitle>Shipment Summary</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -283,18 +283,18 @@ export function ShipmentSummary({
             return (
               <div
                 key={item.label}
-                className="rounded-lg border border-border bg-[#020408] p-3"
+                className="rounded-lg border border-border bg-white p-3"
               >
-                <p className="font-mono text-xs text-slate-500">
+                <p className="font-mono text-xs text-slate-600">
                   {item.label}
                 </p>
                 <p
                   className={`mt-1 text-xs font-medium tabular-nums ${
                     isMissing
-                      ? "text-amber-300"
+                      ? "text-amber-900"
                       : item.mono
-                      ? "font-mono text-slate-100"
-                      : "text-slate-100"
+                      ? "font-mono text-slate-800"
+                      : "text-slate-800"
                   }`}
                 >
                   {item.value}
@@ -305,21 +305,21 @@ export function ShipmentSummary({
         </div>
 
         {shipment.field_sources?.product_description && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Product source: {shipment.field_sources.product_description}
           </p>
         )}
 
         {shipment.source_documents && shipment.source_documents.length > 0 && (
-          <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-400">
+          <div className="rounded-lg border border-border bg-white p-3">
+            <p className="font-mono text-xs text-slate-600">
               Preserved Source Documents
             </p>
             <ul className="mt-2 space-y-1">
               {shipment.source_documents.map((document, index) => (
                 <li
                   key={document.document_id ?? `${document.doc_type}-${document.original_filename}-${index}`}
-                  className="text-xs text-slate-300"
+                  className="text-xs text-slate-600"
                 >
                   {document.doc_type === "commercial_invoice"
                     ? "Commercial Invoice"
@@ -341,8 +341,8 @@ export function ShipmentSummary({
 
         {shipment.origin_country_inferred &&
           !shipment.origin_country_verified && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-[#091020] p-3">
-              <p className="text-xs text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-slate-50 p-3">
+              <p className="text-xs text-amber-900">
                 Origin country {shipment.origin_country} was inferred and is
                 unverified. Confirm it before relying on it.
               </p>
@@ -360,7 +360,7 @@ export function ShipmentSummary({
                 </Button>
               )}
               {originConfirmError && (
-                <p role="alert" className="w-full text-xs text-red-300">
+                <p role="alert" className="w-full text-xs text-red-800">
                   {originConfirmError}
                 </p>
               )}
@@ -371,19 +371,19 @@ export function ShipmentSummary({
           visibleExtractionWarnings.length > 0) && (
           <div
             role="alert"
-            className="space-y-3 rounded-lg border border-amber-500/30 bg-[#091020] p-4"
+            className="space-y-3 rounded-lg border border-amber-500/30 bg-slate-50 p-4"
           >
-            <p className="font-mono text-xs font-medium text-amber-300">
+            <p className="font-mono text-xs font-medium text-amber-900">
               Verify extracted details
             </p>
             {extractionConflicts.length > 0 && (
-              <ul className="space-y-2 text-xs text-slate-200">
+              <ul className="space-y-2 text-xs text-slate-700">
                 {extractionConflicts.map((conflict, index) => (
                   <li
                     key={`${conflict.field}-${conflict.source_a}-${index}`}
-                    className="rounded-md border border-border bg-[#020408] p-3"
+                    className="rounded-md border border-border bg-white p-3"
                   >
-                    <p className="font-medium text-amber-200">
+                    <p className="font-medium text-amber-900">
                       {conflict.field.replace(/_/g, " ")}
                     </p>
                     <p className="mt-1">
@@ -393,13 +393,13 @@ export function ShipmentSummary({
                       {conflict.source_b}:{" "}
                       <span className="font-mono">{conflict.value_b}</span>
                     </p>
-                    <p className="mt-1 text-slate-400">{conflict.message}</p>
+                    <p className="mt-1 text-slate-600">{conflict.message}</p>
                   </li>
                 ))}
               </ul>
             )}
             {visibleExtractionWarnings.map((warning) => (
-              <p key={warning} className="text-xs text-slate-300">
+              <p key={warning} className="text-xs text-slate-600">
                 {warning}
               </p>
             ))}
@@ -407,11 +407,11 @@ export function ShipmentSummary({
         )}
 
         {/* Document-Declared vs Pending HS Notice (Step 03 Gate) */}
-        <div className="rounded-lg border border-border bg-[#020408] p-4">
+        <div className="rounded-lg border border-border bg-white p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.5} />
-              <p className="font-mono text-xs font-medium text-slate-200">
+              <Lock className="h-3.5 w-3.5 text-amber-800" strokeWidth={1.5} />
+              <p className="font-mono text-xs font-medium text-slate-700">
                 Tariff Classification (Resolved in Step 03 · HS Code Gate)
               </p>
             </div>
@@ -432,7 +432,7 @@ export function ShipmentSummary({
                 : "Pending Step 03"}
             </Badge>
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             {shipment.hs_code
               ? `HS code ${shipment.hs_code} was found in your shipment input/documents. It will be verified against ITC-HS in Step 03 after Document Check passes.`
               : "HS classification is unlocked in Step 03 once both documents are uploaded and pass Document Check."}
@@ -451,7 +451,7 @@ export function ShipmentSummary({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <div className="space-y-1 text-xs text-slate-400">
+          <div className="space-y-1 text-xs text-slate-600">
             <p>
               {intakeComplete
                 ? "All required fields and mandatory documents are ready. Continue to Document Check."
@@ -477,3 +477,5 @@ export function ShipmentSummary({
     </Card>
   );
 }
+
+

@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   ArrowLeft,
   Award,
   BellRing,
@@ -17,9 +16,7 @@ import {
   Lock,
   Menu,
   Package,
-  RefreshCw,
   ScanSearch,
-  ShieldAlert,
   X,
 } from "lucide-react";
 
@@ -37,6 +34,8 @@ interface NavItem {
   stageKey?: string;
   group: "Control" | "Intake & Gate" | "Specialist Engines" | "Monitor & Export";
   icon: React.ComponentType<{ className?: string }>;
+  requiresHs?: boolean;
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -111,9 +110,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: Award,
   },
   {
-    href: "/admin-policy",
-    label: "Admin Policy",
-    shortLabel: "Admin",
+    href: "/repository",
+    label: "Repository",
+    shortLabel: "Repo",
     step: "08",
     group: "Monitor & Export",
     icon: BellRing,
@@ -125,6 +124,15 @@ const NAV_ITEMS: NavItem[] = [
     step: "09",
     group: "Monitor & Export",
     icon: BellRing,
+  },
+  {
+    href: "/admin-policy",
+    label: "Admin Policy",
+    shortLabel: "Admin",
+    step: "10",
+    group: "Monitor & Export",
+    icon: BellRing,
+    adminOnly: true,
   },
 ];
 
@@ -155,8 +163,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     authLoading,
     logout,
     selectShipmentById,
-    backendHealth,
-    refreshHealth,
   } = useShipmentContext();
 
   useEffect(() => {
@@ -182,15 +188,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const currentRoute =
     NAV_ITEMS.find((item) => pathname.startsWith(item.href)) ?? NAV_ITEMS[0];
 
-  const healthBadgeVariant =
-    backendHealth === "online"
-      ? "emerald"
-      : backendHealth === "offline"
-      ? "red"
-      : "amber";
-
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#020408] text-slate-100">
+    <div className="flex h-full flex-col bg-white text-slate-800">
       {/* Sidebar Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-border px-5">
         <Link
@@ -200,13 +199,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <span
             aria-hidden="true"
-            className="h-3 w-3 shrink-0 rounded-xs bg-[#FF6B1A]"
+            className="h-3 w-3 shrink-0 rounded-xs bg-[#1D4ED8]"
           />
           <div>
-            <div className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-[0.08em] text-[#F8FAFC] uppercase">
+            <div className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-[0.08em] text-[#0F2942] uppercase">
               PRAMAAN
             </div>
-            <div className="font-mono text-xs text-slate-400">
+            <div className="font-mono text-xs text-slate-600">
               Every export, proven.
             </div>
           </div>
@@ -227,10 +226,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/"
           onClick={() => setMobileNavOpen(false)}
-          className="flex items-center justify-between rounded-lg border border-border bg-[#050912] px-3 py-2 font-mono text-xs text-slate-300 transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-[#091020] hover:text-white"
+          className="flex items-center justify-between rounded-lg border border-border bg-white px-3 py-2 font-mono text-xs text-slate-600 transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-blue-50 hover:text-[#0F2942]"
         >
           <span className="flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <ArrowLeft className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <span>Back to Home</span>
           </span>
         </Link>
@@ -240,7 +239,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const items = NAV_ITEMS.filter((item) => item.group === group);
             return (
               <div key={group} className="space-y-1">
-                <div className="px-3 pb-1 text-xs font-medium text-slate-500">
+                <div className="px-3 pb-1 text-xs font-medium text-slate-600">
                   {GROUP_LABELS[group]}
                 </div>
                 <div className="space-y-1">
@@ -286,16 +285,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className={cn(
                           "group relative flex h-9 items-center justify-between rounded-lg border px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150",
                           isActive
-                            ? "border-border bg-[#091020] text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                            ? "border-border bg-blue-50 text-[#0F2942] shadow-sm"
                             : isGated
-                            ? "border-transparent text-slate-500 hover:bg-[#050912] hover:text-slate-300"
-                            : "border-transparent text-slate-400 hover:bg-[#050912] hover:text-slate-100"
+                            ? "border-transparent text-slate-600 hover:bg-white hover:text-slate-600"
+                            : "border-transparent text-slate-600 hover:bg-white hover:text-slate-800"
                         )}
                       >
                         {isActive && (
                           <span
                             aria-hidden="true"
-                            className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#FF6B1A]"
+                            className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#1D4ED8]"
                           />
                         )}
                         <span className="flex items-center gap-2.5 truncate">
@@ -303,8 +302,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors duration-150",
                               isActive
-                                ? "text-[#F8FAFC]"
-                                : "text-slate-500 group-hover:text-slate-300"
+                                ? "text-[#0F2942]"
+                                : "text-slate-600 group-hover:text-slate-600"
                             )}
                           />
                           <span className="truncate">{item.label}</span>
@@ -313,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           {isGated && (
                             <Lock
                               strokeWidth={1.5}
-                              className="h-3.5 w-3.5 text-amber-400/80"
+                              className="h-3.5 w-3.5 text-amber-800/80"
                               aria-label={lockReason}
                             />
                           )}
@@ -321,7 +320,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <span
                               className={cn(
                                 "font-mono text-xs tabular-nums",
-                                isActive ? "text-[#60A5FA]" : "text-slate-600"
+                                isActive ? "text-[#1D4ED8]" : "text-slate-600"
                               )}
                             >
                               {item.step}
@@ -338,28 +337,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      {/* CHA Decision-Support Disclosure */}
-      <div className="border-t border-border p-4">
-        <div className="rounded-lg border border-border bg-[#050912] p-3">
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert strokeWidth={1.5} className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <div>
-              <p className="text-xs font-medium text-slate-200">
-                Decision support only
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                Confirm HS codes, scheme eligibility, and filings with a
-                licensed CHA before ICEGATE submission.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-[#020408] text-slate-100">
+    <div className="flex min-h-screen bg-[#F7F8FA] text-[#1E293B]">
       {/* Desktop Fixed Obsidian Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-border lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
@@ -369,7 +351,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/80"
+            className="fixed inset-0 bg-slate-900/30"
             onClick={() => setMobileNavOpen(false)}
           />
           <aside className="relative z-10 w-64 max-w-[85vw] border-r border-border">
@@ -379,9 +361,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content Column */}
-      <div className="relative flex min-w-0 flex-1 flex-col bg-[#020408]">
-        {/* Dual-Tier Sticky Enterprise Navbar */}
-        <header className="sticky top-0 z-30 border-b border-border bg-[#020408]/95 backdrop-blur-md">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-[#F6F8FB]">
+        {/* Shipment context and workspace navigation */}
+        <header className="sticky top-0 z-30 border-b border-border bg-white">
           {/* Tier 1: Active Route Breadcrumb + Shipment Twin Context + Role & Health */}
           <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
@@ -399,18 +381,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="relative flex items-center gap-2">
                 <Link
                   href="/"
-                  className="font-[family-name:var(--font-display)] text-xs font-semibold tracking-[0.08em] text-slate-400 uppercase hover:text-white lg:hidden"
+                  className="font-[family-name:var(--font-display)] text-xs font-semibold tracking-[0.08em] text-slate-600 uppercase hover:text-[#0F2942] lg:hidden"
                 >
                   PRAMAAN
                 </Link>
                 <span className="text-slate-600 lg:hidden">/</span>
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B1A]" />
-                  <span className="font-mono text-xs text-slate-400 tabular-nums">
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                  <span className="font-mono text-xs text-slate-600 tabular-nums">
                     {currentRoute.step ? `Step ${currentRoute.step}` : "Overview"}
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 text-slate-600" strokeWidth={1.5} />
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#0F2942]">
                     {currentRoute.label}
                   </span>
                 </div>
@@ -418,34 +400,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {/* Active Shipment Strip */}
               {activeShipment ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
-                  <Package className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-white px-3 py-1">
+                  <Package className="h-3.5 w-3.5 text-slate-600" strokeWidth={1.5} />
                   {recentShipments.length > 1 ? (
                     <select
                       aria-label="Switch active shipment"
                       value={activeShipment.shipment_id}
                       onChange={(e) => selectShipmentById(e.target.value)}
-                      className="bg-transparent font-mono text-xs font-medium text-[#F8FAFC] focus:outline-none"
+                      className="bg-transparent font-mono text-xs font-medium text-[#0F2942] focus:outline-none"
                     >
                       {recentShipments.map((shp) => (
                         <option
                           key={shp.shipment_id}
                           value={shp.shipment_id}
-                          className="bg-[#050912] text-slate-100"
+                          className="bg-white text-slate-800"
                         >
                           {shp.shipment_id} — {shp.destination_country}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    <span className="font-mono text-xs font-medium text-[#F8FAFC]">
+                    <span className="font-mono text-xs font-medium text-[#0F2942]">
                       {activeShipment.shipment_id}
                     </span>
                   )}
 
-                  <Separator orientation="vertical" className="h-3.5 bg-slate-800" />
+                  <Separator orientation="vertical" className="h-3.5 bg-slate-100" />
 
-                  <span className="hidden font-mono text-xs text-slate-400 tabular-nums sm:inline">
+                  <span className="hidden font-mono text-xs text-slate-600 tabular-nums sm:inline">
                     IN → {activeShipment.destination_country} ·{" "}
                     {formatInr(activeShipment.fob_value_inr)}
                   </span>
@@ -461,8 +443,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
               ) : (
-                <div className="hidden items-center gap-2 rounded-lg border border-dashed border-border bg-[#050912] px-3 py-1 text-xs text-slate-400 xl:flex">
-                  <Package className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.5} />
+                <div className="hidden items-center gap-2 rounded-lg border border-dashed border-border bg-white px-3 py-1 text-xs text-slate-600 xl:flex">
+                  <Package className="h-3.5 w-3.5 text-slate-600" strokeWidth={1.5} />
                   <span>No active shipment</span>
                 </div>
               )}
@@ -471,11 +453,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Role Switcher & Live Connection Status */}
             <div className="flex items-center gap-2">
               {authUser ? (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-[#050912] px-3 py-1">
-                  <span className="font-mono text-xs text-slate-400">
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-1">
+                  <span className="font-mono text-xs text-slate-600">
                     {authUser.username}
                   </span>
-                  <Badge variant={authUser.role === "Compliance Reviewer" ? "emerald" : "outline"} className="font-mono">
+                  <Badge variant={authUser.role === "Compliance Reviewer" || authUser.role === "CHA" ? "emerald" : "outline"} className="font-mono">
                     {authUser.role}
                   </Badge>
                   <button
@@ -484,7 +466,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       logout();
                       router.replace("/login");
                     }}
-                    className="text-xs text-slate-400 hover:text-slate-100"
+                    className="text-xs text-primary underline hover:opacity-80 cursor-pointer"
+                  >
+                    Switch Role
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      router.replace("/login");
+                    }}
+                    className="text-xs text-slate-600 hover:text-slate-800"
                   >
                     Sign out
                   </button>
@@ -498,37 +490,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Button>
               )}
 
-              <div className="flex items-center gap-1">
-                <Badge variant={healthBadgeVariant} className="font-mono">
-                  <Activity className="h-3 w-3" strokeWidth={1.5} />
-                  <span>
-                    {backendHealth === "online"
-                      ? "Live Sync"
-                      : backendHealth === "offline"
-                      ? "Local Mode"
-                      : "Checking"}
-                  </span>
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => void refreshHealth()}
-                  title="Check live server connection"
-                  aria-label="Check live server connection"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
-                </Button>
-              </div>
             </div>
           </div>
         </header>
 
         {/* Workspace Main Viewport */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="w-full max-w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 [&>div]:w-full [&>div]:max-w-full">
           {children}
         </main>
       </div>
     </div>
   );
 }
+
+
+
+

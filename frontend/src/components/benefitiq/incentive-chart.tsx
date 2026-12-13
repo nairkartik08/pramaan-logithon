@@ -40,7 +40,7 @@ export function IncentiveChart({ simulation }: IncentiveChartProps) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <BarChart3 className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <CardTitle>Rate Estimate vs. Capped Entitlement</CardTitle>
           </div>
           <Badge variant="outline" className="font-mono">
@@ -55,11 +55,11 @@ export function IncentiveChart({ simulation }: IncentiveChartProps) {
 
       <CardContent>
         {chartData.length === 0 ? (
-          <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border bg-[#020408] text-xs text-slate-400">
+          <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border bg-white text-xs text-slate-600">
             No active scheme bars to render for this HS code and date.
           </div>
         ) : (
-          <div className="h-72 w-full rounded-lg border border-border bg-[#020408] p-3">
+          <div className="h-72 w-full rounded-lg border border-border bg-white p-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={chartData}
@@ -110,3 +110,4 @@ export function IncentiveChart({ simulation }: IncentiveChartProps) {
     </Card>
   );
 }
+

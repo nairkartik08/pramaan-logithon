@@ -32,6 +32,15 @@ export default function PassportPage() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() =>
     activeShipment ? "active-twin" : PASSPORT_SCENARIO_PRESETS[0].id
   );
+  const [dbShipments, setDbShipments] = useState<
+    Array<{
+      id: string;
+      exporter_name: string;
+      hs_code: string | null;
+      destination_country: string;
+      status: string;
+    }>
+  >([]);
   const [passportState, setPassportState] = useState<{
     passport: PassportResponse;
     auditLog: PassportAuditEntry[];
@@ -116,6 +125,27 @@ export default function PassportPage() {
       cancelled = true;
     };
   }, [activeShipment?.shipment_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const token =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("pramaan.auth.token")
+        : null;
+    if (!token) return;
+    const base =
+      process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") ||
+      "http://localhost:8000";
+    fetch(`${base}/api/v1/passport/shipments/pending`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.shipments)) {
+          setDbShipments(data.shipments);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   function loadFromPreset(preset: PassportScenarioPreset) {
     setSelectedPresetId(preset.id);
@@ -227,16 +257,16 @@ export default function PassportPage() {
               Step 07
             </Badge>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
             Approval &amp; Filing Export
           </h1>
-          <p className="max-w-3xl text-sm text-slate-400">
+          <p className="max-w-full text-base text-slate-600">
             Review the complete shipment assessment, record reviewer sign-off,
             and download your export filing JSON or printable report.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
           <Button asChild variant="outline" size="sm">
             <Link href="/cockpit">
               <ArrowLeft className="h-4 w-4" />
@@ -255,47 +285,66 @@ export default function PassportPage() {
         </div>
       </div>
 
-      {/* Twin / Preset Switcher */}
-      <Card>
+      {/* Twin / Preset Switcher (hidden when printing PDF) */}
+      <Card className="print:hidden">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-          <span className="font-mono text-xs text-slate-400">
+          <label htmlFor="shipment-source-select" className="text-sm text-slate-600">
             Shipment Source
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            {activeShipment && (
-              <Button
-                type="button"
-                size="sm"
-                variant={
-                  selectedPresetId === "active-twin" ? "cobalt" : "outline"
+          </label>
+          <select
+            id="shipment-source-select"
+            value={selectedPresetId}
+            onChange={async (e) => {
+              const val = e.target.value;
+              setSelectedPresetId(val);
+              if (val === "active-twin") {
+                await loadFromActiveTwin();
+                return;
+              }
+              const dbMatch = dbShipments.find((s) => s.id === val);
+              if (dbMatch) {
+                try {
+                  const p = await api.getPassport(dbMatch.id);
+                  setLoadedBackendAssessment(true);
+                  setPassportState({ passport: p, auditLog: [] });
+                } catch {
+                  // Keep current state if passport assembly fails
                 }
-                onClick={() => void loadFromActiveTwin()}
-              >
-                Active Twin: {activeShipment.shipment_id}
-              </Button>
+                return;
+              }
+              const presetMatch = PASSPORT_SCENARIO_PRESETS.find((p) => p.id === val);
+              if (presetMatch) {
+                loadFromPreset(presetMatch);
+              }
+            }}
+            className="h-9 w-full min-w-0 sm:min-w-[280px] sm:max-w-xl rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
+          >
+            {activeShipment && (
+              <option value="active-twin">
+                Active Twin: {activeShipment.shipment_id} ({activeShipment.exporter_name})
+              </option>
             )}
-            {PASSPORT_SCENARIO_PRESETS.map((preset) => (
-              <Button
-                key={preset.id}
-                type="button"
-                size="sm"
-                variant={selectedPresetId === preset.id ? "cobalt" : "outline"}
-                onClick={() => loadFromPreset(preset)}
-              >
-                {preset.label}
-              </Button>
+            {dbShipments.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.exporter_name} · {s.hs_code || "HS Pending"} → {s.destination_country} ({s.id})
+              </option>
             ))}
-          </div>
+            {PASSPORT_SCENARIO_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                Preset: {preset.label}
+              </option>
+            ))}
+          </select>
         </CardContent>
       </Card>
 
       {isLoadingPassport && (
-        <p role="status" className="text-sm text-slate-400">
+        <p role="status" className="text-sm text-slate-600">
           Loading the persisted shipment assessment...
         </p>
       )}
       {passportError && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-red-800">
           {passportError}
         </p>
       )}
@@ -309,7 +358,7 @@ export default function PassportPage() {
           <ApprovalGatePanel
             passport={passportState.passport}
             defaultActor={authUser?.username ?? "Compliance Reviewer"}
-            canReview={authUser?.role === "Compliance Reviewer"}
+            canReview={authUser?.role === "Compliance Reviewer" || authUser?.role === "CHA"}
             auditLog={passportState.auditLog}
             onDecision={handleDecision}
           />
@@ -322,7 +371,7 @@ export default function PassportPage() {
         </>
       ) : (
         <Card>
-          <CardContent className="py-8 text-center text-sm text-slate-400">
+          <CardContent className="py-8 text-center text-sm text-slate-600">
             {passportError
               ? "The persisted assessment could not be loaded. Retry before making a decision."
               : "Loading the backend assessment; sample data cannot approve this shipment."}
@@ -333,3 +382,6 @@ export default function PassportPage() {
     </WorkflowGateGuard>
   );
 }
+
+
+

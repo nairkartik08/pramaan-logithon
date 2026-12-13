@@ -170,8 +170,8 @@ export function ShipmentDetailsForm({
                 <span
                   className={`block text-xs font-medium ${
                     conflictingFields.has(field.key)
-                      ? "text-amber-300"
-                      : "text-slate-300"
+                      ? "text-amber-900"
+                      : "text-slate-600"
                   }`}
                 >
                   {field.label}
@@ -188,28 +188,28 @@ export function ShipmentDetailsForm({
                       [field.key]: event.target.value,
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 text-sm text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
                 />
               </label>
             ))}
           </div>
           {validationError && (
-            <p role="alert" className="text-xs text-red-300">
+            <p role="alert" className="text-xs text-red-800">
               {validationError}
             </p>
           )}
           {saveError && (
-            <p role="alert" className="text-xs text-red-300">
+            <p role="alert" className="text-xs text-red-800">
               {saveError}
             </p>
           )}
           {saved && (
-            <p role="status" className="text-xs text-teal-300">
+            <p role="status" className="text-xs text-teal-800">
               Shipment details are synchronized with the backend.
             </p>
           )}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               Inferred origin becomes user-confirmed when you change it.
             </p>
             <Button type="submit" size="sm" disabled={saving}>
@@ -221,3 +221,5 @@ export function ShipmentDetailsForm({
     </Card>
   );
 }
+
+

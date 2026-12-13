@@ -66,19 +66,19 @@ export function IncentiveBreakdown({
   return (
     <div className="space-y-4">
       {isInfeasible && (
-        <Card className="border-red-500/35 bg-[#091020]">
+        <Card className="border-red-500/35 bg-slate-50">
           <CardContent className="flex items-start gap-3 p-5">
-            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-400" strokeWidth={1.5} />
+            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-700" strokeWidth={1.5} />
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="red" className="font-mono">
                   Not Allowed Together
                 </Badge>
-                <span className="text-sm font-medium text-red-200">
+                <span className="text-sm font-medium text-red-900">
                   Selected Schemes Cannot Be Combined
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-xs leading-relaxed text-slate-600">
                 {infeasibilityReason}
               </p>
             </div>
@@ -87,12 +87,12 @@ export function IncentiveBreakdown({
       )}
 
       {warnings.length > 0 && (
-        <Card className="border-amber-500/35 bg-[#091020]">
-          <CardContent className="p-4 text-xs text-amber-200">
-            <p className="font-mono font-semibold text-amber-300">
+        <Card className="border-amber-500/35 bg-slate-50">
+          <CardContent className="p-4 text-sm text-amber-900">
+            <p className="font-mono font-semibold text-amber-900">
               Verification Notice ({calcStatus})
             </p>
-            <ul className="mt-1 space-y-1 text-slate-300">
+            <ul className="mt-1 space-y-1 text-slate-600">
               {warnings.map((w, i) => (
                 <li key={i}>{w}</li>
               ))}
@@ -105,7 +105,7 @@ export function IncentiveBreakdown({
         <Card className="border-teal-500/30">
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-teal-300">
+              <span className="text-sm text-teal-800">
                 Maximum Eligible Payout
               </span>
               <Badge
@@ -115,10 +115,10 @@ export function IncentiveBreakdown({
                 {isInfeasible ? "CONFLICT" : calcStatus.toUpperCase()}
               </Badge>
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#111827] tabular-nums">
               {formatInr(animatedTotal)}
             </p>
-            <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
+            <p className="mt-1 text-sm text-slate-600 tabular-nums">
               {effectivePct}% effective yield of FOB
             </p>
           </CardContent>
@@ -127,15 +127,15 @@ export function IncentiveBreakdown({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-slate-400">
+              <span className="text-sm text-slate-600">
                 Uncapped Rate vs. Cap
               </span>
-              <Scale className="h-4 w-4 text-slate-500" strokeWidth={1.5} />
+              <Scale className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#111827] tabular-nums">
               {formatInr(animatedRaw)}
             </p>
-            <p className="mt-1 font-mono text-xs text-amber-300 tabular-nums">
+            <p className="mt-1 text-sm text-amber-900 tabular-nums">
               {capReductionInr > 0
                 ? `${formatInr(capReductionInr)} trimmed by per-unit cap`
                 : "No per-unit cap reached"}
@@ -146,19 +146,19 @@ export function IncentiveBreakdown({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-slate-400">
+              <span className="text-sm text-slate-600">
                 Difference vs. Shipment
               </span>
-              <TrendingUp className="h-4 w-4 text-slate-500" strokeWidth={1.5} />
+              <TrendingUp className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#111827] tabular-nums">
               {deltaVsBaseline === null
                 ? "—"
                 : `${deltaVsBaseline >= 0 ? "+" : ""}${formatInr(
                     deltaVsBaseline
                   )}`}
             </p>
-            <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
+            <p className="mt-1 text-sm text-slate-600 tabular-nums">
               {baselineTotalInr !== null
                 ? `Current baseline: ${formatInr(baselineTotalInr)}`
                 : "Confirm HS code for baseline"}
@@ -169,15 +169,15 @@ export function IncentiveBreakdown({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-slate-400">
+              <span className="text-sm text-slate-600">
                 Eligible Schemes
               </span>
-              <CheckCircle2 className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
+              <CheckCircle2 className="h-4 w-4 text-teal-700" strokeWidth={1.5} />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#111827] tabular-nums">
               {result.optimal_bundle.length} Selected
             </p>
-            <p className="mt-1 truncate font-mono text-xs text-slate-400">
+            <p className="mt-1 truncate text-sm text-slate-600">
               Rule version: {result.rule_snapshot_id}
             </p>
           </CardContent>
@@ -186,3 +186,6 @@ export function IncentiveBreakdown({
     </div>
   );
 }
+
+
+

@@ -114,7 +114,7 @@ export function ImportEligibilityCard({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-[#60A5FA]" strokeWidth={1.5} />
+            <Globe className="h-4 w-4 text-blue-800" strokeWidth={1.5} />
             <CardTitle>Destination-Country Import Eligibility</CardTitle>
           </div>
           {data && (
@@ -196,7 +196,7 @@ export function ImportEligibilityCard({
         {isLoading && (
           <div
             role="status"
-            className="rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-[#93C5FD]"
+            className="rounded-lg border border-[#1864FF]/30 bg-slate-50 px-4 py-3 text-[#93C5FD]"
           >
             Checking live destination-country tariff &amp; import eligibility...
           </div>
@@ -205,9 +205,9 @@ export function ImportEligibilityCard({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-red-200"
+            className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-red-900"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
             <span>{error}</span>
           </div>
         )}
@@ -215,62 +215,62 @@ export function ImportEligibilityCard({
         {data && (
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">Destination</p>
-                <p className="mt-1 font-medium text-[#F8FAFC]">{data.country_name}</p>
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="font-mono text-[11px] text-slate-600">Destination</p>
+                <p className="mt-1 font-medium text-[#111827]">{data.country_name}</p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">Indian HS8 → Dest Tariff</p>
-                <p className="mt-1 font-mono text-[#F8FAFC]">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="font-mono text-[11px] text-slate-600">Indian HS8 → Dest Tariff</p>
+                <p className="mt-1 font-mono text-[#111827]">
                   {data.indian_hs_code} → {data.dest_tariff_code ?? "Unmapped"}
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">Origin / Shipment Date</p>
-                <p className="mt-1 font-mono text-[#F8FAFC]">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="font-mono text-[11px] text-slate-600">Origin / Shipment Date</p>
+                <p className="mt-1 font-mono text-[#111827]">
                   {data.origin_country} · {data.shipment_date}
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">Product Description</p>
-                <p className="mt-1 truncate text-slate-200" title={data.product_description}>
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="font-mono text-[11px] text-slate-600">Product Description</p>
+                <p className="mt-1 truncate text-slate-700" title={data.product_description}>
                   {data.product_description || data.dest_tariff_description || "—"}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-lg border border-border bg-[#020408] p-3.5">
-              <p className="font-medium text-[#F8FAFC]">{data.reason}</p>
-              <p className="mt-1 leading-relaxed text-slate-400">{data.explanation}</p>
+            <div className="rounded-lg border border-border bg-white p-3.5">
+              <p className="font-medium text-[#111827]">{data.reason}</p>
+              <p className="mt-1 leading-relaxed text-slate-600">{data.explanation}</p>
               {data.superseded_note && (
-                <p className="mt-1.5 font-mono text-[11px] text-slate-400">
+                <p className="mt-1.5 font-mono text-[11px] text-slate-600">
                   {data.superseded_note}
                 </p>
               )}
               {data.last_retrieved_at && (
-                <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+                <p className="mt-1.5 font-mono text-[11px] text-slate-600">
                   Last retrieved: {data.last_retrieved_at}
                 </p>
               )}
             </div>
 
             {data.tariff_details && (
-              <div className="grid gap-3 rounded-lg border border-border bg-[#020408] p-3.5 sm:grid-cols-3">
+              <div className="grid gap-3 rounded-lg border border-border bg-white p-3.5 sm:grid-cols-3">
                 <div>
-                  <p className="font-mono text-[11px] text-slate-500">Standard Customs Duty</p>
-                  <p className="mt-0.5 font-mono text-slate-100">
+                  <p className="font-mono text-[11px] text-slate-600">Standard Customs Duty</p>
+                  <p className="mt-0.5 font-mono text-slate-800">
                     {data.tariff_details.standard_duty_rate ?? "—"} ({data.tariff_details.duty_basis ?? "Ad valorem"})
                   </p>
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] text-slate-500">Preferential / FTA</p>
-                  <p className="mt-0.5 text-slate-200">
+                  <p className="font-mono text-[11px] text-slate-600">Preferential / FTA</p>
+                  <p className="mt-0.5 text-slate-700">
                     {data.tariff_details.preferential_duty_rate ?? data.tariff_details.trade_agreement ?? "MFN"}
                   </p>
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] text-slate-500">Import VAT / Tax</p>
-                  <p className="mt-0.5 text-slate-200">
+                  <p className="font-mono text-[11px] text-slate-600">Import VAT / Tax</p>
+                  <p className="mt-0.5 text-slate-700">
                     {data.tariff_details.vat_or_import_tax ?? "—"}
                   </p>
                 </div>
@@ -278,11 +278,11 @@ export function ImportEligibilityCard({
             )}
 
             {data.required_permissions_and_certifications.length > 0 && (
-              <div className="rounded-lg border border-border bg-[#020408] p-3.5">
-                <p className="font-mono text-[11px] text-slate-400">
+              <div className="rounded-lg border border-border bg-white p-3.5">
+                <p className="font-mono text-[11px] text-slate-600">
                   Required Permissions &amp; Certifications
                 </p>
-                <ul className="mt-1.5 space-y-1 text-slate-200">
+                <ul className="mt-1.5 space-y-1 text-slate-700">
                   {data.required_permissions_and_certifications.map((item) => (
                     <li key={item}>• {item}</li>
                   ))}
@@ -292,19 +292,19 @@ export function ImportEligibilityCard({
 
             {data.citations.length > 0 && (
               <div className="space-y-2">
-                <p className="font-mono text-[11px] text-slate-400">
+                <p className="font-mono text-[11px] text-slate-600">
                   Official Citations &amp; Notifications
                 </p>
                 {data.citations.map((c) => (
                   <div
                     key={`${c.document_id}-${c.notification_no}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#020408] p-3"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-white p-3"
                   >
                     <div>
-                      <p className="font-medium text-slate-100">
-                        {c.document_title} · <span className="font-mono text-[#60A5FA]">{c.notification_no}</span>
+                      <p className="font-medium text-slate-800">
+                        {c.document_title} · <span className="font-mono text-blue-800">{c.notification_no}</span>
                       </p>
-                      <p className="font-mono text-[11px] text-slate-400">
+                      <p className="font-mono text-[11px] text-slate-600">
                         {c.issuing_authority} · Section/Page: {c.page_or_section} · Effective: {c.effective_from ?? "N/A"} → {c.effective_to ?? "Open"} · {c.verification_status}
                       </p>
                     </div>
@@ -313,7 +313,7 @@ export function ImportEligibilityCard({
                         href={c.source_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[#60A5FA] hover:text-slate-200"
+                        className="inline-flex items-center gap-1 font-mono text-blue-800 hover:text-slate-700"
                       >
                         <span>Source</span>
                         <ExternalLink className="h-3 w-3" />
@@ -327,17 +327,17 @@ export function ImportEligibilityCard({
             {data.rules_checks && data.rules_checks.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] text-slate-400">
+                  <p className="font-mono text-[11px] text-slate-600">
                     Rules Engine Evaluation Checks
                   </p>
                   {data.verification_summary && (
-                    <span className="font-mono text-[11px] text-[#60A5FA]">
+                    <span className="font-mono text-[11px] text-blue-800">
                       {data.verification_summary.label}
                     </span>
                   )}
                 </div>
                 {data.verification_summary && (
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
                       className="h-full rounded-full bg-[#1864FF] transition-all"
                       style={{
@@ -354,15 +354,15 @@ export function ImportEligibilityCard({
                   {data.rules_checks.map((chk) => (
                     <div
                       key={chk.rule}
-                      className="rounded-lg border border-border bg-[#020408] p-2.5"
+                      className="rounded-lg border border-border bg-white p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-slate-100">{chk.rule}</span>
+                        <span className="font-medium text-slate-800">{chk.rule}</span>
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {chk.status}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-400">{chk.detail}</p>
+                      <p className="mt-1 text-[11px] text-slate-600">{chk.detail}</p>
                     </div>
                   ))}
                 </div>
@@ -371,17 +371,17 @@ export function ImportEligibilityCard({
 
             {data.rag_clauses && data.rag_clauses.length > 0 && (
               <div className="space-y-1.5">
-                <p className="font-mono text-[11px] text-slate-400">
+                <p className="font-mono text-[11px] text-slate-600">
                   RAG-Retrieved Regulatory &amp; Tariff Clauses
                 </p>
                 <div className="space-y-2">
                   {data.rag_clauses.map((cl) => (
                     <div
                       key={cl.chunk_id}
-                      className="rounded-lg border border-border bg-[#020408] p-3"
+                      className="rounded-lg border border-border bg-white p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-slate-100">
+                        <span className="font-medium text-slate-800">
                           {cl.document_name} · Page {cl.page_number}
                           {cl.hs_code ? ` · HTS ${cl.hs_code}` : ""}
                         </span>
@@ -389,7 +389,7 @@ export function ImportEligibilityCard({
                           {cl.verification_status}
                         </Badge>
                       </div>
-                      <p className="mt-1 line-clamp-3 font-mono text-[11px] text-slate-400">
+                      <p className="mt-1 line-clamp-3 font-mono text-[11px] text-slate-600">
                         {cl.clause_excerpt}
                       </p>
                     </div>
@@ -400,21 +400,21 @@ export function ImportEligibilityCard({
 
             {data.official_sources_checked.length > 0 && (
               <div className="space-y-1.5">
-                <p className="font-mono text-[11px] text-slate-400">
+                <p className="font-mono text-[11px] text-slate-600">
                   Official Sources Checked
                 </p>
                 <div className="grid gap-2 md:grid-cols-2">
                   {data.official_sources_checked.map((s) => (
                     <div
                       key={s.name}
-                      className="rounded-lg border border-border bg-[#020408] p-2.5"
+                      className="rounded-lg border border-border bg-white p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <a
                           href={s.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-medium text-[#60A5FA] hover:underline"
+                          className="font-medium text-blue-800 hover:underline"
                         >
                           {s.name}
                         </a>
@@ -422,7 +422,7 @@ export function ImportEligibilityCard({
                           {s.accessed_live ? `HTTP ${s.http_status}` : "Unavailable"}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-400">{s.note}</p>
+                      <p className="mt-1 text-[11px] text-slate-600">{s.note}</p>
                     </div>
                   ))}
                 </div>
@@ -431,7 +431,7 @@ export function ImportEligibilityCard({
 
             <div className="space-y-3 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-500">{data.disclaimer}</p>
+                <p className="text-[11px] text-slate-600">{data.disclaimer}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -457,17 +457,17 @@ export function ImportEligibilityCard({
               </div>
 
               {sourceMsg && (
-                <p className="font-mono text-xs text-amber-300">{sourceMsg}</p>
+                <p className="font-mono text-xs text-amber-900">{sourceMsg}</p>
               )}
 
               {sources.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="font-mono text-[11px] text-slate-400">
+                  <p className="font-mono text-[11px] text-slate-600">
                     Automatic Source Ingestion & Verification Status
                   </p>
-                  <div className="overflow-x-auto rounded-lg border border-border bg-[#020408]">
+                  <div className="overflow-x-auto rounded-lg border border-border bg-white">
                     <table className="w-full text-left text-[11px]">
-                      <thead className="border-b border-border bg-[#050912] font-mono text-slate-400">
+                      <thead className="border-b border-border bg-white font-mono text-slate-600">
                         <tr>
                           <th className="px-3 py-2">Source Name</th>
                           <th className="px-3 py-2">Issuing Authority</th>
@@ -480,7 +480,7 @@ export function ImportEligibilityCard({
                           <th className="px-3 py-2">Error Details</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border text-slate-200">
+                      <tbody className="divide-y divide-border text-slate-700">
                         {sources.map((src) => (
                           <tr key={`${src.source_name}-${src.source_type}`}>
                             <td className="px-3 py-2 font-medium">
@@ -489,7 +489,7 @@ export function ImportEligibilityCard({
                                   href={src.url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[#60A5FA] hover:underline"
+                                  className="inline-flex items-center gap-1 text-blue-800 hover:underline"
                                 >
                                   <span>{src.source_name}</span>
                                   <ExternalLink className="h-3 w-3 shrink-0" />
@@ -498,8 +498,8 @@ export function ImportEligibilityCard({
                                 src.source_name
                               )}
                             </td>
-                            <td className="px-3 py-2 text-slate-400">{src.issuing_authority}</td>
-                            <td className="px-3 py-2 font-mono text-slate-400">{src.source_type}</td>
+                            <td className="px-3 py-2 text-slate-600">{src.issuing_authority}</td>
+                            <td className="px-3 py-2 font-mono text-slate-600">{src.source_type}</td>
                             <td className="px-3 py-2 font-mono">
                               <Badge
                                 variant={
@@ -516,10 +516,10 @@ export function ImportEligibilityCard({
                                 {src.access_status}
                               </Badge>
                             </td>
-                            <td className="px-3 py-2 font-mono text-slate-300">
+                            <td className="px-3 py-2 font-mono text-slate-600">
                               {src.data_retrieval_status}
                             </td>
-                            <td className="px-3 py-2 font-mono text-slate-400">
+                            <td className="px-3 py-2 font-mono text-slate-600">
                               {src.last_successful_retrieval
                                 ? src.last_successful_retrieval.slice(0, 19).replace("T", " ")
                                 : "—"}
@@ -541,7 +541,7 @@ export function ImportEligibilityCard({
                                 {src.verification_status}
                               </Badge>
                             </td>
-                            <td className="px-3 py-2 text-red-300">
+                            <td className="px-3 py-2 text-red-800">
                               {src.error_details ?? "—"}
                             </td>
                           </tr>
@@ -554,20 +554,20 @@ export function ImportEligibilityCard({
 
               {recordsOpen && (
                 <div className="space-y-1.5">
-                  <p className="font-mono text-[11px] text-slate-400">
+                  <p className="font-mono text-[11px] text-slate-600">
                     Extracted Tariff Records ({records.length} shown for {data.destination_country}
                     {data.indian_hs_code ? ` · HS ${data.indian_hs_code}` : ""})
                   </p>
                   {recordsLoading ? (
-                    <p className="font-mono text-xs text-slate-400">Loading extracted records...</p>
+                    <p className="font-mono text-xs text-slate-600">Loading extracted records...</p>
                   ) : records.length === 0 ? (
-                    <p className="font-mono text-xs text-slate-400">
+                    <p className="font-mono text-xs text-slate-600">
                       No structured tariff records found in local database for this HS code.
                     </p>
                   ) : (
-                    <div className="max-h-64 overflow-auto rounded-lg border border-border bg-[#020408]">
+                    <div className="max-h-64 overflow-auto rounded-lg border border-border bg-white">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="border-b border-border bg-[#050912] font-mono text-slate-400">
+                        <thead className="border-b border-border bg-white font-mono text-slate-600">
                           <tr>
                             <th className="px-3 py-2">Dest Tariff</th>
                             <th className="px-3 py-2">Description</th>
@@ -577,16 +577,16 @@ export function ImportEligibilityCard({
                             <th className="px-3 py-2">Status</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border text-slate-200">
+                        <tbody className="divide-y divide-border text-slate-700">
                           {records.map((r) => (
                             <tr key={r.id}>
-                              <td className="px-3 py-2 font-mono text-[#60A5FA]">
+                              <td className="px-3 py-2 font-mono text-blue-800">
                                 {r.dest_tariff_formatted || r.dest_tariff_code}
                               </td>
                               <td className="px-3 py-2">
                                 <div>{r.description}</div>
                                 {r.arabic_description && (
-                                  <div dir="rtl" className="mt-0.5 text-[10px] text-slate-400">
+                                  <div dir="rtl" className="mt-0.5 text-[10px] text-slate-600">
                                     {r.arabic_description}
                                   </div>
                                 )}
@@ -594,10 +594,10 @@ export function ImportEligibilityCard({
                               <td className="px-3 py-2 font-mono">
                                 {r.duty_rate} · {r.unit}
                               </td>
-                              <td className="px-3 py-2 font-mono text-slate-400">
+                              <td className="px-3 py-2 font-mono text-slate-600">
                                 {r.source_document} (p.{r.page_number})
                               </td>
-                              <td className="px-3 py-2 font-mono text-slate-400">
+                              <td className="px-3 py-2 font-mono text-slate-600">
                                 {r.effective_from ?? "—"} → {r.effective_to ?? "Open"}
                               </td>
                               <td className="px-3 py-2 font-mono">
@@ -629,3 +629,6 @@ export function ImportEligibilityCard({
     </Card>
   );
 }
+
+
+

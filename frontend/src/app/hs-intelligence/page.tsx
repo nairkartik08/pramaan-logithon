@@ -286,10 +286,10 @@ export default function HSIntelligencePage() {
                 </Badge>
               )}
             </div>
-            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
               HS Verification &amp; Classification
             </h1>
-            <p className="max-w-3xl text-sm text-slate-400">
+            <p className="max-w-3xl text-sm text-slate-600">
               {classifyResult.hs_mode === "declared_verification"
                 ? "An HS code has already been identified in your uploaded documents. PRAMAAN verifies the declared code against the ITC-HS catalogue instead of generating a replacement."
                 : "Classify pending products against the ITC-HS master, resolve distinguishing attributes, and confirm your HS code to unlock downstream rules and incentives."}
@@ -320,8 +320,8 @@ export default function HSIntelligencePage() {
         </div>
 
         {activeShipment?.hs_revalidation_required && (
-          <Card className="border-amber-500/40 bg-[#091020]">
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-amber-200">
+          <Card className="border-amber-500/40 bg-slate-50">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-amber-900">
               <span>
                 Your confirmed HS code ({activeShipment.confirmed_hs8}) is not
                 yet declared in your active Commercial Invoice / Packing List.
@@ -352,11 +352,11 @@ export default function HSIntelligencePage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <p className="rounded-lg border border-border bg-[#020408] px-4 py-3 text-sm text-slate-100">
+          <p className="rounded-lg border border-border bg-white px-4 py-3 text-sm text-slate-800">
             {activeShipment?.product_description || "Select a saved shipment in Intake."}
           </p>
           {Object.keys(activeShipment?.classification_attributes ?? {}).length > 0 && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               Saved attributes: {Object.entries(activeShipment?.classification_attributes ?? {}).map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join(" · ")}
             </p>
           )}
@@ -366,7 +366,7 @@ export default function HSIntelligencePage() {
       {isClassifying && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-[#091020] px-4 py-3 text-xs text-[#93C5FD]"
+          className="flex items-center gap-2.5 rounded-lg border border-[#1864FF]/30 bg-slate-50 px-4 py-3 text-xs text-[#93C5FD]"
         >
           <ScanSearch className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           <span>Classifying the active shipment against the HS catalog...</span>
@@ -376,9 +376,9 @@ export default function HSIntelligencePage() {
       {classifyError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
           <span>{classifyError}</span>
         </div>
       )}
@@ -386,9 +386,9 @@ export default function HSIntelligencePage() {
       {confirmError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[#091020] px-4 py-3 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-slate-50 px-4 py-3 text-xs text-red-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.5} />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.5} />
           <span>{confirmError}</span>
         </div>
       )}
@@ -396,21 +396,21 @@ export default function HSIntelligencePage() {
       {classifyResult.reassessment_warning && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-500/35 bg-[#091020] px-4 py-3 text-xs text-amber-200"
+          className="rounded-lg border border-amber-500/35 bg-slate-50 px-4 py-3 text-xs text-amber-900"
         >
           {classifyResult.reassessment_warning}
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="space-y-6 xl:col-span-7">
+      <div className="grid w-full min-w-0 gap-6 xl:grid-cols-12">
+        <div className="min-w-0 space-y-6 xl:col-span-8">
           {classifyResult.hs_mode === "declared_verification" &&
             classifyResult.declared_hs_info && (
-              <Card className="border-teal-500/35 bg-[#050912]">
+              <Card className="border-teal-500/35 bg-white">
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <FileCheck2 className="h-4 w-4 text-teal-400" />
+                      <FileCheck2 className="h-4 w-4 text-teal-700" />
                       <CardTitle>
                         {classifyResult.declared_hs_info.banner_label ??
                           "HS Code Already Present in Documents"}
@@ -438,26 +438,26 @@ export default function HSIntelligencePage() {
                 </CardHeader>
                 <CardContent className="space-y-4 text-xs">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-[#020408] p-3">
-                      <p className="font-mono text-slate-500">Declared HS Code</p>
-                      <p className="mt-1 font-mono text-lg font-semibold text-[#60A5FA]">
+                    <div className="rounded-lg border border-border bg-white p-3">
+                      <p className="font-mono text-slate-600">Declared HS Code</p>
+                      <p className="mt-1 font-mono text-lg font-semibold text-blue-800">
                         {classifyResult.declared_hs_info.hs_code}
                       </p>
-                      <p className="mt-1 text-slate-300">
+                      <p className="mt-1 text-slate-600">
                         {classifyResult.declared_hs_info.official_description ??
                           "Not found in local ITC-HS master catalogue"}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-border bg-[#020408] p-3 space-y-1">
-                      <p className="font-mono text-slate-500">Document Evidence</p>
-                      <p className="font-mono text-slate-200">
+                    <div className="rounded-lg border border-border bg-white p-3 space-y-1">
+                      <p className="font-mono text-slate-600">Document Evidence</p>
+                      <p className="font-mono text-slate-700">
                         Invoice:{" "}
                         {classifyResult.declared_hs_info.invoice_hs_code ?? "Not stated"}
                         {classifyResult.declared_hs_info.invoice_page
                           ? ` (p.${classifyResult.declared_hs_info.invoice_page})`
                           : ""}
                       </p>
-                      <p className="font-mono text-slate-200">
+                      <p className="font-mono text-slate-700">
                         Packing List:{" "}
                         {classifyResult.declared_hs_info.packing_list_hs_code ??
                           "Not stated"}
@@ -468,7 +468,7 @@ export default function HSIntelligencePage() {
                       {classifyResult.declared_hs_info.source_document_names &&
                         classifyResult.declared_hs_info.source_document_names.length >
                           0 && (
-                          <p className="text-slate-400">
+                          <p className="text-slate-600">
                             Files:{" "}
                             {classifyResult.declared_hs_info.source_document_names.join(
                               ", "
@@ -507,7 +507,7 @@ export default function HSIntelligencePage() {
 
                   {classifyResult.declared_hs_info.compatibility_reasons &&
                     classifyResult.declared_hs_info.compatibility_reasons.length > 0 && (
-                      <ul className="list-disc space-y-1 pl-5 text-slate-300">
+                      <ul className="list-disc space-y-1 pl-5 text-slate-600">
                         {classifyResult.declared_hs_info.compatibility_reasons.map(
                           (reason, i) => (
                             <li key={i}>{reason}</li>
@@ -517,7 +517,7 @@ export default function HSIntelligencePage() {
                     )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                    <span className="text-slate-400">
+                    <span className="text-slate-600">
                       Confirm on the right if verified, or request reassessment if
                       you suspect the declared HS is incorrect.
                     </span>
@@ -550,10 +550,10 @@ export default function HSIntelligencePage() {
                   {classifyResult.line_item_classifications.map((item, idx) => (
                     <div
                       key={`${item.item_no ?? idx}-${item.description}`}
-                      className="rounded-lg border border-border bg-[#020408] p-3 space-y-1.5"
+                      className="rounded-lg border border-border bg-white p-3 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-slate-100">
+                        <span className="font-medium text-slate-800">
                           Item {item.item_no ?? idx + 1}: {item.description}
                         </span>
                         <Badge
@@ -569,7 +569,7 @@ export default function HSIntelligencePage() {
                             : "AI Classified"}
                         </Badge>
                       </div>
-                      <p className="text-slate-400">
+                      <p className="text-slate-600">
                         Status: {item.status} · Top match:{" "}
                         {item.candidates[0]
                           ? `${item.candidates[0].hs_code} — ${item.candidates[0].description}`
@@ -602,7 +602,7 @@ export default function HSIntelligencePage() {
           )}
         </div>
 
-        <div className="space-y-6 xl:col-span-5">
+        <div className="min-w-0 space-y-6 xl:col-span-4">
           <DisambiguationQuestions
             disambiguationPrompt={classifyResult.disambiguation_prompt}
             questions={classifyResult.attribute_questions}
@@ -637,3 +637,6 @@ export default function HSIntelligencePage() {
     </WorkflowGateGuard>
   );
 }
+
+
+

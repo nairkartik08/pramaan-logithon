@@ -56,7 +56,7 @@ export function HSCandidateList({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+              <Layers className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
               <CardTitle>Suggested ITC-HS-8 Codes</CardTitle>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +76,7 @@ export function HSCandidateList({
 
         <CardContent className="space-y-3">
           {candidates.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border bg-[#020408] p-6 text-center text-sm text-slate-400">
+            <div className="rounded-lg border border-dashed border-border bg-white p-6 text-center text-sm text-slate-600">
               No grounded Indian ITC-HS entry passed attribute and tariff verification. Provide fuller product details or escalate for expert review.
             </div>
           ) : (
@@ -92,20 +92,20 @@ export function HSCandidateList({
                   className={cn(
                     "w-full cursor-pointer rounded-lg border p-4 text-left transition-[color,background-color,border-color] duration-150",
                     isSelected
-                      ? "border-[#1864FF] bg-[#091020] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                      : "border-border bg-[#020408] hover:border-slate-600"
+                      ? "border-[#1864FF] bg-slate-50 shadow-sm"
+                      : "border-border bg-white hover:border-slate-600"
                   )}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-slate-500 tabular-nums">
+                        <span className="text-sm text-slate-600 tabular-nums">
                           #{index + 1}
                         </span>
-                        <span className="font-mono text-base font-semibold text-[#F8FAFC] tabular-nums">
+                        <span className="font-mono text-base font-semibold text-[#111827] tabular-nums">
                           {cand.hs_code}
                         </span>
-                        <span className="font-mono text-xs text-slate-400 tabular-nums">
+                        <span className="text-sm text-slate-600 tabular-nums">
                           (HS-6: {cand.hs_code.slice(0, 6)})
                         </span>
                         {isConfirmed && (
@@ -115,11 +115,11 @@ export function HSCandidateList({
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm font-medium text-slate-200">
+                      <p className="text-sm font-medium text-slate-700">
                         {cand.description}
                       </p>
                       {cand.hierarchical_description && (
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm text-slate-600">
                           {cand.hierarchical_description}
                         </p>
                       )}
@@ -133,7 +133,7 @@ export function HSCandidateList({
                   <div className="mt-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-400">
+                        <span className="inline-flex items-center gap-1 text-sm text-slate-600">
                           <Sparkles
                             className="h-3 w-3 text-[#FF6B1A]"
                             strokeWidth={1.5}
@@ -150,25 +150,25 @@ export function HSCandidateList({
                           ).map((kw) => (
                             <span
                               key={kw}
-                              className="rounded border border-border bg-[#050912] px-2 py-0.5 font-mono text-xs text-[#60A5FA]"
+                              className="rounded border border-border bg-white px-2 py-0.5 text-sm text-blue-800"
                             >
                               {kw}
                             </span>
                           ))
                         ) : (
-                          <span className="font-mono text-xs text-slate-500">
+                          <span className="text-sm text-slate-600">
                             No exact attribute match
                           </span>
                         )}
                       </div>
 
-                      <span className="font-mono text-xs text-slate-400 tabular-nums">
+                      <span className="text-sm text-slate-600 tabular-nums">
                         Match relevance signal: {cand.score.toFixed(2)} (not probability)
                       </span>
                     </div>
 
                     {cand.source_reference && (
-                      <p className="font-mono text-[11px] text-slate-500">
+                      <p className="text-sm text-slate-600">
                         Source: {cand.source_reference}
                       </p>
                     )}
@@ -195,10 +195,10 @@ export function HSCandidateList({
               )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-3 text-xs text-slate-300">
+          <CardContent className="space-y-3 text-sm text-slate-600">
             <p className="leading-relaxed">{whyThisHsCode}</p>
             {(chapterLabel || headingLabel || subheadingLabel) && (
-              <div className="space-y-1 rounded-lg border border-border bg-[#020408] p-3 font-mono text-[11px] text-slate-400">
+              <div className="space-y-1 rounded-lg border border-border bg-white p-3 text-sm text-slate-600">
                 {chapterLabel && <div>Chapter: {chapterLabel}</div>}
                 {headingLabel && <div>Heading: {headingLabel}</div>}
                 {subheadingLabel && <div>Subheading: {subheadingLabel}</div>}
@@ -207,14 +207,14 @@ export function HSCandidateList({
             {relevantRules.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {relevantRules.map((rule) => (
-                  <Badge key={rule} variant="outline" className="font-mono text-[11px]">
+                  <Badge key={rule} variant="outline" className="text-sm">
                     {rule}
                   </Badge>
                 ))}
               </div>
             )}
             {officialSources.length > 0 && (
-              <p className="font-mono text-[11px] text-slate-500">
+              <p className="text-sm text-slate-600">
                 Authoritative source(s): {officialSources.join(" · ")}
               </p>
             )}
@@ -234,19 +234,19 @@ export function HSCandidateList({
             {whyNotAlternatives.map((alt) => (
               <div
                 key={alt.hs_code}
-                className="rounded-lg border border-border bg-[#020408] p-3 text-xs"
+                className="rounded-lg border border-border bg-white p-3 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-slate-200">
+                  <span className="font-mono font-semibold text-slate-700">
                     {alt.hs_code} — {alt.description}
                   </span>
                   {alt.violated_rule && (
-                    <Badge variant="red" className="font-mono text-[10px]">
+                    <Badge variant="red" className="text-xs">
                       {alt.violated_rule}
                     </Badge>
                   )}
                 </div>
-                <p className="mt-1 text-slate-400">{alt.reason}</p>
+                <p className="mt-1 text-slate-600">{alt.reason}</p>
               </div>
             ))}
           </CardContent>
@@ -255,3 +255,6 @@ export function HSCandidateList({
     </div>
   );
 }
+
+
+

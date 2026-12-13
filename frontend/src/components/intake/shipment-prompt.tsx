@@ -51,7 +51,7 @@ export function ShipmentPrompt({
               size="sm"
               disabled={isParsing}
               onClick={onClear}
-              className="h-7 px-2 text-xs text-slate-400 hover:text-slate-100"
+              className="h-7 px-2 text-xs text-slate-600 hover:text-slate-800"
             >
               Clear Text
             </Button>
@@ -69,14 +69,14 @@ export function ShipmentPrompt({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="intake-prompt"
-              className="flex items-center gap-2 font-mono text-xs text-slate-400"
+              className="flex items-center gap-2 font-mono text-xs text-slate-600"
             >
               <span>Shipment Description</span>
               <Badge variant="outline" className="font-mono text-[10px]">
                 Optional
               </Badge>
             </label>
-            <span className="font-mono text-[11px] tabular-nums text-slate-500">
+            <span className="font-mono text-[11px] tabular-nums text-slate-8000">
               {prompt.length} / 1000
             </span>
           </div>
@@ -87,7 +87,7 @@ export function ShipmentPrompt({
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             placeholder='e.g. "5,000 cotton knit T-shirts from Tirupur to Germany, FOB ₹50,00,000, LC, shipment date 2026-12-18"'
-            className="w-full rounded-lg border border-border bg-[#020408] px-4 py-3 text-sm leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
+            className="w-full rounded-lg border border-border bg-white px-4 py-3 text-sm leading-relaxed text-slate-800 placeholder:text-slate-8000 focus:border-[#60A5FA] focus:outline-none"
           />
         </div>
 
@@ -95,7 +95,7 @@ export function ShipmentPrompt({
           <div className="space-y-1.5">
             <label
               htmlFor="intake-date"
-              className="block font-mono text-xs text-slate-400"
+              className="block font-mono text-xs text-slate-600"
             >
               Target Shipment Date
             </label>
@@ -104,9 +104,9 @@ export function ShipmentPrompt({
               type="date"
               value={shipmentDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="h-10 rounded-lg border border-border bg-[#020408] px-3.5 font-mono text-xs text-slate-100 tabular-nums focus:border-[#60A5FA] focus:outline-none"
+              className="h-10 rounded-lg border border-border bg-white px-3.5 font-mono text-xs text-slate-800 tabular-nums focus:border-[#60A5FA] focus:outline-none"
             />
-            <p className="max-w-52 text-xs text-slate-500">
+            <p className="max-w-52 text-xs text-slate-8000">
               Optional for Draft creation. Required before final approval.
             </p>
           </div>
@@ -134,3 +134,5 @@ export function ShipmentPrompt({
     </Card>
   );
 }
+
+

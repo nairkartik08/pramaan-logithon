@@ -60,10 +60,10 @@ export function WorkflowGateGuard({
   if (!activeShipment) {
     if (allowNoShipment) return <>{children}</>;
     return (
-      <Card className="border-amber-500/35 bg-[#050912]">
+      <Card className="border-amber-500/35 bg-white">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-amber-400" strokeWidth={1.5} />
+            <Lock className="h-4 w-4 text-amber-800" strokeWidth={1.5} />
             <Badge variant="amber" className="font-mono">
               Locked
             </Badge>
@@ -122,11 +122,11 @@ export function WorkflowGateGuard({
         ];
 
   return (
-    <Card className="border-amber-500/40 bg-[#050912]">
+    <Card className="border-amber-500/40 bg-white">
       <CardHeader className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-amber-400" strokeWidth={1.5} />
+            <Lock className="h-4 w-4 text-amber-800" strokeWidth={1.5} />
             <Badge variant="amber" className="font-mono">
               Stage Locked
             </Badge>
@@ -136,11 +136,11 @@ export function WorkflowGateGuard({
               </Badge>
             )}
           </div>
-          <span className="font-mono text-xs text-slate-400">
+          <span className="font-mono text-xs text-slate-600">
             {activeShipment.shipment_id} (rev {activeShipment.shipment_revision ?? 1})
           </span>
         </div>
-        <CardTitle className="text-lg text-[#F8FAFC]">
+        <CardTitle className="text-lg text-[#111827]">
           Prerequisites Not Satisfied for {stageInfo?.label ?? stage.replace("_", " ")}
         </CardTitle>
         <CardDescription>
@@ -148,12 +148,12 @@ export function WorkflowGateGuard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-lg border border-amber-500/30 bg-[#091020] p-4 space-y-2">
-          <p className="flex items-center gap-1.5 font-mono text-xs font-medium text-amber-300">
+        <div className="rounded-lg border border-amber-500/30 bg-slate-50 p-4 space-y-2">
+          <p className="flex items-center gap-1.5 font-mono text-xs font-medium text-amber-900">
             <AlertTriangle className="h-3.5 w-3.5" />
             <span>Required Before Continuing</span>
           </p>
-          <ul className="list-disc space-y-1 pl-5 text-xs text-slate-200">
+          <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
             {reasons.map((reason, idx) => (
               <li key={idx}>{reason}</li>
             ))}
@@ -175,3 +175,6 @@ export function WorkflowGateGuard({
     </Card>
   );
 }
+
+
+

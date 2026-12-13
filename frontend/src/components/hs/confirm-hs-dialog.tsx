@@ -71,7 +71,7 @@ export function ConfirmHSDialog({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-teal-400" />
+            <ShieldCheck className="h-4 w-4 text-teal-700" />
             <CardTitle>Confirm HS Code</CardTitle>
           </div>
           {hsConfirmed && confirmedHs ? (
@@ -97,11 +97,11 @@ export function ConfirmHSDialog({
 
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-border bg-[#020408] p-3">
-            <p className="font-mono text-xs text-slate-500">
+          <div className="rounded-lg border border-border bg-white p-3">
+            <p className="font-mono text-xs text-slate-600">
               Selected ITC-HS-8 Code
             </p>
-            <p className="mt-1 font-mono text-lg font-semibold text-[#F8FAFC] tabular-nums">
+            <p className="mt-1 font-mono text-lg font-semibold text-[#111827] tabular-nums">
               {selectedHs || "None selected"}
             </p>
           </div>
@@ -109,7 +109,7 @@ export function ConfirmHSDialog({
           <div className="space-y-1.5">
             <label
               htmlFor="confirmed-by-input"
-              className="block font-mono text-xs text-slate-400"
+              className="block font-mono text-xs text-slate-600"
             >
               Confirmed By (Name or Role)
             </label>
@@ -119,22 +119,22 @@ export function ConfirmHSDialog({
               value={confirmedBy}
               onChange={(e) => setConfirmedBy(e.target.value)}
               placeholder="e.g. Exporter / Senior CHA"
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-xs text-slate-800 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
         </div>
 
         {escalateToExpert && (
-          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-[#091020] p-3.5 text-xs text-amber-200">
+          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-slate-50 p-3.5 text-xs text-amber-900">
             <p className="font-semibold">
               Escalation Gate Active — Standard Confirmation Disabled
             </p>
-            <p className="text-amber-200/80">
+            <p className="text-amber-900">
               Resolve and save the requested product attributes, or ask an authenticated
               Compliance Reviewer to authorize an audited override.{" "}
             </p>
             {isReviewer && (
-              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-white">
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-900">
                 <input
                   type="checkbox"
                   checked={manualOverride}
@@ -197,3 +197,6 @@ export function ConfirmHSDialog({
     </Card>
   );
 }
+
+
+

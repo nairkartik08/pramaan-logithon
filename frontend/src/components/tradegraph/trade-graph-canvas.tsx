@@ -54,7 +54,7 @@ function CircleNode({
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`relative flex h-12 w-12 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-md transition-transform duration-150 hover:scale-105 ${circleClass} ${selected ? "ring-4 ring-[#FF6B1A]/60 scale-105" : "ring-2 ring-white/90"
+        className={`relative flex h-12 w-12 items-center justify-center rounded-full text-[11px] font-bold text-slate-900 shadow-md transition-transform duration-150 hover:scale-105 ${circleClass} ${selected ? "ring-4 ring-[#FF6B1A]/60 scale-105" : "ring-2 ring-white/90"
           }`}
       >
         {hasTarget && (
@@ -254,12 +254,12 @@ export function TradeGraphCanvas({
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <GitBranch className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <CardTitle>Policy Relationship Map</CardTitle>
           </div>
           <CardDescription>
             Showing rules active on{" "}
-            <code className="font-mono text-xs text-[#60A5FA]">
+            <code className="font-mono text-xs text-blue-800">
               {graph.meta.shipment_date}
             </code>{" "}
             ({graph.meta.active_rules.length} active,{" "}
@@ -282,14 +282,14 @@ export function TradeGraphCanvas({
 
       <CardContent className="space-y-3">
         {noVerifiedRules && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[#091020] p-4 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-slate-50 p-4 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" strokeWidth={1.5} />
             <div>
               <p className="font-medium text-amber-100">
                 No verified regulatory information found for HS{" "}
                 {graph.meta.hs_code}
               </p>
-              <p className="mt-0.5 text-slate-400">
+              <p className="mt-0.5 text-slate-600">
                 No verified policy rates are loaded for this HS code. Please
                 consult a licensed CHA or compliance reviewer before filing.
               </p>
@@ -325,7 +325,7 @@ export function TradeGraphCanvas({
         </div>
 
         {/* Compact Node Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-purple-600" /> Exporter
           </span>
@@ -349,3 +349,6 @@ export function TradeGraphCanvas({
     </Card>
   );
 }
+
+
+

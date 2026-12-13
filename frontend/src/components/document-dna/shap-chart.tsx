@@ -47,7 +47,7 @@ export function SHAPChart({ holdRisk }: SHAPChartProps) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-amber-400" strokeWidth={1.5} />
+            <FlaskConical className="h-4 w-4 text-amber-800" strokeWidth={1.5} />
             <CardTitle>Advisory Customs Hold Risk</CardTitle>
           </div>
           <Badge variant="amber" className="font-mono">
@@ -61,22 +61,22 @@ export function SHAPChart({ holdRisk }: SHAPChartProps) {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-[#020408] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-white p-4">
           <div>
-            <p className="font-mono text-xs text-slate-400">
+            <p className="font-mono text-xs text-slate-600">
               Estimated Hold Risk
             </p>
-            <p className="mt-1 font-mono text-2xl font-semibold text-amber-300 tabular-nums">
+            <p className="mt-1 font-mono text-2xl font-semibold text-amber-900 tabular-nums">
               {probPct}%
             </p>
           </div>
-          <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+          <p className="max-w-xs text-xs leading-relaxed text-slate-600">
             Separate from your Document Readiness Score. Highlights which
             document mismatches most commonly trigger customs inspection.
           </p>
         </div>
 
-        <div className="h-60 w-full rounded-lg border border-border bg-[#020408] p-3">
+        <div className="h-60 w-full rounded-lg border border-border bg-white p-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
@@ -124,3 +124,5 @@ export function SHAPChart({ holdRisk }: SHAPChartProps) {
     </Card>
   );
 }
+
+

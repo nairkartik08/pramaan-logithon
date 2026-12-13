@@ -12,7 +12,7 @@ from app.config import settings
 from app.database import get_connection
 
 
-Role = Literal["Exporter", "Compliance Reviewer"]
+Role = Literal["Exporter", "Compliance Reviewer", "Policy Admin", "CHA"]
 
 
 class LoginRequest(BaseModel):
@@ -34,6 +34,7 @@ class RegistrationRequest(BaseModel):
     username: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=8)
     confirm_password: str = Field(min_length=8)
+    role: Role = "Exporter"
 
     @field_validator("full_name", "company_name", "username", mode="before")
     @classmethod
@@ -165,7 +166,7 @@ def get_current_user(
     if (
         not isinstance(user_id, str)
         or not isinstance(username, str)
-        or role not in ("Exporter", "Compliance Reviewer")
+        or role not in ("Exporter", "Compliance Reviewer", "Policy Admin", "CHA")
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

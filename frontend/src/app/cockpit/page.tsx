@@ -39,8 +39,8 @@ export default function CockpitPage() {
 
   if (authLoading || !authUser) {
     return (
-      <Card className="mx-auto mt-12 max-w-md border-border bg-[#050912]">
-        <CardContent className="p-6 text-center text-sm text-slate-400">
+      <Card className="mx-auto mt-12 max-w-md border-border bg-white">
+        <CardContent className="p-6 text-center text-sm text-slate-600">
           {authLoading ? "Verifying your session..." : "Redirecting to sign in..."}
         </CardContent>
       </Card>
@@ -61,11 +61,11 @@ export default function CockpitPage() {
   return (
     <div className="space-y-8">
       {/* Exporter Shipments Dashboard */}
-      <Card className="border-slate-700/70 bg-[#050912]">
+      <Card className="border-slate-700/70 bg-white">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
           <div>
             <div className="flex items-center gap-2">
-              <FolderOpen className="h-4 w-4 text-[#60A5FA]" />
+              <FolderOpen className="h-4 w-4 text-blue-800" />
               <CardTitle>Your Shipments</CardTitle>
             </div>
             <CardDescription>
@@ -85,11 +85,11 @@ export default function CockpitPage() {
         </CardHeader>
         <CardContent>
           {recentShipments.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-700 bg-[#020408] p-8 text-center">
-              <p className="text-sm font-medium text-slate-200">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-700 bg-white p-8 text-center">
+              <p className="text-sm font-medium text-slate-700">
                 No shipments found for your account yet.
               </p>
-              <p className="max-w-md text-xs text-slate-400">
+              <p className="max-w-md text-xs text-slate-600">
                 Start a fresh Draft in Shipment Intake to extract details,
                 upload mandatory documents, and run compliance checks.
               </p>
@@ -115,21 +115,21 @@ export default function CockpitPage() {
                 return (
                   <div
                     key={s.shipment_id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-[#020408] p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-white p-4"
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#60A5FA]">
+                        <span className="font-mono text-xs font-semibold text-blue-800">
                           {s.shipment_id}
                         </span>
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {s.workflow_state ?? s.status}
                         </Badge>
                       </div>
-                      <p className="line-clamp-2 text-sm font-medium text-white">
+                      <p className="line-clamp-2 text-sm font-medium text-slate-900">
                         {s.product_description || "Untitled Draft Shipment"}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-400">
+                      <p className="font-mono text-[11px] text-slate-600">
                         Dest: {s.destination_country || "Not set"} · Date:{" "}
                         {s.shipment_date || "Missing"}
                       </p>
@@ -165,3 +165,5 @@ export default function CockpitPage() {
     </div>
   );
 }
+
+

@@ -130,7 +130,7 @@ export function MissingFieldsForm({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <MessageSquareCode className="h-4 w-4 text-amber-400" />
+            <MessageSquareCode className="h-4 w-4 text-amber-800" />
             <CardTitle>Missing Compliance Details</CardTitle>
           </div>
           {missingCount > 0 ? (
@@ -153,7 +153,7 @@ export function MissingFieldsForm({
 
       <CardContent>
         {requiredFields.length === 0 ? (
-          <p role="alert" className="text-sm text-red-300">
+          <p role="alert" className="text-sm text-red-800">
             Required-field definitions could not be loaded from the backend.
             Refresh the shipment before editing compliance details.
           </p>
@@ -162,15 +162,15 @@ export function MissingFieldsForm({
             {visibleFields.map((slot) => (
               <div
                 key={slot.field}
-                className="space-y-2 rounded-lg border border-border bg-[#020408] p-4"
+                className="space-y-2 rounded-lg border border-border bg-white p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={`slot-${slot.field}`}
                     className={`font-mono text-xs font-medium ${
                       missingSet.has(slot.field)
-                        ? "text-amber-300"
-                        : "text-slate-300"
+                        ? "text-amber-900"
+                        : "text-slate-600"
                     }`}
                   >
                     {slot.label}
@@ -180,11 +180,11 @@ export function MissingFieldsForm({
                       Missing
                     </Badge>
                   )}
-                  <code className="font-mono text-xs text-slate-500">
+                  <code className="font-mono text-xs text-slate-600">
                     {slot.field}
                   </code>
                 </div>
-                <p className="text-xs text-slate-200">{slot.question}</p>
+                <p className="text-xs text-slate-700">{slot.question}</p>
 
                 {slot.kind === "select" ? (
                   <select
@@ -196,7 +196,7 @@ export function MissingFieldsForm({
                         [slot.field]: e.target.value,
                       }))
                     }
-                    className="h-9 w-full rounded-lg border border-border bg-[#050912] px-3 text-sm text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
                   >
                     <option value="">Select {slot.label}...</option>
                     {slot.options.map((opt) => (
@@ -229,33 +229,33 @@ export function MissingFieldsForm({
                       }))
                     }
                     placeholder={slot.placeholder ?? undefined}
-                    className={`h-9 w-full rounded-lg border border-border bg-[#050912] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none ${
+                    className={`h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 placeholder:text-slate-600 focus:border-[#60A5FA] focus:outline-none ${
                       slot.field === "iec_code"
                         ? "font-mono uppercase placeholder:normal-case"
                         : ""
                     }`}
                   />
                 )}
-                <p className="text-xs text-slate-400">{slot.helper}</p>
+                <p className="text-xs text-slate-600">{slot.helper}</p>
               </div>
             ))}
 
             {iecError && (
-              <p className="text-xs font-medium text-red-400">{iecError}</p>
+              <p className="text-xs font-medium text-red-700">{iecError}</p>
             )}
             {saveError && (
-              <p role="alert" className="text-xs font-medium text-red-300">
+              <p role="alert" className="text-xs font-medium text-red-800">
                 {saveError}
               </p>
             )}
             {saveSuccess && (
-              <p role="status" className="text-xs text-teal-300">
+              <p role="status" className="text-xs text-teal-800">
                 Saved to this shipment. Missing-field status refreshed.
               </p>
             )}
 
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600">
                 Changes are persisted before the missing-field list updates.
               </p>
               <Button
@@ -273,3 +273,5 @@ export function MissingFieldsForm({
     </Card>
   );
 }
+
+

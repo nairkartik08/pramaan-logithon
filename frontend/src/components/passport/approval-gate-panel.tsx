@@ -75,8 +75,8 @@ export function ApprovalGatePanel({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-teal-400" strokeWidth={1.5} />
-            <CardTitle>Reviewer Sign-Off</CardTitle>
+            <UserCheck className="h-4 w-4 text-teal-700" strokeWidth={1.5} />
+            <CardTitle>{isApproved ? "Approval & Export Status" : "Approval Readiness"}</CardTitle>
           </div>
           <Badge
             variant={isApproved ? "emerald" : isEscalated ? "red" : "amber"}
@@ -86,17 +86,55 @@ export function ApprovalGatePanel({
           </Badge>
         </div>
         <CardDescription>
-          Filing JSON and printable report downloads remain locked until an
-          authorised CHA or Compliance Reviewer approves this shipment.
+          {isApproved
+            ? "All workflow checks and the BenefitIQ calculation passed. Export files are ready for the shipment owner."
+            : "Export files unlock automatically when the workflow gates and BenefitIQ calculation pass."}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+        {(!isHsConfirmed || approvalRequirements.length > 0) && !isApproved && (
+          <div className="space-y-3 rounded-lg border border-red-300 border-l-4 border-l-red-600 bg-red-50 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded bg-red-700 px-3 py-1 font-display text-xs font-bold tracking-wider text-white uppercase">
+                  ACTION REQUIRED
+                </span>
+                <span className="text-sm font-semibold text-red-900">
+                  Approval &amp; Export Blocked
+                </span>
+              </div>
+              <span className="shrink-0 rounded border border-red-300 bg-white px-2 py-1 text-sm font-semibold text-red-800 tabular-nums">
+                {(!isHsConfirmed ? 1 : 0) + approvalRequirements.length} blocker(s)
+              </span>
+            </div>
+            <p className="text-sm text-red-900">
+              Resolve the following missing or unresolved compliance details to unlock Filing JSON and Passport PDF exports:
+            </p>
+            <div className="grid min-w-0 gap-1.5">
+              {!isHsConfirmed && (
+                <div className="flex min-w-0 items-start gap-2 rounded border border-red-200 bg-white px-3 py-2 text-sm text-red-900">
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-400 shrink-0" />
+                  <span className="min-w-0 whitespace-normal break-words">ITC-HS8 classification is not confirmed yet.</span>
+                </div>
+              )}
+              {approvalRequirements.map((req, idx) => (
+                <div
+                  key={idx}
+                  className="flex min-w-0 items-start gap-2 rounded border border-red-200 bg-white px-3 py-2 text-sm text-red-900"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-400 shrink-0" />
+                  <span className="min-w-0 whitespace-normal break-words">{req}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {!isApproved && <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
               htmlFor="passport-actor"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               Reviewer display name
             </label>
@@ -106,9 +144,9 @@ export function ApprovalGatePanel({
               value={actor}
               onChange={(e) => setActor(e.target.value)}
               aria-describedby="passport-reviewer-identity"
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 font-mono text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-slate-800 focus:border-[#60A5FA] focus:outline-none"
             />
-            <p id="passport-reviewer-identity" className="text-xs text-slate-500">
+            <p id="passport-reviewer-identity" className="text-sm text-slate-600">
               The audit identity is your authenticated account.
             </p>
           </div>
@@ -116,7 +154,7 @@ export function ApprovalGatePanel({
           <div className="space-y-1.5">
             <label
               htmlFor="passport-notes"
-              className="block font-mono text-xs text-slate-400"
+              className="block text-sm text-slate-600"
             >
               Audit Sign-Off Notes
             </label>
@@ -126,24 +164,24 @@ export function ApprovalGatePanel({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional sign-off or escalation reason"
-              className="h-9 w-full rounded-lg border border-border bg-[#020408] px-3 text-xs text-slate-100 focus:border-[#60A5FA] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-xs text-slate-800 focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
-        </div>
+        </div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <div className="text-xs text-slate-400">
+          <div className="text-sm text-slate-600">
             {passport.approved_by && passport.approved_at ? (
-              <span className="font-mono text-teal-300">
+              <span className="font-mono text-teal-800">
                 Last decision by {passport.approved_by} at{" "}
                 {new Date(passport.approved_at).toLocaleTimeString()}
               </span>
             ) : (
-              <span>Awaiting human sign-off for {passport.assessment_id}.</span>
+              <span>{isApproved ? "Auto-approved by PRAMAAN workflow." : `Awaiting workflow completion for ${passport.assessment_id}.`}</span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          {!isApproved && <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
               variant="outline"
@@ -151,7 +189,7 @@ export function ApprovalGatePanel({
               disabled={!canReview || isSubmitting || isApproved}
               onClick={() => void submitDecision("ESCALATE")}
             >
-              <AlertOctagon className="h-4 w-4 text-amber-400" />
+              <AlertOctagon className="h-4 w-4 text-amber-800" />
               <span>{isSubmitting ? "Saving..." : "Escalate to Compliance Lead"}</span>
             </Button>
 
@@ -172,15 +210,15 @@ export function ApprovalGatePanel({
               <ShieldCheck className="h-4 w-4" />
               <span>Approve &amp; Unlock Exports</span>
             </Button>
-          </div>
+          </div>}
         </div>
-        {!canReview && (
-          <p role="status" className="text-xs text-amber-300">
-            Only an authenticated Compliance Reviewer can record a decision.
+        {!isApproved && !canReview && (
+          <p role="status" className="text-sm text-amber-900">
+            Only an authenticated Compliance Reviewer or CHA can record a decision. (Use Login / Re-auth to switch roles.)
           </p>
         )}
         {approvalRequirements.length > 0 && (
-          <div role="status" className="text-xs text-amber-300">
+          <div role="status" className="text-sm text-amber-900">
             <p>Final approval requirements:</p>
             <ul className="mt-1 list-disc pl-5">
               {approvalRequirements.map((requirement) => (
@@ -190,22 +228,22 @@ export function ApprovalGatePanel({
           </div>
         )}
         {decisionError && (
-          <p role="alert" className="text-xs text-red-300">
+          <p role="alert" className="text-xs text-red-800">
             {decisionError}
           </p>
         )}
 
         {/* Immutable Audit Log */}
         <div className="space-y-2.5 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-mono text-xs text-slate-400">
-            <ClipboardList className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.5} />
+          <div className="flex items-center gap-2 text-sm text-slate-600">
+            <ClipboardList className="h-3.5 w-3.5 text-slate-600" strokeWidth={1.5} />
             <span>Activity Log ({auditLog.length})</span>
           </div>
           <div className="space-y-2">
             {auditLog.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-[#020408] px-3 py-2.5 text-xs"
+                className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-white px-3 py-2.5 text-xs"
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -213,24 +251,24 @@ export function ApprovalGatePanel({
                       strokeWidth={1.5}
                       className={`h-3.5 w-3.5 ${
                         entry.action === "PASSPORT_APPROVED"
-                          ? "text-teal-400"
+                          ? "text-teal-700"
                           : entry.action === "PASSPORT_ESCALATED"
-                          ? "text-amber-400"
-                          : "text-[#60A5FA]"
+                          ? "text-amber-800"
+                          : "text-blue-800"
                       }`}
                     />
-                    <span className="font-mono font-medium text-[#F8FAFC]">
+                    <span className="font-mono font-medium text-[#111827]">
                       {entry.action}
                     </span>
-                    <span className="text-slate-400">by {entry.actor}</span>
+                    <span className="text-slate-600">by {entry.actor}</span>
                   </div>
                   {entry.notes && (
-                    <p className="pl-5 text-xs text-slate-400">
+                    <p className="pl-5 text-sm text-slate-600">
                       {entry.notes}
                     </p>
                   )}
                 </div>
-                <span className="font-mono text-xs text-slate-500 tabular-nums">
+                <span className="text-sm text-slate-600 tabular-nums">
                   {new Date(entry.created_at).toLocaleTimeString()}
                 </span>
               </div>
@@ -241,3 +279,6 @@ export function ApprovalGatePanel({
     </Card>
   );
 }
+
+
+

@@ -455,10 +455,10 @@ export default function DocumentDnaPage() {
                 </Badge>
               )}
             </div>
-            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[#111827]">
               Document Check &amp; Cross-Validation
             </h1>
-            <p className="max-w-3xl text-sm text-slate-400">
+            <p className="max-w-3xl text-sm text-slate-600">
               Compare your Commercial Invoice, Packing List, and Shipment Twin
               independently. Resolve blocking discrepancies before unlocking HS
               Verification &amp; Classification.
@@ -493,20 +493,20 @@ export default function DocumentDnaPage() {
           <Card
             className={
               stage3Unlocked
-                ? "border-teal-500/40 bg-[#051217]"
-                : "border-red-500/40 bg-[#140A0E]"
+                ? "border-teal-500/40 bg-emerald-50"
+                : "border-red-500/40 bg-red-50"
             }
           >
             <CardContent className="space-y-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   {stage3Unlocked ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
                   ) : (
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
                   )}
                   <div className="space-y-1 text-xs">
-                    <p className="font-semibold text-white">
+                    <p className="font-semibold text-slate-900">
                       {stage3Unlocked
                         ? checkResult.hs_classification_pending
                           ? "Document Checks Passed · HS Pending Step 03 Classification"
@@ -515,7 +515,7 @@ export default function DocumentDnaPage() {
                         ? "Draft Edits Only · Replace Affected Document or Revert to Verify"
                         : "Document Validation Failed · Step 03 HS Code Gate Locked"}
                     </p>
-                    <p className="text-slate-300">
+                    <p className="text-slate-600">
                       {stage3Unlocked
                         ? checkResult.hs_classification_pending
                           ? "Both documents agree cleanly and omit an HS code. You may continue to Step 03 to classify and confirm an HS code."
@@ -566,13 +566,13 @@ export default function DocumentDnaPage() {
               </div>
 
               {replaceError && (
-                <p role="alert" className="text-xs text-red-300">
+                <p role="alert" className="text-xs text-red-800">
                   {replaceError}
                 </p>
               )}
 
               {!stage3Unlocked && stage2BlockingRules.length > 0 && (
-                <ul className="space-y-1 rounded-lg border border-red-500/25 bg-[#020408] p-3 text-xs text-slate-200">
+                <ul className="space-y-1 rounded-lg border border-red-500/25 bg-white p-3 text-xs text-slate-700">
                   {stage2BlockingRules.slice(0, 6).map((rule) => (
                     <li key={rule.rule_id} className="flex flex-wrap items-center gap-2">
                       <Badge variant="red" className="font-mono text-[10px]">
@@ -580,7 +580,7 @@ export default function DocumentDnaPage() {
                       </Badge>
                       <span>{rule.message}</span>
                       {rule.suggested_action && rule.suggested_action !== "None" && (
-                        <span className="text-teal-300">
+                        <span className="text-teal-800">
                           Action: {rule.suggested_action}
                         </span>
                       )}
@@ -595,7 +595,7 @@ export default function DocumentDnaPage() {
       {/* SRS Demo Preset Bar */}
       <Card>
         <CardContent className="flex flex-wrap items-center gap-2 p-4">
-          <span className="font-mono text-xs text-slate-400">
+          <span className="font-mono text-xs text-slate-600">
             Document Scenarios:
           </span>
           {DOC_DNA_PRESETS.map((preset) => (
@@ -616,7 +616,7 @@ export default function DocumentDnaPage() {
             </Button>
           ))}
           {isChecking && (
-            <span className="ml-auto font-mono text-[11px] text-slate-400">
+            <span className="ml-auto font-mono text-[11px] text-slate-600">
               Checking documents...
             </span>
           )}
@@ -626,7 +626,7 @@ export default function DocumentDnaPage() {
       {syncError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-[#091020] px-4 py-2.5 text-xs text-amber-200"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-slate-50 px-4 py-2.5 text-xs text-amber-900"
         >
           <span>{syncError}</span>
           {!isPresetMode && activeShipment && (
@@ -656,8 +656,8 @@ export default function DocumentDnaPage() {
             originalPackingList={packingList}
           />
 
-          <div className="grid gap-6 xl:grid-cols-12">
-            <div className="xl:col-span-7">
+          <div className="grid w-full min-w-0 gap-6 xl:grid-cols-12">
+            <div className="min-w-0 xl:col-span-8">
               <DocumentComparisonTable
                 invoice={activeInvoice}
                 packingList={activePackingList}
@@ -667,14 +667,14 @@ export default function DocumentDnaPage() {
                 onUpdatePackingList={handleUpdatePackingList}
               />
             </div>
-            <div className="xl:col-span-5">
+            <div className="min-w-0 xl:col-span-4">
               <SHAPChart holdRisk={holdRisk} />
             </div>
           </div>
         </>
       ) : (
         <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-400">
+          <CardContent className="py-10 text-center text-sm text-slate-600">
             {isChecking
               ? "Running deterministic Document DNA checks on the server..."
               : "Live document verification could not be completed. Click Retry Live Check above."}
@@ -685,3 +685,7 @@ export default function DocumentDnaPage() {
     </WorkflowGateGuard>
   );
 }
+
+
+
+

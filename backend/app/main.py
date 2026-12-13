@@ -6,8 +6,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    amendments,
     auth,
     benefit_iq,
+    cargo_gate,
     documents,
     hs,
     intake,
@@ -15,8 +17,10 @@ from app.api import (
     notifications,
     passport,
     policies,
+    repository,
     rodtep,
     rulepulse,
+    truth_ledger,
 )
 from app.database import init_db
 from app.services.uae_ingestion import ingest_uae_documents
@@ -66,3 +70,7 @@ app.include_router(rulepulse.router, prefix="/api/v1/rulepulse", tags=["rulepuls
 app.include_router(rodtep.router, prefix="/api/v1/rodtep", tags=["rodtep"])
 app.include_router(policies.router, prefix="/api/v1/policies", tags=["policies"])
 app.include_router(notifications.router, prefix="/api/exporter/notifications", tags=["notifications"])
+app.include_router(truth_ledger.router, prefix="/api/v1/truth-ledger", tags=["truth-ledger"])
+app.include_router(cargo_gate.router, prefix="/api/v1/cargo-gate", tags=["cargo-gate"])
+app.include_router(amendments.router, prefix="/api/v1/amendments", tags=["amendments"])
+app.include_router(repository.router, prefix="/api/repository", tags=["repository"])

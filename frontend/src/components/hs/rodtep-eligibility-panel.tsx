@@ -177,8 +177,8 @@ export function RoDTEPEligibilityPanel({
 
       <CardContent className="space-y-5">
         {loading && (
-          <div className="flex items-center gap-3 rounded-lg border border-border bg-[#020408] p-4 text-sm text-slate-300">
-            <Loader2 className="h-4 w-4 animate-spin text-[#60A5FA]" />
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-white p-4 text-sm text-slate-600">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-800" />
             <span>
               Validating HS code, exporter category, shipment date, and retrieving
               RoDTEP reference clauses...
@@ -187,13 +187,13 @@ export function RoDTEPEligibilityPanel({
         )}
 
         {error && !loading && (
-          <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-900">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
             <div>
               <p className="font-medium text-red-100">
                 Unable to complete RoDTEP eligibility check
               </p>
-              <p className="mt-1 text-xs text-red-200/80">{error}</p>
+              <p className="mt-1 text-sm text-red-900">{error}</p>
             </div>
           </div>
         )}
@@ -202,17 +202,17 @@ export function RoDTEPEligibilityPanel({
           <>
             {/* Reference Mode Banner */}
             {result.reference_mode && (
-              <div className="flex items-start gap-3 rounded-lg border border-[#1864FF]/30 bg-[#1864FF]/10 p-3.5 text-xs text-slate-200">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#60A5FA]" />
+              <div className="flex items-start gap-3 rounded-lg border border-[#1864FF]/30 bg-blue-50 p-3.5 text-sm text-slate-700">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-800" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-[#F8FAFC]">
+                  <p className="font-semibold text-[#111827]">
                     {result.reference_label ||
                       "Based on reference documents – not legally verified"}
                   </p>
-                  <p className="text-slate-300">
+                  <p className="text-slate-600">
                     Official Appendix 4R / 4RE schedules are pending ingestion, so
                     rates and value caps remain unconfirmed (`null`) and status
-                    stays <span className="font-mono text-amber-300">NEEDS_REVIEW</span>.
+                    stays <span className="font-mono text-amber-900">NEEDS_REVIEW</span>.
                   </p>
                 </div>
               </div>
@@ -220,8 +220,8 @@ export function RoDTEPEligibilityPanel({
 
             {/* Status Banner for non-eligible */}
             {result.eligibility_status !== "ELIGIBLE" && !result.reference_mode && (
-              <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-100">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-900">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
                 <div className="space-y-1">
                   <p className="font-semibold">
                     {result.eligibility_status === "NEEDS_REVIEW"
@@ -232,7 +232,7 @@ export function RoDTEPEligibilityPanel({
                       ? "Notification Period Expired for Shipment Date"
                       : "Not Eligible"}
                   </p>
-                  <p className="text-amber-200/90">
+                  <p className="text-amber-900/90">
                     {result.verification_note || result.explanation}
                   </p>
                 </div>
@@ -241,69 +241,69 @@ export function RoDTEPEligibilityPanel({
 
             {/* Core Deterministic Summary Grid */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">Product</p>
-                <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">Product</p>
+                <p className="mt-1 text-sm font-medium text-[#111827]">
                   {result.product_description}
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">
                   Confirmed HS Code
                 </p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
+                <p className="mt-1 font-mono text-sm font-semibold text-[#111827] tabular-nums">
                   {result.hs_code}
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">
                   Exporter Category &amp; Schedule
                 </p>
-                <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
+                <p className="mt-1 text-sm font-medium text-[#111827]">
                   {result.exporter_category} ·{" "}
-                  <span className="font-mono text-[#60A5FA]">
+                  <span className="font-mono text-blue-800">
                     {result.applicable_schedule}
                   </span>
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">
                   Verified Rate &amp; Cap
                 </p>
                 {result.rate_pct !== null ? (
-                  <p className="mt-1 font-mono text-sm font-semibold text-teal-400 tabular-nums">
+                  <p className="mt-1 font-mono text-sm font-semibold text-teal-700 tabular-nums">
                     {result.rate_pct}%
                     {result.cap_inr_per_unit !== null
                       ? ` (Cap ₹${result.cap_inr_per_unit}/${result.uqc || "unit"})`
                       : ` (${result.uqc || "No cap listed"})`}
                   </p>
                 ) : (
-                  <p className="mt-1 font-mono text-xs font-medium text-amber-400">
+                  <p className="mt-1 text-sm font-medium text-amber-800">
                     Unconfirmed (null until Appendix 4R/4RE verified)
                   </p>
                 )}
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">
                   Shipment Date
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="font-mono text-sm text-[#F8FAFC] tabular-nums">
+                  <p className="font-mono text-sm text-[#111827] tabular-nums">
                     {result.shipment_date}
                   </p>
                   <Badge
                     variant={result.is_future_shipment ? "blue" : "outline"}
-                    className="font-mono text-[10px]"
+                    className="text-xs"
                   >
                     {result.is_future_shipment ? "Future Shipment" : "Completed / Current"}
                   </Badge>
                 </div>
               </div>
-              <div className="rounded-lg border border-border bg-[#020408] p-3">
-                <p className="font-mono text-[11px] text-slate-500">
+              <div className="rounded-lg border border-border bg-white p-3">
+                <p className="text-sm text-slate-600">
                   Top Source &amp; Citation
                 </p>
-                <div className="mt-1 text-xs text-slate-300">
+                <div className="mt-1 text-sm text-slate-600">
                   <p className="truncate font-medium">
                     {result.source_document || "No source document"}
                     {result.page_number ? ` · p.${result.page_number}` : ""}
@@ -313,7 +313,7 @@ export function RoDTEPEligibilityPanel({
                       href={result.citation_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-0.5 inline-flex items-center gap-1 text-[#60A5FA] hover:underline"
+                      className="mt-0.5 inline-flex items-center gap-1 text-blue-800 hover:underline"
                     >
                       <span>Open source link</span>
                       <ExternalLink className="h-3 w-3" />
@@ -324,23 +324,23 @@ export function RoDTEPEligibilityPanel({
             </div>
 
             {/* Explanation */}
-            <div className="rounded-lg border border-border bg-[#020408] p-3.5">
+            <div className="rounded-lg border border-border bg-white p-3.5">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-medium text-slate-400">
+                <span className="text-sm font-medium text-slate-600">
                   Compliance Explanation
                 </span>
                 <div className="flex items-center gap-2">
                   {result.reference_mode && (
-                    <Badge variant="amber" className="font-mono text-[10px]">
+                    <Badge variant="amber" className="text-xs">
                       Based on reference documents – not legally verified
                     </Badge>
                   )}
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     source: {result.explanation_source}
                   </Badge>
                 </div>
               </div>
-              <p className="text-sm leading-relaxed text-slate-200">
+              <p className="text-sm leading-relaxed text-slate-700">
                 {result.explanation}
               </p>
             </div>
@@ -348,13 +348,13 @@ export function RoDTEPEligibilityPanel({
             {/* Conditions & Exclusions */}
             {result.conditions_and_exclusions.length > 0 && (
               <div className="space-y-1.5">
-                <p className="font-mono text-xs text-slate-400">
+                <p className="text-sm text-slate-600">
                   Conditions &amp; Exclusions
                 </p>
-                <ul className="space-y-1 text-xs text-slate-300">
+                <ul className="space-y-1 text-sm text-slate-600">
                   {result.conditions_and_exclusions.map((cond, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
                       <span>{cond}</span>
                     </li>
                   ))}
@@ -364,7 +364,7 @@ export function RoDTEPEligibilityPanel({
 
             {/* Retrieved Government Notification Clauses */}
             <div className="space-y-2.5">
-              <p className="font-mono text-xs text-slate-400">
+              <p className="text-sm text-slate-600">
                 Retrieved Policy Clauses ({result.clauses.length})
               </p>
               {result.clauses.length > 0 ? (
@@ -372,17 +372,17 @@ export function RoDTEPEligibilityPanel({
                   {result.clauses.map((clause, idx) => (
                     <div
                       key={`${clause.document_name}-${clause.page_number}-${idx}`}
-                      className="rounded-lg border border-border bg-[#020408] p-3 text-xs"
+                      className="rounded-lg border border-border bg-white p-3 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#F8FAFC]">
+                          <span className="font-semibold text-[#111827]">
                             {clause.document_name}
                           </span>
-                          <Badge variant="outline" className="font-mono text-[10px]">
+                          <Badge variant="outline" className="text-xs">
                             p.{clause.page_number} · {clause.clause_or_section}
                           </Badge>
-                          <Badge variant="blue" className="font-mono text-[10px]">
+                          <Badge variant="blue" className="text-xs">
                             {clause.notification_no}
                           </Badge>
                           <Badge
@@ -391,7 +391,7 @@ export function RoDTEPEligibilityPanel({
                                 ? "emerald"
                                 : "amber"
                             }
-                            className="font-mono text-[10px]"
+                            className="text-xs"
                           >
                             {clause.source_type}
                           </Badge>
@@ -401,52 +401,52 @@ export function RoDTEPEligibilityPanel({
                             href={clause.source_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[#60A5FA] hover:underline"
+                            className="inline-flex items-center gap-1 text-blue-800 hover:underline"
                           >
                             <span>Citation</span>
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
                       </div>
-                      <p className="mt-2 leading-relaxed text-slate-300">
+                      <p className="mt-2 leading-relaxed text-slate-600">
                         {clause.excerpt}
                       </p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="rounded-lg border border-dashed border-border bg-[#020408] p-3.5 text-xs text-slate-400">
+                <div className="rounded-lg border border-dashed border-border bg-white p-3.5 text-sm text-slate-600">
                   No matching policy clauses were retrieved for this query.
                 </div>
               )}
             </div>
 
             {/* PRAMAAN Intelligence — Export Policy Research Assistant */}
-            <div className="space-y-4 rounded-xl border border-border bg-[#071020] p-5">
+            <div className="space-y-4 rounded-xl border border-border bg-white p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1864FF]/20 text-[#60A5FA]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-800">
                     <BrainCircuit className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-[#F8FAFC]">
+                    <h3 className="text-base font-semibold text-[#111827]">
                       PRAMAAN Intelligence
                     </h3>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-sm text-slate-600">
                       AI-Powered Export Policy &amp; Compliance Assistant
                     </p>
                   </div>
                 </div>
-                <Badge variant="emerald" className="font-mono text-[11px]">
+                <Badge variant="emerald" className="text-sm">
                   RAG
                 </Badge>
               </div>
 
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#F8FAFC]">
+                <p className="text-sm font-semibold text-[#111827]">
                   Your Export Policy Research Assistant
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-sm text-slate-600">
                   Ask anything about Indian Foreign Trade Policy, RoDTEP, DGFT
                   notifications and export compliance.
                 </p>
@@ -454,7 +454,7 @@ export function RoDTEPEligibilityPanel({
 
               <div className="border-t border-border/80 pt-3">
                 <div className="mb-2.5">
-                  <span className="text-xs font-medium text-slate-300">
+                  <span className="text-xs font-medium text-slate-600">
                     Explore topics
                   </span>
                 </div>
@@ -486,15 +486,15 @@ export function RoDTEPEligibilityPanel({
                         }}
                         className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors ${
                           isSelected
-                            ? "border-[#1864FF] bg-[#10203D]"
-                            : "border-border bg-[#0C172B] hover:border-slate-600"
+                            ? "border-[#1864FF] bg-blue-50"
+                            : "border-border bg-slate-50 hover:border-slate-600"
                         }`}
                       >
-                        <IconComp className="h-4 w-4 text-[#60A5FA]" />
-                        <span className="text-xs font-semibold text-[#F8FAFC]">
+                        <IconComp className="h-4 w-4 text-blue-800" />
+                        <span className="text-xs font-semibold text-[#111827]">
                           {t.label}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-slate-600">
                           {t.subtitle}
                         </span>
                       </button>
@@ -509,7 +509,7 @@ export function RoDTEPEligibilityPanel({
                   value={policyQuestion}
                   onChange={(e) => setPolicyQuestion(e.target.value)}
                   placeholder="Ask across RoDTEP, FTP Chapter 4, DGFT Notifications, or ICEGATE e-Scrip..."
-                  className="h-9 flex-1 rounded-md border border-border bg-[#020408] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#60A5FA] focus:outline-none"
+                  className="h-9 flex-1 rounded-md border border-border bg-white px-3 text-xs text-slate-800 placeholder:text-slate-600 focus:border-[#60A5FA] focus:outline-none"
                 />
                 <Button
                   type="submit"
@@ -525,31 +525,31 @@ export function RoDTEPEligibilityPanel({
                   <span>Ask</span>
                 </Button>
               </form>
-              {refError && <p className="text-xs text-red-400">{refError}</p>}
+              {refError && <p className="text-xs text-red-700">{refError}</p>}
               {refAnswer && (
-                <div className="space-y-2.5 rounded-md border border-border bg-[#020408] p-3 text-xs">
+                <div className="space-y-2.5 rounded-md border border-border bg-white p-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {refAnswer.clauses.some(
                         (c) => c.source_type === "official_primary"
                       ) ? (
-                        <Badge variant="emerald" className="font-mono text-[10px]">
+                        <Badge variant="emerald" className="text-xs">
                           Official Evidence Cited
                         </Badge>
                       ) : (
-                        <Badge variant="amber" className="font-mono text-[10px]">
+                        <Badge variant="amber" className="text-xs">
                           {refAnswer.reference_label}
                         </Badge>
                       )}
-                      <Badge variant="blue" className="font-mono text-[10px]">
+                      <Badge variant="blue" className="text-xs">
                         topic: {refAnswer.topic}
                       </Badge>
                     </div>
-                    <span className="font-mono text-[10px] text-slate-500">
+                    <span className="text-sm text-slate-600">
                       source: {refAnswer.explanation_source}
                     </span>
                   </div>
-                  <p className="leading-relaxed text-slate-200">
+                  <p className="leading-relaxed text-slate-700">
                     {refAnswer.answer}
                   </p>
                 </div>
@@ -558,23 +558,23 @@ export function RoDTEPEligibilityPanel({
 
             {/* Official Verification Pending Section */}
             {pendingDocs.length > 0 && (
-              <div className="rounded-lg border border-border bg-[#020408] p-3.5 text-xs text-slate-300">
+              <div className="rounded-lg border border-border bg-white p-3.5 text-sm text-slate-600">
                 <div className="flex items-start gap-2.5">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#60A5FA]" />
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-800" />
                   <div className="w-full space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-[#F8FAFC]">
+                      <p className="font-semibold text-[#111827]">
                         Official Verification Pending
                       </p>
                       {result.document_status?.files_detected !== undefined && (
-                        <Badge variant="outline" className="font-mono text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {result.document_status.files_detected} reference PDF(s)
                           indexed · {result.document_status.chunks_indexed ?? 0}{" "}
                           chunks
                         </Badge>
                       )}
                     </div>
-                    <p className="text-slate-400">
+                    <p className="text-slate-600">
                       Download and ingest these primary DGFT / Gazette documents to
                       upgrade from Reference Mode to legally verified rates:
                     </p>
@@ -582,14 +582,14 @@ export function RoDTEPEligibilityPanel({
                       {pendingDocs.map((doc, idx) => (
                         <li
                           key={idx}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/60 bg-[#090E17] px-2.5 py-1.5"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/60 bg-slate-50 px-2.5 py-1.5"
                         >
-                          <span className="text-slate-200">{doc.title}</span>
+                          <span className="text-slate-700">{doc.title}</span>
                           <a
                             href={doc.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-mono text-[11px] text-[#60A5FA] hover:underline"
+                            className="inline-flex items-center gap-1 text-sm text-blue-800 hover:underline"
                           >
                             <span>Download / View</span>
                             <ExternalLink className="h-3 w-3" />
@@ -607,3 +607,8 @@ export function RoDTEPEligibilityPanel({
     </Card>
   );
 }
+
+
+
+
+

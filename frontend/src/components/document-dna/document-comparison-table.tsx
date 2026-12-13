@@ -70,7 +70,7 @@ export function DocumentComparisonTable({
     const f = findingByCheck.get(checkKey);
     if (!f) {
       return (
-        <Badge variant="emerald" className="font-mono text-[10px]">
+        <Badge variant="emerald" className="text-xs">
           <CheckCircle2 className="h-3 w-3" />
           MATCH
         </Badge>
@@ -79,7 +79,7 @@ export function DocumentComparisonTable({
     return (
       <Badge
         variant={f.severity === "HIGH" ? "red" : "amber"}
-        className="font-mono text-[10px]"
+        className="text-xs"
       >
         {f.status ?? f.severity}
       </Badge>
@@ -91,7 +91,7 @@ export function DocumentComparisonTable({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileDiff className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <FileDiff className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <CardTitle>Invoice vs. Packing List vs. Shipment Twin</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -117,9 +117,9 @@ export function DocumentComparisonTable({
       <CardContent className="space-y-5">
         {/* Comprehensive Dynamic Modular Rule Matrix */}
         {rules.length > 0 && !showEditor && (
-          <div className="overflow-x-auto rounded-lg border border-border bg-[#020408]">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-border bg-[#091020] text-slate-400">
+          <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border bg-white">
+            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+              <thead className="border-b border-border bg-slate-50 text-slate-600">
                 <tr>
                   <th className="px-3 py-2.5 font-mono font-medium">Rule</th>
                   <th className="px-3 py-2.5 font-mono font-medium">Commercial Invoice</th>
@@ -134,44 +134,44 @@ export function DocumentComparisonTable({
                   const isOpen = expandedRuleId === rule.rule_id;
                   return (
                     <React.Fragment key={rule.rule_id}>
-                      <tr className="hover:bg-[#050912]">
+                      <tr className="hover:bg-white">
                         <td className="px-3 py-2.5 align-top">
-                          <p className="font-medium text-slate-100">
-                            <span className="mr-1.5 font-mono text-[11px] text-slate-400">
+                          <p className="font-medium text-slate-800">
+                          <span className="mr-1.5 font-mono text-xs text-slate-600">
                               {rule.rule_id}
                             </span>
                             {rule.rule_name}
                           </p>
-                          <p className="text-[11px] text-slate-500">{rule.category}</p>
+                          <p className="text-sm text-slate-600">{rule.category}</p>
                         </td>
-                        <td className="max-w-44 break-words px-3 py-2.5 font-mono text-[11px] text-slate-200 align-top">
+                        <td className="max-w-56 whitespace-normal break-words px-3 py-3 text-sm text-slate-700 align-top">
                           {String(rule.invoice_val ?? "N/A")}
                         </td>
-                        <td className="max-w-44 break-words px-3 py-2.5 font-mono text-[11px] text-slate-200 align-top">
+                        <td className="max-w-56 whitespace-normal break-words px-3 py-3 text-sm text-slate-700 align-top">
                           {String(rule.packing_list_val ?? "N/A")}
                         </td>
-                        <td className="max-w-36 break-words px-3 py-2.5 font-mono text-[11px] text-slate-400 align-top">
+                        <td className="max-w-48 whitespace-normal break-words px-3 py-3 text-sm text-slate-700 align-top">
                           {rule.shipment_twin_val !== null &&
                           rule.shipment_twin_val !== undefined
                             ? String(rule.shipment_twin_val)
                             : "—"}
                         </td>
-                        <td className="px-3 py-2.5 align-top">
-                          <div className="flex flex-col items-start gap-1">
+                        <td className="px-3 py-3 align-top">
+                          <div className="flex flex-wrap items-start gap-1.5">
                             <Badge
                               variant={statusVariant(rule.status)}
-                              className="font-mono text-[10px]"
+                              className="text-xs"
                             >
                               {rule.status}
                             </Badge>
                             {rule.status !== "MATCH" &&
                               rule.status !== "NOT_APPLICABLE" && (
-                                <span className="font-mono text-[10px] text-slate-400">
+                                <span className="text-sm text-slate-600">
                                   {rule.severity}
                                 </span>
                               )}
                             {discrepancyLabel(rule.discrepancy_type) && (
-                              <span className="font-mono text-[10px] text-slate-400">
+                              <span className="text-sm text-slate-600">
                                 {discrepancyLabel(rule.discrepancy_type)}
                               </span>
                             )}
@@ -183,7 +183,7 @@ export function DocumentComparisonTable({
                             onClick={() =>
                               setExpandedRuleId(isOpen ? null : rule.rule_id)
                             }
-                            className="inline-flex items-center gap-1 rounded border border-border bg-[#091020] px-2 py-1 font-mono text-[10px] text-[#60A5FA] hover:border-blue-400/50"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-slate-50 px-2.5 py-1.5 text-xs text-blue-800 hover:border-blue-400/50"
                           >
                             <span>Inspect</span>
                             {isOpen ? (
@@ -195,25 +195,25 @@ export function DocumentComparisonTable({
                         </td>
                       </tr>
                       {isOpen && (
-                        <tr className="bg-[#050912]">
-                          <td colSpan={6} className="px-4 py-3 text-[11px] text-slate-300">
+                        <tr className="bg-white">
+                          <td colSpan={6} className="px-4 py-3 text-[11px] text-slate-600">
                             <div className="space-y-2">
-                              <p className="text-slate-100">{rule.message}</p>
+                              <p className="text-slate-800">{rule.message}</p>
                               {rule.difference && (
-                                <p className="font-mono text-amber-300">
+                                <p className="font-mono text-amber-900">
                                   Deviation: {rule.difference}
                                 </p>
                               )}
                               {rule.explanation && (
-                                <p className="text-slate-400">{rule.explanation}</p>
+                                <p className="text-slate-600">{rule.explanation}</p>
                               )}
                               {rule.suggested_action &&
                                 rule.suggested_action !== "None" && (
-                                  <p className="text-teal-300">
+                                  <p className="text-teal-800">
                                     Suggested Action: {rule.suggested_action}
                                   </p>
                                 )}
-                              <p className="font-mono text-[10px] text-slate-500">
+                              <p className="text-sm text-slate-600">
                                 Source Rule: {rule.source_reference || rule.comparison_method}
                                 {rule.affected_document
                                   ? ` · Affected: ${rule.affected_document}`
@@ -225,30 +225,30 @@ export function DocumentComparisonTable({
                               {(rule.invoice_evidence || rule.packing_list_evidence) && (
                                 <div className="grid gap-2 pt-1 sm:grid-cols-2">
                                   {rule.invoice_evidence && (
-                                    <div className="rounded border border-border bg-[#020408] p-2 font-mono text-[10px]">
-                                      <p className="text-[#60A5FA]">
+                                    <div className="rounded border border-border bg-white p-2 text-xs">
+                                      <p className="text-blue-800">
                                         Invoice Source · {rule.invoice_evidence.extraction_method}
                                         {rule.invoice_evidence.page_number
                                           ? ` (p.${rule.invoice_evidence.page_number})`
                                           : ""}
                                       </p>
                                       {rule.invoice_evidence.source_text && (
-                                        <p className="mt-1 truncate text-slate-400">
+                                        <p className="mt-1 truncate text-slate-600">
                                           {rule.invoice_evidence.source_text}
                                         </p>
                                       )}
                                     </div>
                                   )}
                                   {rule.packing_list_evidence && (
-                                    <div className="rounded border border-border bg-[#020408] p-2 font-mono text-[10px]">
-                                      <p className="text-[#60A5FA]">
+                                    <div className="rounded border border-border bg-white p-2 text-xs">
+                                      <p className="text-blue-800">
                                         Packing List Source · {rule.packing_list_evidence.extraction_method}
                                         {rule.packing_list_evidence.page_number
                                           ? ` (p.${rule.packing_list_evidence.page_number})`
                                           : ""}
                                       </p>
                                       {rule.packing_list_evidence.source_text && (
-                                        <p className="mt-1 truncate text-slate-400">
+                                        <p className="mt-1 truncate text-slate-600">
                                           {rule.packing_list_evidence.source_text}
                                         </p>
                                       )}
@@ -270,9 +270,9 @@ export function DocumentComparisonTable({
 
         {/* Interactive Draft Editor (preserved for scenario testing & safe draft corrections) */}
         {(showEditor || rules.length === 0) && (
-          <div className="overflow-x-auto rounded-lg border border-border bg-[#020408]">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-border bg-[#091020] text-slate-400">
+          <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border bg-white">
+            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+              <thead className="border-b border-border bg-slate-50 text-slate-600">
                 <tr>
                   <th className="px-4 py-3 font-mono font-medium">Check Field</th>
                   <th className="px-4 py-3 font-mono font-medium">Commercial Invoice</th>
@@ -284,7 +284,7 @@ export function DocumentComparisonTable({
               </thead>
               <tbody className="divide-y divide-border">
                 <tr>
-                  <td className="px-4 py-2.5 font-medium text-slate-200">
+                  <td className="px-4 py-2.5 font-medium text-slate-700">
                     Exporter Legal Name
                   </td>
                   <td className="px-4 py-2.5">
@@ -292,7 +292,7 @@ export function DocumentComparisonTable({
                       type="text"
                       value={String(invoice.exporter_name ?? "")}
                       onChange={(e) => onUpdateInvoice({ exporter_name: e.target.value })}
-                      className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 w-full rounded-lg border border-border bg-white px-2.5 text-xs text-slate-800 focus:border-blue-400 focus:outline-none"
                     />
                   </td>
                   <td className="px-4 py-2.5">
@@ -300,13 +300,13 @@ export function DocumentComparisonTable({
                       type="text"
                       value={String(packingList.exporter_name ?? "")}
                       onChange={(e) => onUpdatePackingList({ exporter_name: e.target.value })}
-                      className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 w-full rounded-lg border border-border bg-white px-2.5 text-xs text-slate-800 focus:border-blue-400 focus:outline-none"
                     />
                   </td>
                   <td className="px-4 py-2.5">{legacyStatusBadge("exporter_legal_name")}</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-2.5 font-medium text-slate-200">
+                  <td className="px-4 py-2.5 font-medium text-slate-700">
                     8-Digit HS Code
                   </td>
                   <td className="px-4 py-2.5">
@@ -314,7 +314,7 @@ export function DocumentComparisonTable({
                       type="text"
                       value={String(invoice.hs_code ?? "")}
                       onChange={(e) => onUpdateInvoice({ hs_code: e.target.value })}
-                      className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 w-full rounded-lg border border-border bg-white px-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                     />
                   </td>
                   <td className="px-4 py-2.5">
@@ -322,13 +322,13 @@ export function DocumentComparisonTable({
                       type="text"
                       value={String(packingList.hs_code ?? "")}
                       onChange={(e) => onUpdatePackingList({ hs_code: e.target.value })}
-                      className="h-8 w-full rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                      className="h-8 w-full rounded-lg border border-border bg-white px-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                     />
                   </td>
                   <td className="px-4 py-2.5">{legacyStatusBadge("hs_code")}</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-2.5 font-medium text-slate-200">
+                  <td className="px-4 py-2.5 font-medium text-slate-700">
                     Quantity &amp; UQC
                   </td>
                   <td className="px-4 py-2.5">
@@ -339,13 +339,13 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdateInvoice({ quantity: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                       <input
                         type="text"
                         value={String(invoice.uqc ?? "")}
                         onChange={(e) => onUpdateInvoice({ uqc: e.target.value })}
-                        className="h-8 w-20 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 w-20 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                     </div>
                   </td>
@@ -357,20 +357,20 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdatePackingList({ quantity: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2.5 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                       <input
                         type="text"
                         value={String(packingList.uqc ?? "")}
                         onChange={(e) => onUpdatePackingList({ uqc: e.target.value })}
-                        className="h-8 w-20 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 w-20 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                     </div>
                   </td>
                   <td className="px-4 py-2.5">{legacyStatusBadge("quantity")}</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-2.5 font-medium text-slate-200">
+                  <td className="px-4 py-2.5 font-medium text-slate-700">
                     Net &amp; Gross Weight (kg)
                   </td>
                   <td className="px-4 py-2.5">
@@ -382,7 +382,7 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdateInvoice({ net_weight_kg: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                       <input
                         type="number"
@@ -391,7 +391,7 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdateInvoice({ gross_weight_kg: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                     </div>
                   </td>
@@ -404,7 +404,7 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdatePackingList({ net_weight_kg: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                       <input
                         type="number"
@@ -413,14 +413,14 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdatePackingList({ gross_weight_kg: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                     </div>
                   </td>
                   <td className="px-4 py-2.5">{legacyStatusBadge("net_weight")}</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-2.5 font-medium text-slate-200">
+                  <td className="px-4 py-2.5 font-medium text-slate-700">
                     Incoterm &amp; Currency / Value
                   </td>
                   <td className="px-4 py-2.5">
@@ -428,7 +428,7 @@ export function DocumentComparisonTable({
                       <select
                         value={String(invoice.incoterm ?? "FOB")}
                         onChange={(e) => onUpdateInvoice({ incoterm: e.target.value })}
-                        className="h-8 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       >
                         <option value="FOB">FOB</option>
                         <option value="CIF">CIF</option>
@@ -439,7 +439,7 @@ export function DocumentComparisonTable({
                         type="text"
                         value={String(invoice.currency ?? "INR")}
                         onChange={(e) => onUpdateInvoice({ currency: e.target.value })}
-                        className="h-8 w-16 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 w-16 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                       <input
                         type="number"
@@ -447,11 +447,11 @@ export function DocumentComparisonTable({
                         onChange={(e) =>
                           onUpdateInvoice({ fob_value_inr: Number(e.target.value) || 0 })
                         }
-                        className="h-8 flex-1 rounded-lg border border-border bg-[#050912] px-2 font-mono text-xs text-slate-100 focus:border-blue-400 focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none"
                       />
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-slate-400">
+                  <td className="px-4 py-2.5 font-mono text-slate-600">
                     {String(packingList.incoterm ?? "Not stated")}
                   </td>
                   <td className="px-4 py-2.5">{legacyStatusBadge("incoterm")}</td>
@@ -465,8 +465,8 @@ export function DocumentComparisonTable({
         {lineMatches.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 text-[#60A5FA]" />
-              <p className="font-mono text-xs text-slate-400">
+              <Layers className="h-3.5 w-3.5 text-blue-800" />
+              <p className="text-sm text-slate-600">
                 Line-Item Matching ({lineMatches.length})
               </p>
             </div>
@@ -474,13 +474,13 @@ export function DocumentComparisonTable({
               {lineMatches.map((m, idx) => (
                 <div
                   key={idx}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#020408] px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-white px-3 py-2 text-xs"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <p className="font-medium text-slate-100">
+                    <p className="font-medium text-slate-800">
                       {m.invoice_item?.description ?? m.packing_list_item?.description ?? "Item"}
                     </p>
-                    <p className="font-mono text-[11px] text-slate-400">
+                    <p className="text-sm text-slate-600">
                       INV: HS {m.invoice_item?.hs_code ?? "—"} · Qty{" "}
                       {m.invoice_item?.quantity ?? "—"} {m.invoice_item?.uqc ?? ""} | PKL: HS{" "}
                       {m.packing_list_item?.hs_code ?? "—"} · Qty{" "}
@@ -489,7 +489,7 @@ export function DocumentComparisonTable({
                   </div>
                   <Badge
                     variant={m.match_status === "MATCHED" ? "emerald" : "red"}
-                    className="font-mono text-[10px]"
+                    className="text-xs"
                   >
                     {m.match_status}
                   </Badge>
@@ -502,7 +502,7 @@ export function DocumentComparisonTable({
         {/* Flagged Discrepancies & Review Items */}
         {checkResult.findings.length > 0 ? (
           <div className="space-y-2.5">
-            <p className="font-mono text-xs text-slate-400">
+            <p className="text-sm text-slate-600">
               Flagged Discrepancies &amp; Review Items ({checkResult.findings.length})
             </p>
             {checkResult.findings.map((finding, idx) => (
@@ -510,8 +510,8 @@ export function DocumentComparisonTable({
             ))}
           </div>
         ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-teal-500/25 bg-[#091020] px-4 py-3 text-xs text-teal-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-400" />
+          <div className="flex items-center gap-2 rounded-lg border border-teal-500/25 bg-slate-50 px-4 py-3 text-xs text-teal-900">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
             <span>
               All {checkResult.checks_run} deterministic Document DNA checks passed with zero discrepancies.
             </span>
@@ -521,3 +521,6 @@ export function DocumentComparisonTable({
     </Card>
   );
 }
+
+
+

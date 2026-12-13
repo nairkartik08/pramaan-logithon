@@ -41,7 +41,7 @@ export function MarketRouteTable({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Globe2 className="h-4 w-4 text-slate-400" strokeWidth={1.5} />
+            <Globe2 className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
             <CardTitle>
               Destination Market Comparison
             </CardTitle>
@@ -53,7 +53,7 @@ export function MarketRouteTable({
         <CardDescription>
           Compare FTA tariff status, Rules of Origin, and required export
           documents for{" "}
-          <span className="font-mono text-slate-200">
+          <span className="font-mono text-slate-700">
             {comparison.shipment_date}
           </span>
           . Click any market card to focus the map above.
@@ -77,16 +77,16 @@ export function MarketRouteTable({
                 onClick={() => onSelectDest(destCode)}
                 className={`cursor-pointer rounded-xl border p-5 transition-[color,background-color,border-color] duration-150 ${
                   isSelected
-                    ? "border-[#1864FF] bg-[#091020]"
-                    : "border-border bg-[#020408] hover:border-slate-600"
+                    ? "border-[#1864FF] bg-slate-50"
+                    : "border-border bg-white hover:border-slate-600"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
                   <div>
-                    <span className="font-mono text-xs text-[#60A5FA]">
+                    <span className="font-mono text-xs text-blue-800">
                       ISO {route.destination_country}
                     </span>
-                    <h3 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#F8FAFC]">
+                    <h3 className="font-[family-name:var(--font-display)] text-lg font-medium text-[#111827]">
                       {route.country_name}
                     </h3>
                   </div>
@@ -99,28 +99,28 @@ export function MarketRouteTable({
 
                 <div className="mt-4 space-y-4 text-xs">
                   <div>
-                    <p className="font-mono text-xs text-slate-500">
+                    <p className="font-mono text-xs text-slate-600">
                       Tariff / FTA Preference
                     </p>
-                    <p className="mt-1 leading-relaxed text-slate-200">
+                    <p className="mt-1 leading-relaxed text-slate-700">
                       {route.fta_status}
                     </p>
                   </div>
 
                   <div>
-                    <p className="font-mono text-xs text-slate-500">
+                    <p className="font-mono text-xs text-slate-600">
                       Origin &amp; Destination Rules
                     </p>
-                    <p className="mt-1 leading-relaxed text-slate-400">
+                    <p className="mt-1 leading-relaxed text-slate-600">
                       {route.compliance_notes}
                     </p>
                     {route.rules_of_origin?.criteria && (
-                      <p className="mt-1 font-mono text-xs text-teal-300">
+                      <p className="mt-1 font-mono text-xs text-teal-800">
                         RoO: {route.rules_of_origin.criteria} ({route.rules_of_origin.status ?? "CHECK"})
                       </p>
                     )}
                     {route.destination_citations && route.destination_citations.length > 0 && (
-                      <div className="mt-1.5 space-y-0.5 text-xs text-slate-400">
+                      <div className="mt-1.5 space-y-0.5 text-xs text-slate-600">
                         {route.destination_citations.map((cit) => (
                           <p key={cit.rule_id} className="font-mono text-[11px]">
                             [{cit.verification_status}] {cit.document_reference}
@@ -129,7 +129,7 @@ export function MarketRouteTable({
                       </div>
                     )}
                     {route.import_restrictions && route.import_restrictions.length > 0 && (
-                      <div className="mt-2 space-y-1 text-xs text-amber-300">
+                      <div className="mt-2 space-y-1 text-xs text-amber-900">
                         {route.import_restrictions.map((rest) => (
                           <p key={rest}>• {rest}</p>
                         ))}
@@ -139,8 +139,8 @@ export function MarketRouteTable({
                       <div className="mt-2 space-y-1 border-t border-border pt-2">
                         {route.country_scheme_applicability.map((app) => (
                           <div key={app.scheme} className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="truncate text-slate-300">{app.scheme}</span>
-                            <span className={app.applicable ? "font-mono text-teal-300" : "font-mono text-amber-300"}>
+                            <span className="truncate text-slate-600">{app.scheme}</span>
+                            <span className={app.applicable ? "font-mono text-teal-800" : "font-mono text-amber-900"}>
                               {app.applicable ? "Applicable" : "Not Applicable"}
                             </span>
                           </div>
@@ -150,8 +150,8 @@ export function MarketRouteTable({
                   </div>
 
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-500">
-                      <Shield className="h-3.5 w-3.5 text-teal-400" strokeWidth={1.5} />
+                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-600">
+                      <Shield className="h-3.5 w-3.5 text-teal-700" strokeWidth={1.5} />
                       Active Rules ({route.active_schemes.length}) / Expired (
                       {route.expired_schemes.length})
                     </p>
@@ -168,18 +168,18 @@ export function MarketRouteTable({
                         ))}
                       </div>
                     ) : (
-                      <span className="font-mono text-xs text-amber-300">
+                      <span className="font-mono text-xs text-amber-900">
                         0 active rules on {comparison.shipment_date}
                       </span>
                     )}
                   </div>
 
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-500">
+                    <p className="mb-1.5 flex items-center gap-1 font-mono text-xs text-slate-600">
                       <FileCheck className="h-3.5 w-3.5 text-[#FF6B1A]" strokeWidth={1.5} />
                       Required Documents
                     </p>
-                    <ul className="space-y-1.5 text-slate-300">
+                    <ul className="space-y-1.5 text-slate-600">
                       {route.required_documents.map((doc) => {
                         const uploaded = isDocUploaded(doc);
                         return (
@@ -212,3 +212,6 @@ export function MarketRouteTable({
     </Card>
   );
 }
+
+
+

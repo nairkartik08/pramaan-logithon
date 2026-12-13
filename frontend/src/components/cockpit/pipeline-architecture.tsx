@@ -85,14 +85,14 @@ export function PipelineArchitecture({
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-xs text-[#60A5FA]">
+          <p className="font-mono text-xs text-blue-800">
             7-Step Document-First Export Workflow
           </p>
-          <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[#F8FAFC]">
+          <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[#111827]">
             Workspace Guide
           </h2>
         </div>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-600">
           Complete Step 01 (Intake), Step 02 (Document Check), and Step 03 (HS
           Code Gate) sequentially before downstream rules and export filing.
         </p>
@@ -104,11 +104,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <FileUp className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 01 · Start Here
                   </p>
                   <CardTitle className="text-base">Shipment Intake</CardTitle>
@@ -132,7 +132,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Both mandatory docs + required fields
             </span>
             <Button asChild size="sm" variant="outline">
@@ -148,11 +148,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <FileCheck2 className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 02 · Mandatory Validation
                   </p>
                   <CardTitle className="text-base">Document Check</CardTitle>
@@ -169,7 +169,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Unlocks Step 03 HS Intelligence
             </span>
             <Button asChild size="sm" variant="outline">
@@ -185,11 +185,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <ScanSearch className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 03 · Tariff Gate
                   </p>
                   <CardTitle className="text-base">HS Code Gate</CardTitle>
@@ -210,7 +210,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Unlocks Rules, Benefits &amp; Export
             </span>
             <Button asChild size="sm" variant="outline">
@@ -229,11 +229,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <GitBranch className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 04 · Compliance
                   </p>
                   <CardTitle className="text-base">
@@ -256,7 +256,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Active rules &amp; required documents
             </span>
             <Button asChild size="sm" variant="outline">
@@ -272,11 +272,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <Calculator className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 05 · Incentives
                   </p>
                   <CardTitle className="text-base">
@@ -299,7 +299,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Optimal scheme stack &amp; what-if testing
             </span>
             <Button asChild size="sm" variant="outline">
@@ -318,11 +318,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-slate-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600">
                   <BellRing className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 06 · Alerts
                   </p>
                   <CardTitle className="text-base">
@@ -340,7 +340,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Circular impact on open shipments
             </span>
             <Button asChild size="sm" variant="outline">
@@ -356,11 +356,11 @@ export function PipelineArchitecture({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-[#091020] text-[#60A5FA]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-slate-50 text-blue-800">
                   <Award className="h-4 w-4" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-slate-8000">
                     Step 07 · Sign-Off &amp; Export
                   </p>
                   <CardTitle className="text-base">
@@ -396,7 +396,7 @@ export function PipelineArchitecture({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-600">
               Reviewer sign-off &amp; filing download
             </span>
             <Button asChild size="sm" variant="cobalt">
@@ -411,3 +411,5 @@ export function PipelineArchitecture({
     </section>
   );
 }
+
+
