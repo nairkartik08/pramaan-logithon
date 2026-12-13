@@ -362,65 +362,6 @@ export function RoDTEPEligibilityPanel({
               </div>
             )}
 
-            {/* Retrieved Government Notification Clauses */}
-            <div className="space-y-2.5">
-              <p className="text-sm text-slate-600">
-                Retrieved Policy Clauses ({result.clauses.length})
-              </p>
-              {result.clauses.length > 0 ? (
-                <div className="space-y-2.5">
-                  {result.clauses.map((clause, idx) => (
-                    <div
-                      key={`${clause.document_name}-${clause.page_number}-${idx}`}
-                      className="rounded-lg border border-border bg-white p-3 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#111827]">
-                            {clause.document_name}
-                          </span>
-                          <Badge variant="outline" className="text-xs">
-                            p.{clause.page_number} · {clause.clause_or_section}
-                          </Badge>
-                          <Badge variant="blue" className="text-xs">
-                            {clause.notification_no}
-                          </Badge>
-                          <Badge
-                            variant={
-                              clause.source_type === "official_primary"
-                                ? "emerald"
-                                : "amber"
-                            }
-                            className="text-xs"
-                          >
-                            {clause.source_type}
-                          </Badge>
-                        </div>
-                        {clause.source_url && (
-                          <a
-                            href={clause.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-800 hover:underline"
-                          >
-                            <span>Citation</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                      <p className="mt-2 leading-relaxed text-slate-600">
-                        {clause.excerpt}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-border bg-white p-3.5 text-sm text-slate-600">
-                  No matching policy clauses were retrieved for this query.
-                </div>
-              )}
-            </div>
-
             {/* PRAMAAN Intelligence — Export Policy Research Assistant */}
             <div className="space-y-4 rounded-xl border border-border bg-white p-5">
               <div className="flex items-start justify-between gap-3">

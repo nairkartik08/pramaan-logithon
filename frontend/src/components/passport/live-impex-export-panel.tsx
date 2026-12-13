@@ -2,10 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Check,
-  Copy,
-  Download,
-  FileJson,
+  FileText,
   Lock,
   Printer,
   ShieldCheck,
@@ -36,7 +33,6 @@ export function LiveImpexExportPanel({
   passport,
   backendMode,
 }: LiveImpexExportPanelProps) {
-  const [copied, setCopied] = useState(false);
   const [backendExport, setBackendExport] =
     useState<LiveImpexExportResponse | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -82,36 +78,6 @@ export function LiveImpexExportPanel({
     return mockBuildLiveImpexPayload(passport);
   }, [backendExport, backendMode, isApproved, passport]);
 
-  const [showRawJson, setShowRawJson] = useState(false);
-  const formattedJson = useMemo(() => {
-    if (!impexExport) return "";
-    return JSON.stringify(impexExport.payload, null, 2);
-  }, [impexExport]);
-
-  async function handleCopyJson() {
-    if (!formattedJson) return;
-    try {
-      await navigator.clipboard.writeText(formattedJson);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable in restricted context
-    }
-  }
-
-  function handleDownloadJson() {
-    if (!formattedJson) return;
-    const blob = new Blob([formattedJson], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${passport.shipment.shipment_id}_live_impex.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
   async function handlePrintPassport() {
     if (backendMode) {
       try {
@@ -147,13 +113,13 @@ export function LiveImpexExportPanel({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileJson
+            <FileText
               strokeWidth={1.5}
               className={`h-4 w-4 ${
                 isApproved ? "text-teal-700" : "text-slate-600"
               }`}
             />
-            <CardTitle>Filing Export (JSON &amp; Printable Report)</CardTitle>
+            <CardTitle>Filing Summary &amp; Printable Report</CardTitle>
           </div>
           <Badge
             variant={isApproved ? "emerald" : "amber"}
@@ -224,30 +190,6 @@ export function LiveImpexExportPanel({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleCopyJson()}
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 text-teal-700" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>{copied ? "Copied" : "Copy JSON"}</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="cobalt"
-                  onClick={handleDownloadJson}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download Live IMPEX JSON</span>
-                </Button>
-
                 <Button
                   type="button"
                   size="sm"
@@ -335,20 +277,6 @@ export function LiveImpexExportPanel({
                 </div>
               )}
 
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowRawJson((prev) => !prev)}
-                  className="text-xs font-medium text-primary underline cursor-pointer"
-                >
-                  {showRawJson ? "Hide Raw JSON Payload" : "View Raw JSON Payload"}
-                </button>
-                {showRawJson && (
-                  <pre className="mt-2 max-h-96 overflow-auto rounded-lg border border-border bg-white p-4 text-sm leading-relaxed text-teal-900">
-                    {formattedJson}
-                  </pre>
-                )}
-              </div>
             </div>
           </div>
         )}

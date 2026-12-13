@@ -370,7 +370,7 @@ export function ImportEligibilityCard({
             )}
 
             {data.rag_clauses && data.rag_clauses.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="hidden space-y-1.5">
                 <p className="font-mono text-[11px] text-slate-600">
                   RAG-Retrieved Regulatory &amp; Tariff Clauses
                 </p>
@@ -399,7 +399,7 @@ export function ImportEligibilityCard({
             )}
 
             {data.official_sources_checked.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="hidden space-y-1.5">
                 <p className="font-mono text-[11px] text-slate-600">
                   Official Sources Checked
                 </p>
@@ -429,7 +429,7 @@ export function ImportEligibilityCard({
               </div>
             )}
 
-            <div className="space-y-3 border-t border-border pt-3">
+            <div className="hidden space-y-3 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-slate-600">{data.disclaimer}</p>
                 <div className="flex flex-wrap items-center gap-2">

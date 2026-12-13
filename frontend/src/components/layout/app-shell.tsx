@@ -8,6 +8,7 @@ import {
   Award,
   BellRing,
   Calculator,
+  ChevronLeft,
   ChevronRight,
   FileCheck2,
   FileUp,
@@ -143,6 +144,13 @@ const NAV_GROUPS: Array<NavItem["group"]> = [
   "Monitor & Export",
 ];
 
+const HIDDEN_NAV_HREFS = new Set([
+  "/rulepulse",
+  "/repository",
+  "/notifications",
+  "/admin-policy",
+]);
+
 const GROUP_LABELS: Record<NavItem["group"], string> = {
   Control: "Overview",
   "Intake & Gate": "1. Intake, Docs & HS Gate",
@@ -154,6 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const {
     activeShipment,
@@ -188,28 +197,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const currentRoute =
     NAV_ITEMS.find((item) => pathname.startsWith(item.href)) ?? NAV_ITEMS[0];
 
-  const sidebarContent = (
+  const sidebarContent = (collapsed = false) => (
     <div className="flex h-full flex-col bg-white text-slate-800">
       {/* Sidebar Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-border px-5">
+      <div className={cn("flex h-16 items-center justify-between border-b border-border", collapsed ? "px-3" : "px-5")}>
         <Link
           href="/"
-          className="group flex items-center gap-3"
+          className={cn("group flex min-w-0 items-center", collapsed ? "justify-center" : "gap-3")}
           onClick={() => setMobileNavOpen(false)}
+          aria-label="PRAMAAN home"
         >
           <span
             aria-hidden="true"
             className="h-3 w-3 shrink-0 rounded-xs bg-[#1D4ED8]"
           />
-          <div>
+          {!collapsed && <div>
             <div className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-[0.08em] text-[#0F2942] uppercase">
               PRAMAAN
             </div>
             <div className="font-mono text-xs text-slate-600">
               Every export, proven.
             </div>
-          </div>
+          </div>}
         </Link>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:inline-flex"
+          onClick={() => setSidebarCollapsed((value) => !value)}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+        </Button>
         <Button
           variant="ghost"
           size="icon"
@@ -226,22 +246,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/"
           onClick={() => setMobileNavOpen(false)}
-          className="flex items-center justify-between rounded-lg border border-border bg-white px-3 py-2 font-mono text-xs text-slate-600 transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-blue-50 hover:text-[#0F2942]"
+          title={collapsed ? "Back to Home" : undefined}
+          aria-label="Back to Home"
+          className={cn("flex items-center rounded-lg border border-border bg-white py-2 font-mono text-xs text-slate-600 transition-[color,background-color,border-color] duration-150 hover:border-slate-600 hover:bg-blue-50 hover:text-[#0F2942]", collapsed ? "justify-center px-2" : "justify-between px-3")}
         >
           <span className="flex items-center gap-2">
             <ArrowLeft className="h-4 w-4 text-slate-600" strokeWidth={1.5} />
-            <span>Back to Home</span>
+            {!collapsed && <span>Back to Home</span>}
           </span>
         </Link>
 
         <nav className="space-y-6" aria-label="PRAMAAN workspaces">
           {NAV_GROUPS.map((group) => {
-            const items = NAV_ITEMS.filter((item) => item.group === group);
+            const items = NAV_ITEMS.filter(
+              (item) => item.group === group && !HIDDEN_NAV_HREFS.has(item.href)
+            );
             return (
               <div key={group} className="space-y-1">
-                <div className="px-3 pb-1 text-xs font-medium text-slate-600">
+                {!collapsed && <div className="px-3 pb-1 text-xs font-medium text-slate-600">
                   {GROUP_LABELS[group]}
-                </div>
+                </div>}
                 <div className="space-y-1">
                   {items.map((item) => {
                     const Icon = item.icon;
@@ -279,11 +303,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={href}
-                        title={isGated ? lockReason : undefined}
+                        title={collapsed ? item.label : isGated ? lockReason : undefined}
+                        aria-label={item.label}
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileNavOpen(false)}
                         className={cn(
-                          "group relative flex h-9 items-center justify-between rounded-lg border px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150",
+                          "group relative flex h-9 items-center rounded-lg border text-sm font-medium transition-[color,background-color,border-color] duration-150",
+                          collapsed ? "justify-center px-2" : "justify-between px-3",
                           isActive
                             ? "border-border bg-blue-50 text-[#0F2942] shadow-sm"
                             : isGated
@@ -297,7 +323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#1D4ED8]"
                           />
                         )}
-                        <span className="flex items-center gap-2.5 truncate">
+                        <span className={cn("flex min-w-0 items-center", collapsed ? "justify-center" : "gap-2.5")}>
                           <Icon
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors duration-150",
@@ -306,9 +332,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 : "text-slate-600 group-hover:text-slate-600"
                             )}
                           />
-                          <span className="truncate">{item.label}</span>
+                          {!collapsed && <span className="truncate">{item.label}</span>}
                         </span>
-                        <span className="ml-2 flex items-center gap-1.5">
+                        {!collapsed && <span className="ml-2 flex items-center gap-1.5">
                           {isGated && (
                             <Lock
                               strokeWidth={1.5}
@@ -326,7 +352,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               {item.step}
                             </span>
                           )}
-                        </span>
+                        </span>}
                       </Link>
                     );
                   })}
@@ -343,8 +369,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#F7F8FA] text-[#1E293B]">
       {/* Desktop Fixed Obsidian Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border lg:block">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      <aside className={cn("hidden shrink-0 border-r border-border transition-[width] duration-200 lg:block", sidebarCollapsed ? "w-16" : "w-64")}>
+        <div className="sticky top-0 h-screen">{sidebarContent(sidebarCollapsed)}</div>
       </aside>
 
       {/* Mobile Drawer */}
@@ -355,7 +381,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileNavOpen(false)}
           />
           <aside className="relative z-10 w-64 max-w-[85vw] border-r border-border">
-            {sidebarContent}
+            {sidebarContent(false)}
           </aside>
         </div>
       )}
